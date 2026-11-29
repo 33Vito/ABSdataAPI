@@ -10,6 +10,7 @@ The pipeline will poll the ABS Data API, a free and keyless SDMX 2.1 REST servic
 
 | Document | Role |
 | :--- | :--- |
+| [Ingestion pipeline spec](docs/spec/ingestion-pipeline.md) | **Draft build spec.** Multi-channel ingestion, series mapping, reconciliation and the channel decision matrix. Builds on the research below. |
 | [ABS API research notes](docs/research/abs-api-research.md) | **Implementation evidence.** Live-tested endpoints, verified dataflows (§5), release timing (§6), pitfalls (§8) and the Phase 1 architecture (§9). |
 | [Central bank ingestion report](docs/research/central-bank-ingestion/report.md) | **Design rationale.** How the RBA, Fed, Bundesbank and BoK (with the BoE as a benchmark) ingest national statistics, and why that supports a bounded, auditable pull. |
 | [Research notes index](docs/research/central-bank-ingestion/report.md#research-notes) | The five cited source notes behind the report. |
@@ -34,6 +35,8 @@ README.md                  Human entry point; canonical layout, naming and evide
 AGENTS.md                  Short instructions for coding agents
 CLAUDE.md                  Claude Code–specific instructions
 docs/
+  spec/
+    ingestion-pipeline.md  Build spec: channels, data model, mapping, reconciliation
   research/
     abs-api-research.md    ABS API implementation evidence
     central-bank-ingestion/
@@ -56,6 +59,6 @@ outputs/                   Generated CSV/Parquet output (gitignored)
 ## Naming and placement
 
 - File and directory names use lowercase kebab-case (`south-korea-bok.md`). They contain no spaces, capitals or underscores. Python modules are the exception and follow PEP 8 (`snake_case.py`).
-- Research and reference material goes under `docs/research/`. A multi-file study gets its own directory with `report.md` and a `notes/` folder.
+- Build specs go under `docs/spec/`. Research and reference material goes under `docs/research/`. A multi-file study gets its own directory with `report.md` and a `notes/` folder.
 - Generated data goes in `outputs/` and is never committed.
 - Use relative links between documents. After you move or rename a file, update every link that points to it and check that each one still resolves, including `#section` anchors.
