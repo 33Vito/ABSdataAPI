@@ -204,6 +204,7 @@ class Config:
     dataflows: tuple[DataflowConfig, ...]
     taxonomy: tuple[str, ...]
     non_deterministic_fields: tuple[str, ...]
+    tracked_metadata_attributes: tuple[str, ...]
     lineage: tuple[LineageLink, ...]
     sha256: str
 
@@ -452,6 +453,20 @@ def load_lineage(path: Path) -> tuple[LineageLink, ...]:
     return tuple(links)
 
 
+def _tracked_metadata(block: dict[str, Any], csv_cfg: CsvConfig) -> tuple[str, ...]:
+    where = "revision_store.tracked_metadata_attributes"
+    raw = _req(block, "tracked_metadata_attributes", "revision_store")
+    if not isinstance(raw, list) or not raw or not all(isinstance(a, str) and a for a in raw):
+        raise ConfigError(f"{where}: expected a non-empty list of attribute IDs")
+    if len({a.lower() for a in raw}) != len(raw):
+        raise ConfigError(f"{where}: attribute IDs must be unique")
+    compared = {csv_cfg.time_column, csv_cfg.value_column, csv_cfg.status_attribute}
+    overlap = sorted(compared & set(raw))
+    if overlap:
+        raise ConfigError(f"{where}: {overlap} are compared as the value, not as metadata")
+    return tuple(raw)
+
+
 def parse_config(raw: dict[str, Any], lineage: tuple[LineageLink, ...], sha256: str) -> Config:
     api = _req(raw, "api", "config")
     limits = _req(api, "request_limits", "api")
@@ -462,6 +477,16 @@ def parse_config(raw: dict[str, Any], lineage: tuple[LineageLink, ...], sha256: 
     rights = _req(raw, "rights", "config")
     recon = _req(raw, "reconciliation", "config")
     regen = _req(raw, "regeneration", "config")
+    rstore = _req(raw, "revision_store", "config")
+    _evidence(rstore, "revision_store")
+    csv_cfg = CsvConfig(
+        dataflow_column=_str(csv_raw, "dataflow_column", "sdmx_csv"),
+        time_column=_str(csv_raw, "time_column", "sdmx_csv"),
+        value_column=_str(csv_raw, "value_column", "sdmx_csv"),
+        status_attribute=_str(csv_raw, "status_attribute", "sdmx_csv"),
+        missing_status_code=_str(csv_raw, "missing_status_code", "sdmx_csv"),
+    )
+    tracked = _tracked_metadata(rstore, csv_cfg)
     base_url = _str(api, "base_url", "api")
     if not base_url.endswith("/"):
         raise ConfigError("api.base_url must end with '/'")
@@ -494,13 +519,7 @@ def parse_config(raw: dict[str, Any], lineage: tuple[LineageLink, ...], sha256: 
             no_records_marker=_str(api, "no_records_marker", "api"),
             user_agent=_str(api, "user_agent", "api"),
         ),
-        csv=CsvConfig(
-            dataflow_column=_str(csv_raw, "dataflow_column", "sdmx_csv"),
-            time_column=_str(csv_raw, "time_column", "sdmx_csv"),
-            value_column=_str(csv_raw, "value_column", "sdmx_csv"),
-            status_attribute=_str(csv_raw, "status_attribute", "sdmx_csv"),
-            missing_status_code=_str(csv_raw, "missing_status_code", "sdmx_csv"),
-        ),
+        csv=csv_cfg,
         schedule=ScheduleConfig(
             evidence=_evidence(schedule, "schedule"),
             timezone=_str(schedule, "timezone", "schedule"),
@@ -515,6 +534,7 @@ def parse_config(raw: dict[str, Any], lineage: tuple[LineageLink, ...], sha256: 
         non_deterministic_fields=tuple(
             str(f) for f in _req(regen, "non_deterministic_fields", "regeneration")
         ),
+        tracked_metadata_attributes=tracked,
         lineage=lineage,
         sha256=sha256,
     )

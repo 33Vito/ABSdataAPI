@@ -1,4 +1,4 @@
-"""Command line: `python -m absdataapi run|regenerate`."""
+"""Command line: `python -m absdataapi run|regenerate|migrate-store`."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 from absdataapi.config import load_config
 from absdataapi.fetch import HttpxTransport
 from absdataapi.pipeline import PUBLISHED, regenerate, run_live
+from absdataapi.revisions import StoreSchemaError, migrate_store
 
 EXIT = {PUBLISHED: 0, "unresolved": 3, "quarantined": 2}
 
@@ -24,13 +25,35 @@ def main(argv: list[str] | None = None) -> int:
     regen = sub.add_parser("regenerate", help="rebuild a run from its raw snapshot, no network")
     regen.add_argument("--dataflow", required=True)
     regen.add_argument("--run-id", required=True)
+    sub.add_parser(
+        "migrate-store",
+        help="move a revision store written under another header aside, bytes unchanged, "
+        "as a read-only legacy segment",
+    )
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    if args.command == "migrate-store":
+        store_file = args.outputs / "store" / "observations.csv"
+        try:
+            moved = migrate_store(store_file, config.tracked_metadata_attributes)
+        except StoreSchemaError as exc:
+            print(f"store schema error: {exc}", file=sys.stderr)
+            return 5
+        print(f"migrated={moved is not None} legacy_segment={moved}")
+        return 0
     if args.command == "run":
-        result = run_live(
-            config, args.dataflow, args.outputs, HttpxTransport(config.api.user_agent), args.repo
-        )
+        try:
+            result = run_live(
+                config,
+                args.dataflow,
+                args.outputs,
+                HttpxTransport(config.api.user_agent),
+                args.repo,
+            )
+        except StoreSchemaError as exc:
+            print(f"store schema error: {exc}", file=sys.stderr)
+            return 5
         print(f"run_id={result.run_id} status={result.status}")
         print(f"manifest={result.manifest_path}")
         print(f"content_hash={result.content_hash}")

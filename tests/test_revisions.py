@@ -5,15 +5,32 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+import pytest
+
+from absdataapi.__main__ import main
 from absdataapi.config import Config
 from absdataapi.fetch import RawSnapshot
 from absdataapi.pipeline import process_snapshot, run_live
-from absdataapi.revisions import RevisionStore
-from conftest import SA_KEY, FakeTransport
+from absdataapi.revisions import RevisionStore, StoreSchemaError
+from conftest import CONFIG_PATH, SA_KEY, FakeTransport, raw_config
+
+TRACKED = tuple(raw_config()["revision_store"]["tracked_metadata_attributes"])
+# The store header before metadata columns were added (commit 0178ab8).
+LEGACY_HEADER = (
+    "agency_id,dataflow_id,dataflow_version,series_key,time_period,obs_value,obs_status,"
+    "fetched_at_utc,raw_sha256,run_id,revision_kind"
+)
 
 
 def _row(
-    period: str, value: str, *, version: str = "2.0.0", dataflow: str = "CPI", sha: str = "s1"
+    period: str,
+    value: str,
+    *,
+    version: str = "2.0.0",
+    dataflow: str = "CPI",
+    sha: str = "s1",
+    base: str = "25",
+    decimals: str = "",
 ) -> dict[str, str]:
     return {
         "agency_id": "ABS",
@@ -26,11 +43,15 @@ def _row(
         "fetched_at_utc": f"t-{sha}",
         "raw_sha256": sha,
         "run_id": f"run-{sha}",
+        "unit_measure": "IN",
+        "decimals": decimals,
+        "obs_comment": "",
+        "base_period": base,
     }
 
 
 def _store(tmp_path: Path) -> RevisionStore:
-    return RevisionStore(tmp_path / "observations.csv", 0.5, 0.0005, "proposed")
+    return RevisionStore(tmp_path / "observations.csv", 0.5, 0.0005, "proposed", TRACKED)
 
 
 def _lines(tmp_path: Path) -> list[dict[str, str]]:
@@ -186,3 +207,174 @@ def test_lineage_is_read_to_label_and_warn_only(config: Config, tmp_path: Path) 
     by_key = {s["series_key"]: s for s in result.manifest["series"]}
     assert by_key[SA_KEY]["lineage_relation"] == "new series"
     assert result.manifest["outputs"]["row_count"] == 38
+
+
+def test_tracked_metadata_includes_base_period_and_decimals() -> None:
+    assert {"BASE_PERIOD", "DECIMALS"} <= set(TRACKED)
+    header = _store(Path("unused")).columns
+    assert "base_period" in header and "decimals" in header
+
+
+def test_same_value_changed_base_period_writes_a_metadata_row(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", base="25")])
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2", base="26")])
+    assert (report.metadata_revised, report.revised, report.unchanged) == (1, 0, 0)
+    assert report.metadata_revised_periods == ["2025-01"]
+    assert report.as_dict()["metadata_revised"] == 1
+    rows = _lines(tmp_path)
+    assert [(r["obs_value"], r["base_period"], r["revision_kind"]) for r in rows] == [
+        ("102.4128", "25", "new"),
+        ("102.4128", "26", "metadata"),
+    ]
+
+
+def test_same_value_changed_decimals_writes_a_metadata_row(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", decimals="")])
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2", decimals="2")])
+    assert (report.metadata_revised, report.revised, report.unchanged) == (1, 0, 0)
+    rows = _lines(tmp_path)
+    assert [(r["decimals"], r["revision_kind"]) for r in rows] == [("", "new"), ("2", "metadata")]
+
+
+def test_same_value_and_identical_metadata_is_unchanged(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.apply([_row("2025-01", "102.4128")])
+    before = (tmp_path / "observations.csv").read_bytes()
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2")])
+    assert (report.unchanged, report.metadata_revised, report.revised) == (1, 0, 0)
+    assert (tmp_path / "observations.csv").read_bytes() == before
+
+
+def test_value_and_metadata_change_is_a_revision_not_metadata(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", base="25")])
+    [report] = store.apply([_row("2025-01", "70.0000", sha="s2", base="26")])
+    assert (report.revised, report.metadata_revised) == (1, 0)
+    assert [r["revision_kind"] for r in _lines(tmp_path)] == ["new", "revision"]
+
+
+def test_replay_of_latest_snapshot_writes_nothing_with_metadata(tmp_path: Path) -> None:
+    """The replay rule is unchanged: same raw sha256 as the latest row is a replay, even
+    after a metadata row became the latest."""
+    store = _store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", base="25")])
+    store.apply([_row("2025-01", "102.4128", sha="s2", base="26")])
+    before = (tmp_path / "observations.csv").read_bytes()
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2", base="26")])
+    assert (report.replayed, report.metadata_revised, report.unchanged) == (1, 0, 0)
+    assert (tmp_path / "observations.csv").read_bytes() == before
+
+
+def test_rebase_suspected_ignores_metadata_only_rows(tmp_path: Path) -> None:
+    """Every stored period changes BASE_PERIOD at an equal value: no value revision, so no
+    rebase_suspected, and the metadata rows are not counted as revisions."""
+    store = _store(tmp_path)
+    old = [("2025-01", "102.0"), ("2025-02", "103.0"), ("2025-03", "104.0"), ("2025-04", "105.0")]
+    store.apply([_row(p, v) for p, v in old])
+    [report] = store.apply([_row(p, v, sha="s2", base="26") for p, v in old])
+    assert report.metadata_revised == 4 and report.revised == 0
+    assert not report.rebase_suspected and report.rebase_ratio is None
+    # Two value revisions at a constant ratio among four metadata rows: share 2/4 is not
+    # above 0.5, so metadata rows do not lift the value-revision share either.
+    [mixed] = store.apply(
+        [
+            _row("2025-01", "51.0", sha="s3", base="26"),
+            _row("2025-02", "51.5", sha="s3", base="26"),
+            _row("2025-03", "104.0", sha="s3", base="27"),
+            _row("2025-04", "105.0", sha="s3", base="27"),
+        ]
+    )
+    assert (mixed.revised, mixed.metadata_revised) == (2, 2)
+    assert not mixed.rebase_suspected
+
+
+def _write_legacy_store(store_dir: Path) -> bytes:
+    store_dir.mkdir(parents=True, exist_ok=True)
+    body = (
+        LEGACY_HEADER
+        + "\n"
+        + f"ABS,CPI,2.0.0,{SA_KEY},2025-01,102.4128,,t-s0,s0,run-s0,new\n"
+        + f"ABS,CPI,2.0.0,{SA_KEY},2025-02,102.6799,,t-s0,s0,run-s0,new\n"
+    ).encode("utf-8")
+    (store_dir / "observations.csv").write_bytes(body)
+    return body
+
+
+def test_legacy_store_is_refused_then_migrated_without_rewriting(
+    config: Config, tmp_path: Path
+) -> None:
+    """Backward compatibility, rule (b): a store with the pre-metadata header is refused
+    before any network call; migrate-store renames it, bytes unchanged, to a legacy
+    segment; its rows are read with metadata absent, and absent-versus-present is not a
+    metadata revision."""
+    store_dir = tmp_path / "store"
+    body = _write_legacy_store(store_dir)
+    transport = FakeTransport()
+    with pytest.raises(StoreSchemaError, match="migrate-store"):
+        run_live(config, "cpi-monthly", tmp_path, transport, tmp_path)
+    assert transport.calls == [] and not (tmp_path / "raw").exists()
+    assert (store_dir / "observations.csv").read_bytes() == body
+    with pytest.raises(StoreSchemaError):
+        _store(store_dir).apply([_row("2025-01", "102.4128", sha="s1")])
+    assert (store_dir / "observations.csv").read_bytes() == body
+
+    argv = ["--config", str(CONFIG_PATH), "--outputs", str(tmp_path)]
+    assert main([*argv, "migrate-store"]) == 0
+    legacy = store_dir / "observations.legacy-1.csv"
+    assert legacy.read_bytes() == body and not (store_dir / "observations.csv").exists()
+    assert main([*argv, "migrate-store"]) == 0, "a second migrate is a no-op"
+
+    store = _store(store_dir)
+    [report] = store.apply(
+        [
+            _row("2025-01", "102.4128", sha="s1", base="25"),  # legacy, absent -> present
+            _row("2025-02", "102.7000", sha="s1", base="25"),  # value revision
+            _row("2025-03", "102.8790", sha="s1", base="25"),  # new
+        ]
+    )
+    assert (report.unchanged, report.metadata_revised, report.revised, report.new) == (
+        1,
+        0,
+        1,
+        1,
+    )
+    assert legacy.read_bytes() == body
+    current = _lines(store_dir)
+    assert [(r["time_period"], r["revision_kind"]) for r in current] == [
+        ("2025-02", "revision"),
+        ("2025-03", "new"),
+    ]
+    assert ",".join(store.columns).startswith(LEGACY_HEADER.split(",fetched_at_utc")[0])
+    # Once a current row exists for a period, a later metadata change is visible.
+    [later] = store.apply([_row("2025-02", "102.7000", sha="s2", base="26")])
+    assert later.metadata_revised == 1
+    # And a replay of a legacy row's snapshot is still a replay.
+    [again] = store.apply([_row("2025-01", "102.4128", sha="s0")])
+    assert again.replayed == 1
+
+
+def test_pipeline_reports_metadata_revisions_apart_from_value_revisions(
+    config: Config, tmp_path: Path
+) -> None:
+    """An OBS_COMMENT-only change in a published run is reported as metadata_revised in the
+    manifest's invariant 7 record, never as revised, and raises no rebase alert. (OBS_COMMENT
+    has no codelist; the committed structure fixture trims CL_DECIMALS to no codes.)"""
+    first = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    assert first.status == "published"
+
+    def comment(key: str, rows: list[dict[str, str]]) -> list[dict[str, str]]:
+        if key == SA_KEY:
+            for r in rows:
+                r["OBS_COMMENT"] = "fixture comment"
+        return rows
+
+    second = run_live(config, "cpi-monthly", tmp_path, FakeTransport(data_hook=comment), tmp_path)
+    assert second.status == "published", second.manifest["series"]
+    inv7 = second.manifest["invariants"]["7_revisions"]
+    assert inv7["tracked_metadata_attributes"] == list(TRACKED)
+    by_key = {r["identity"]["series_key"]: r for r in inv7["reports"]}
+    assert by_key[SA_KEY]["metadata_revised"] == 19 and by_key[SA_KEY]["revised"] == 0
+    assert all(r["metadata_revised"] == 0 for k, r in by_key.items() if k != SA_KEY)
+    assert inv7["rebase_suspected"] == []

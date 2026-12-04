@@ -194,6 +194,19 @@ reconciliation:
   evidence: "docs/research/published-table-reconciliation.md §6"
   verified_on: "2026-11-23"
 
+revision_store:
+  # Delivered SDMX attributes that can change while OBS_VALUE and OBS_STATUS stay the
+  # same. Each is stored (lower-cased, as in the output rows) with every revision-store
+  # row; a change in any of them with an equal value and status is written as
+  # revision_kind "metadata". An attribute a dataflow's DSD lacks is stored empty.
+  # Derived columns (labels, base_period_status/note, vintage, lineage, run fields) are
+  # not tracked: they change with our code or config, not with the source.
+  # Changing this list changes the store header; the run then refuses until
+  # `python -m absdataapi migrate-store` moves the old file aside as a legacy segment.
+  tracked_metadata_attributes: ["UNIT_MEASURE", "UNIT_MULT", "DECIMALS", "OBS_COMMENT", "BASE_PERIOD"]
+  evidence: "cpi-monthly pinned_structure.attributes (DSD ABS:CPI(2.0.0) attributes UNIT_MEASURE, OBS_STATUS, DECIMALS, OBS_COMMENT, BASE_PERIOD); docs/research/abs-series-continuity.md F5/F6 (BASE_PERIOD meaning differs by codelist version); docs/research/published-table-reconciliation.md §1 and §5 (DECIMALS populated only in LF) and §2 (ANA_AGG references CL_UNIT_MULT)"
+  verified_on: "2026-12-04"
+
 regeneration:
   # Row fields that differ between a live run and a rebuild from its raw snapshot.
   # They are left out of the content hash.

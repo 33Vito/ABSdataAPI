@@ -98,6 +98,22 @@ def test_loader_requires_rebase_detection_evidence() -> None:
         build_config(raw)
 
 
+@pytest.mark.parametrize("field", ["evidence", "verified_on", "tracked_metadata_attributes"])
+def test_loader_requires_revision_store_evidence_and_list(field: str) -> None:
+    raw = copy.deepcopy(raw_config())
+    del raw["revision_store"][field]
+    with pytest.raises(ConfigError, match="revision_store"):
+        build_config(raw)
+
+
+@pytest.mark.parametrize("attribute", ["OBS_STATUS", "OBS_VALUE", "TIME_PERIOD"])
+def test_loader_rejects_value_fields_as_tracked_metadata(attribute: str) -> None:
+    raw = copy.deepcopy(raw_config())
+    raw["revision_store"]["tracked_metadata_attributes"].append(attribute)
+    with pytest.raises(ConfigError, match="compared as the value"):
+        build_config(raw)
+
+
 def test_loader_requires_a_hash_for_every_referenced_codelist() -> None:
     raw = copy.deepcopy(raw_config())
     pins = raw["dataflows"][0]["pinned_structure"]["content_hashes"]

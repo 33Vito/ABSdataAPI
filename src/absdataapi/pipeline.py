@@ -331,12 +331,7 @@ def process_snapshot(
         label_log = REGEN_REVISIONS
     elif status == PUBLISHED and store_dir is not None:
         revisions_result = "applied"
-        store = RevisionStore(
-            store_dir / "observations.csv",
-            flow.revisions.rebase_min_share,
-            flow.revisions.rebase_ratio_tolerance,
-            flow.revisions.rebase_detection,
-        )
+        store = revision_store(config, flow, store_dir)
         reports = store.apply(rows)
         revision_reports = [r.as_dict() for r in reports]
         for rep in reports:
@@ -465,6 +460,7 @@ def process_snapshot(
                 "reports": revision_reports,
                 "rebase_suspected": rebase_suspected,
                 "rebase_detection": flow.revisions.rebase_detection,
+                "tracked_metadata_attributes": list(config.tracked_metadata_attributes),
             },
             "8_reconciliation_gate": {
                 "result": "pass" if not blocking else "fail",
@@ -489,6 +485,16 @@ def process_snapshot(
     return RunResult(run_id, status, manifest_path, digest, manifest)
 
 
+def revision_store(config: Config, flow: DataflowConfig, store_dir: Path) -> RevisionStore:
+    return RevisionStore(
+        store_dir / "observations.csv",
+        flow.revisions.rebase_min_share,
+        flow.revisions.rebase_ratio_tolerance,
+        flow.revisions.rebase_detection,
+        config.tracked_metadata_attributes,
+    )
+
+
 def run_live(
     config: Config,
     flow_name: str,
@@ -498,6 +504,8 @@ def run_live(
     run_id: str | None = None,
 ) -> RunResult:
     flow = config.dataflow(flow_name)
+    # Refuse before any network call if the store has another schema (StoreSchemaError).
+    revision_store(config, flow, outputs / "store").check_schema()
     rid = run_id or make_run_id()
     snapshot = RawSnapshot.create(outputs / "raw" / rid)
     fetch_live(config, flow, snapshot, transport)
