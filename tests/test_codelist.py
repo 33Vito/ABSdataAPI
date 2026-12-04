@@ -13,7 +13,14 @@ from absdataapi.codelist import CodelistRegistry, UnversionedLookupError, label_
 from absdataapi.config import Config
 from absdataapi.pipeline import run_live
 from absdataapi.structure import parse_dsd
-from conftest import FIXTURES, SA_KEY, FakeTransport
+from conftest import (
+    FIXTURES,
+    SA_KEY,
+    FakeTransport,
+    build_config,
+    fixture_raw_config,
+    pin_fixture_hashes,
+)
 
 # Two finalised versions of one codelist give code 25 different meanings
 # (docs/research/abs-series-continuity.md F5).
@@ -64,12 +71,14 @@ def test_label_change_is_logged_and_does_not_change_series_key(
             for code in cl["codes"]:
                 if code["id"] == "999902":
                     code["name"] = "Trimmed mean (relabelled)"
+    body = json.dumps(relabelled).encode()
+    # A label change under the same codelist version changes that codelist's body, so the
+    # structure check quarantines it (invariant 3) until the pinned hash is reviewed and
+    # updated. The second run uses that reviewed config.
+    repinned = fixture_raw_config()
+    pin_fixture_hashes(repinned, body)
     second = run_live(
-        config,
-        "cpi-monthly",
-        tmp_path,
-        FakeTransport(structure=json.dumps(relabelled).encode()),
-        tmp_path,
+        build_config(repinned), "cpi-monthly", tmp_path, FakeTransport(structure=body), tmp_path
     )
     assert first.status == second.status == "published"
     changes = second.manifest["label_changes"]

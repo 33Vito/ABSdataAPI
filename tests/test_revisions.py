@@ -30,7 +30,7 @@ def _row(
 
 
 def _store(tmp_path: Path) -> RevisionStore:
-    return RevisionStore(tmp_path / "observations.csv", 0.5, 0.0005)
+    return RevisionStore(tmp_path / "observations.csv", 0.5, 0.0005, "proposed")
 
 
 def _lines(tmp_path: Path) -> list[dict[str, str]]:
@@ -75,7 +75,7 @@ def test_revision_keeps_both_values(tmp_path: Path) -> None:
             _row("2025-03", "102.879", sha="s2"),
         ]
     )
-    assert report.revised == 1 and report.unchanged == 2 and not report.rebase
+    assert report.revised == 1 and report.unchanged == 2 and not report.rebase_suspected
     values = [(r["time_period"], r["obs_value"], r["revision_kind"]) for r in _lines(tmp_path)]
     assert ("2025-01", "102.4128", "new") in values
     assert ("2025-01", "102.5000", "revision") in values
@@ -102,20 +102,80 @@ def test_value_under_other_version_or_dataflow_is_not_a_revision(tmp_path: Path)
     assert [r["obs_value"] for r in pinned] == ["102.4128"]
 
 
-def test_bulk_shift_within_one_version_raises_rebase_flag(tmp_path: Path) -> None:
+def test_older_value_reappearing_is_a_revision_not_a_replay(tmp_path: Path) -> None:
+    """Invariant 7: a stored raw sha256 is a replay only while its row is still the latest
+    for that (identity, period). 100 (S1), then 110 (S2), then 100 (S1 again) ends at 100."""
+    store = _store(tmp_path)
+    [first] = store.apply([_row("2024-04", "100", sha="S1")])
+    [second] = store.apply([_row("2024-04", "110", sha="S2")])
+    [third] = store.apply([_row("2024-04", "100", sha="S1")])
+    assert (first.new, second.revised) == (1, 1)
+    assert third.revised == 1 and third.replayed == 0
+    rows = _lines(tmp_path)
+    assert len(rows) == 3
+    assert [(r["obs_value"], r["raw_sha256"], r["revision_kind"]) for r in rows] == [
+        ("100", "S1", "new"),
+        ("110", "S2", "revision"),
+        ("100", "S1", "revision"),
+    ]
+    latest = rows[-1]
+    assert latest["obs_value"] == "100"
+    # Replaying the now-latest snapshot adds nothing.
+    [fourth] = store.apply([_row("2024-04", "100", sha="S1")])
+    assert fourth.replayed == 1 and len(_lines(tmp_path)) == 3
+
+
+def test_bulk_shift_raises_proposed_rebase_suspected_without_relabel(tmp_path: Path) -> None:
     """Invariant 7 Check: a bulk shift within one version raises a rebase flag and does not
-    splice."""
+    splice. Under rebase_detection "proposed" the flag is a rebase_suspected alert with
+    basis "proposed"; the rows are ordinary revisions and none is relabelled."""
     store = _store(tmp_path)
     old = [("2025-01", "102.0"), ("2025-02", "103.0"), ("2025-03", "104.0"), ("2025-04", "105.0")]
     store.apply([_row(p, v) for p, v in old])
     factor = 0.6945
     [report] = store.apply([_row(p, f"{float(v) * factor:.4f}", sha="s2") for p, v in old])
-    assert report.rebase
+    assert report.rebase_suspected
+    assert report.rebase_basis == "proposed"
     assert report.rebase_ratio is not None and report.rebase_ratio.startswith("0.694")
+    assert report.revised == 4
     rows = _lines(tmp_path)
     assert len(rows) == 8, "old values are kept; nothing is overwritten or spliced"
-    assert {r["revision_kind"] for r in rows[4:]} == {"rebase"}
+    assert {r["revision_kind"] for r in rows[4:]} == {"revision"}
+    assert not [r for r in rows if r["revision_kind"] == "rebase"]
     assert [r["obs_value"] for r in rows[:4]] == [v for _, v in old]
+    assert report.as_dict()["rebase_suspected"] is True
+    assert report.as_dict()["rebase_basis"] == "proposed"
+
+
+def test_pipeline_bulk_shift_alerts_rebase_suspected_in_manifest(
+    config: Config, tmp_path: Path
+) -> None:
+    """A bulk shift in a published run appears as a proposed rebase_suspected alert in the
+    manifest's alerts and invariant 7 record, and the store holds no rebase rows."""
+    first = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    assert first.status == "published"
+
+    def shift(key: str, rows: list[dict[str, str]]) -> list[dict[str, str]]:
+        if key == SA_KEY:
+            for r in rows:
+                r["OBS_VALUE"] = f"{float(r['OBS_VALUE']) * 1.02:.4f}"
+        return rows
+
+    second = run_live(config, "cpi-monthly", tmp_path, FakeTransport(data_hook=shift), tmp_path)
+    assert second.status == "published", second.manifest["series"]
+    inv7 = second.manifest["invariants"]["7_revisions"]
+    assert inv7["result"] == "applied"
+    assert inv7["rebase_detection"] == "proposed"
+    [suspect] = inv7["rebase_suspected"]
+    assert suspect["alert"] == "rebase_suspected" and suspect["basis"] == "proposed"
+    assert suspect["identity"]["series_key"] == SA_KEY
+    assert any(
+        a.startswith("rebase_suspected (basis: proposed)") for a in second.manifest["alerts"]
+    )
+    with (tmp_path / "store" / "observations.csv").open() as fh:
+        stored = list(csv.DictReader(fh))
+    assert not [r for r in stored if r["revision_kind"] == "rebase"]
+    assert sum(1 for r in stored if r["revision_kind"] == "revision") == 19
 
 
 def test_lineage_is_read_to_label_and_warn_only(config: Config, tmp_path: Path) -> None:

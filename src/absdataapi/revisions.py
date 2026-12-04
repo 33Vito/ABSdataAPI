@@ -2,9 +2,13 @@
 
 Series identity is (agency, dataflow ID, exact version, full series key).
 Values are compared only within one identity. A revision is a new row with its
-fetch time; earlier rows are never rewritten. Replaying a snapshot adds no rows.
-A bulk shift at a near-constant ratio within one identity is flagged as an
-in-place rebase. Nothing is spliced across versions or dataflows.
+fetch time; earlier rows are never rewritten. Replaying a snapshot adds no rows:
+an incoming row is a replay only when its raw sha256 is that of the latest stored
+row for its (identity, period). An older snapshot's value reappearing after a later
+value is a new revision row. A bulk shift at a near-constant ratio within one
+identity raises a `rebase_suspected` alert whose basis is the configured detection
+mode; the rows stay ordinary revisions and are never relabelled. Nothing is
+spliced across versions or dataflows.
 """
 
 from __future__ import annotations
@@ -37,7 +41,8 @@ class IdentityReport:
     revised: int = 0
     unchanged: int = 0
     replayed: int = 0
-    rebase: bool = False
+    rebase_suspected: bool = False
+    rebase_basis: str | None = None
     rebase_ratio: str | None = None
     revised_periods: list[str] = field(default_factory=list)
 
@@ -48,7 +53,8 @@ class IdentityReport:
             "revised": self.revised,
             "unchanged": self.unchanged,
             "replayed": self.replayed,
-            "rebase_flag": self.rebase,
+            "rebase_suspected": self.rebase_suspected,
+            "rebase_basis": self.rebase_basis,
             "rebase_ratio": self.rebase_ratio,
             "revised_periods": self.revised_periods,
         }
@@ -66,10 +72,18 @@ def _dec(value: str) -> Decimal | None:
 
 
 class RevisionStore:
-    def __init__(self, path: Path, rebase_min_share: float, rebase_ratio_tolerance: float) -> None:
+    def __init__(
+        self,
+        path: Path,
+        rebase_min_share: float,
+        rebase_ratio_tolerance: float,
+        rebase_detection: str,
+    ) -> None:
         self.path = path
         self.min_share = rebase_min_share
         self.tolerance = Decimal(str(rebase_ratio_tolerance))
+        # The basis recorded on a rebase_suspected alert. Rows are never relabelled.
+        self.rebase_detection = rebase_detection
 
     def load(self) -> list[dict[str, str]]:
         if not self.path.exists():
@@ -79,7 +93,6 @@ class RevisionStore:
 
     def apply(self, incoming: list[dict[str, str]]) -> list[IdentityReport]:
         existing = self.load()
-        snapshot_seen = {(_identity(r), r["time_period"], r["raw_sha256"]) for r in existing}
         latest: dict[tuple[Identity, str], dict[str, str]] = {}
         for r in existing:
             latest[(_identity(r), r["time_period"])] = r
@@ -93,10 +106,12 @@ class RevisionStore:
         for row in incoming:
             ident = _identity(row)
             rep = reports.setdefault(ident, IdentityReport(ident))
-            if (ident, row["time_period"], row["raw_sha256"]) in snapshot_seen:
+            prev = latest.get((ident, row["time_period"]))
+            if prev is not None and prev["raw_sha256"] == row["raw_sha256"]:
+                # Only the latest row's snapshot counts as a replay. An older hash
+                # reappearing after a later value falls through to a revision row.
                 rep.replayed += 1
                 continue
-            prev = latest.get((ident, row["time_period"]))
             out = {c: row.get(c, "") for c in COLUMNS}
             if prev is None:
                 out["revision_kind"] = "new"
@@ -126,10 +141,9 @@ class RevisionStore:
                 if ratios:
                     mean = sum(ratios, Decimal(0)) / len(ratios)
                     if mean != 0 and (max(ratios) - min(ratios)) / abs(mean) <= self.tolerance:
-                        rep.rebase = True
+                        rep.rebase_suspected = True
+                        rep.rebase_basis = self.rebase_detection
                         rep.rebase_ratio = f"{mean:.6f}"
-                        for r in revised:
-                            r["revision_kind"] = "rebase"
 
         added = [r for rows in to_add.values() for r in rows]
         if added:

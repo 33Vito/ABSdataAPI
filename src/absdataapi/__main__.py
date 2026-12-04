@@ -36,14 +36,35 @@ def main(argv: list[str] | None = None) -> int:
         print(f"content_hash={result.content_hash}")
         return EXIT.get(result.status, 1)
 
-    result, original = regenerate(config, args.dataflow, args.outputs, args.run_id, args.repo)
+    rebuilt = regenerate(config, args.dataflow, args.outputs, args.run_id, args.repo)
+    result = rebuilt.result
     print(f"regen_run_id={result.run_id} status={result.status} network=disabled")
     print(f"manifest={result.manifest_path}")
-    print(f"live_content_hash={original}")
+    print(f"live_manifest_found={rebuilt.live_manifest_found}")
+    print(f"live_content_hash={rebuilt.live_content_hash}")
     print(f"regen_content_hash={result.content_hash}")
-    match = original is not None and original == result.content_hash
-    print(f"hashes_equal={match}")
-    return 0 if match else 4
+    print(f"hashes_equal={rebuilt.content_hash_equal}")
+    print(f"live_index_sha256={rebuilt.live_index_sha256}")
+    print(f"regen_index_sha256={rebuilt.regen_index_sha256}")
+    print(f"live_config_sha256={rebuilt.live_config_sha256}")
+    print(f"regen_config_sha256={rebuilt.regen_config_sha256}")
+    print(
+        f"index_sha256_equal={rebuilt.index_sha256_equal} "
+        f"config_sha256_equal={rebuilt.config_sha256_equal}"
+    )
+    mismatched = [
+        name
+        for name, ok in (
+            ("index_sha256", rebuilt.index_sha256_equal),
+            ("config_sha256", rebuilt.config_sha256_equal),
+            ("content_hash", rebuilt.content_hash_equal),
+        )
+        if not ok
+    ]
+    if mismatched:
+        print(f"regeneration mismatch: {', '.join(mismatched)}", file=sys.stderr)
+        return 4
+    return 0
 
 
 if __name__ == "__main__":

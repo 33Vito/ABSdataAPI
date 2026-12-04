@@ -18,5 +18,7 @@ def test_live_bounded_run_and_offline_regeneration(tmp_path: Path) -> None:
     flow = config.dataflows[0]
     live = run_live(config, flow.name, tmp_path, HttpxTransport(config.api.user_agent), ROOT)
     assert live.status == "published", live.manifest["series"]
-    regen, original = regenerate(config, flow.name, tmp_path, live.run_id, ROOT)
+    regeneration = regenerate(config, flow.name, tmp_path, live.run_id, ROOT)
+    regen, original = regeneration.result, regeneration.live_content_hash
     assert original == live.content_hash == regen.content_hash
+    assert regeneration.index_sha256_equal and regeneration.config_sha256_equal

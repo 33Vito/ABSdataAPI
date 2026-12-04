@@ -103,6 +103,29 @@ dataflows:
         - {id: "DECIMALS", codelist: "CL_DECIMALS", codelist_version: "1.0.0"}
         - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
         - {id: "BASE_PERIOD", codelist: "CL_BASE_PERIOD", codelist_version: "1.1.0"}
+      # sha256 of the DSD object and of each referenced codelist object, compared on
+      # every fetch: a body changed under an unchanged version string quarantines.
+      # Raw bodies are not stable: two fetches differed only in meta.id and
+      # meta.prepared (a gateway copy prepared earlier was served), so each object is
+      # hashed in canonical form instead of hashing the raw body.
+      content_hashes:
+        evidence: "probe GET dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200 at each time in probed_at_utc. Raw body sha256: 9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a at 06:03:19Z and 06:04:47Z (meta.id IREF642072, meta.prepared 2026-12-04T06:03:20Z); 8641841aa61473261307a6132a29c7bf389a09236ea19144266a2f2cb49f5184 at 06:03:27Z (meta.id IREF626857, meta.prepared 2026-12-04T05:38:07Z). JSON diff of the two bodies: only meta.id and meta.prepared differ. Per-object hashes below are equal for all three bodies and for the structure bodies of live runs 20261204t055114z-642631, 20261204t055321z-9e7114 and 20261204t055925z-43e491. Probe not yet recorded in docs/research/abs-api-research.md §11."
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T06:03:19Z", "2026-12-04T06:03:27Z", "2026-12-04T06:04:47Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "53145f075d2ef10a410becaea3bc2c79ca667643cfe57c611abd1c3670330bb1"
+        codelists:
+          - {id: "CL_CPI_MEASURES", version: "1.1.0", sha256: "b7580dccd0fe6e76df4e49e9fa8c7073dbeea010ba2683692af3569157d6c0d6"}
+          - {id: "CL_CPI_INDEX", version: "1.0.0", sha256: "86c7e4f1f6437503748c3c8b112262d69d681f1a7ac485b8538f47821bb37555"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_CPI_REGION", version: "1.1.0", sha256: "1c56cd3ff38435c3b1cd36e8327beaae812092885d9e3ff9638fb80d49638072"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+          - {id: "CL_DECIMALS", version: "1.0.0", sha256: "055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9"}
+          - {id: "CL_BASE_PERIOD", version: "1.1.0", sha256: "e13483c275749134e64a98623286c82e4fd8d0d7db111ca4265bf995ba57452e"}
     key_validation:
       evidence: "docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC); the probes listed below are the detailed source it cites, with second-resolution timestamps"
       verified_on: "2026-12-04"
@@ -152,10 +175,15 @@ dataflows:
         - key: "1.999902.20.50.M"
           evidence: "docs/research/abs-series-continuity.md F6; docs/research/published-table-reconciliation.md §4 Discrepancy 5"
     revisions:
-      # >50% of stored periods changing at a near-constant ratio is a rebase.
+      # >50% of stored periods changing at a near-constant ratio suggests a rebase.
       rebase_min_share: 0.5
       # Proposed design: the notes do not give a ratio tolerance.
       rebase_ratio_tolerance: 0.0005
+      # "proposed" is the only mode the loader accepts: a detected bulk shift raises a
+      # rebase_suspected alert with basis "proposed", the rows stay ordinary revisions,
+      # and no row is relabelled revision_kind=rebase.
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
       evidence: "docs/research/abs-series-continuity.md §5 item 6"
       verified_on: "2026-11-23"
 

@@ -82,6 +82,38 @@ def test_loader_rejects_asserted_series_whose_bounds_miss_the_declared_base() ->
         build_config(raw)
 
 
+@pytest.mark.parametrize("mode", ["evidenced", "", None])
+def test_loader_accepts_only_proposed_rebase_detection(mode: str | None) -> None:
+    raw = copy.deepcopy(raw_config())
+    assert raw["dataflows"][0]["revisions"]["rebase_detection"] == "proposed"
+    raw["dataflows"][0]["revisions"]["rebase_detection"] = mode
+    with pytest.raises(ConfigError, match="rebase_detection"):
+        build_config(raw)
+
+
+def test_loader_requires_rebase_detection_evidence() -> None:
+    raw = copy.deepcopy(raw_config())
+    del raw["dataflows"][0]["revisions"]["rebase_detection_evidence"]
+    with pytest.raises(ConfigError, match="rebase_detection_evidence"):
+        build_config(raw)
+
+
+def test_loader_requires_a_hash_for_every_referenced_codelist() -> None:
+    raw = copy.deepcopy(raw_config())
+    pins = raw["dataflows"][0]["pinned_structure"]["content_hashes"]
+    pins["codelists"] = pins["codelists"][1:]
+    with pytest.raises(ConfigError, match="referenced codelists"):
+        build_config(raw)
+
+
+@pytest.mark.parametrize("field", ["evidence", "verified_on", "dsd_sha256", "probed_at_utc"])
+def test_loader_rejects_content_hashes_without_evidence_or_hash(field: str) -> None:
+    raw = copy.deepcopy(raw_config())
+    del raw["dataflows"][0]["pinned_structure"]["content_hashes"][field]
+    with pytest.raises(ConfigError):
+        build_config(raw)
+
+
 def _config_literals(raw: dict[str, Any]) -> set[str]:
     """Dataflow IDs, versions, keys, bounds, URLs, schedule and limits from config."""
     api = raw["api"]

@@ -15,6 +15,7 @@ import yaml
 
 from absdataapi.config import Config, load_lineage, parse_config
 from absdataapi.fetch import HttpResponse
+from absdataapi.structure import object_hashes
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -33,12 +34,25 @@ def raw_config() -> dict[str, Any]:
     return data
 
 
+def pin_fixture_hashes(raw: dict[str, Any], structure: bytes) -> None:
+    """Point the pinned content hashes at a structure body (the fixture is a trimmed copy
+    of the live response, so its objects hash differently from the live pin)."""
+    pins = raw["dataflows"][0]["pinned_structure"]["content_hashes"]
+    served = object_hashes(structure, tuple(pins["volatile_fields"]))
+    dsd = raw["dataflows"][0]["pinned_structure"]["dsd"]
+    pins["dsd_sha256"] = served.dsds[(dsd["agency"], dsd["id"], dsd["version"])]
+    for entry in pins["codelists"]:
+        entry["sha256"] = served.codelists[(entry["id"], entry["version"])]
+
+
 def fixture_raw_config() -> dict[str, Any]:
-    """The committed config with series bounds narrowed to the fixture window."""
+    """The committed config with series bounds narrowed to the fixture window, and the
+    pinned structure hashes taken from the committed structure fixture."""
     raw = copy.deepcopy(raw_config())
     for series in raw["dataflows"][0]["series"]:
         series["start_period"] = FIXTURE_START
         series["end_period"] = FIXTURE_END
+    pin_fixture_hashes(raw, (FIXTURES / "cpi-structure.json").read_bytes())
     return raw
 
 

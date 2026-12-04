@@ -57,14 +57,17 @@ from absdataapi.store import (
 )
 from absdataapi.structure import (
     Dsd,
+    ServedHashes,
     StructureCheck,
     StructureParseError,
     check_structure,
+    object_hashes,
     parse_dsd,
     parse_versions,
 )
 
 PUBLISHED = "published"
+REGEN_REVISIONS = "not_evaluated (regeneration; live store is the record)"
 
 
 @dataclass
@@ -115,6 +118,7 @@ def _structure(
     dsd_rec = _record(snapshot, "structure")
     served: list[str] = []
     dsd: Dsd | None = None
+    hashes: ServedHashes | None = None
     problems: list[str] = []
     stubs = []
     if versions_rec and versions_rec.outcome == "completed" and versions_rec.http_status == 200:
@@ -127,12 +131,14 @@ def _structure(
         problems.append("versions listing not retrieved")
     if dsd_rec and dsd_rec.outcome == "completed" and dsd_rec.http_status == 200:
         try:
-            dsd = parse_dsd(snapshot.body(dsd_rec), flow.agency, flow.id, flow.version)
+            body = snapshot.body(dsd_rec)
+            dsd = parse_dsd(body, flow.agency, flow.id, flow.version)
+            hashes = object_hashes(body, flow.pinned_structure.content_hashes.volatile_fields)
         except StructureParseError as exc:
             problems.append(f"structure: {exc}")
     else:
         problems.append("structure not retrieved")
-    check = check_structure(flow.pinned_structure, flow.version, stubs, dsd)
+    check = check_structure(flow.pinned_structure, flow.version, stubs, dsd, hashes)
     check.quarantine.extend(problems)
     return check, dsd, served
 
@@ -203,12 +209,17 @@ def process_snapshot(
     *,
     run_id: str,
     out_dir: Path,
-    store_dir: Path,
+    store_dir: Path | None,
     repo: Path,
     mode: str,
     source_run_id: str | None = None,
 ) -> RunResult:
-    """Validate a raw snapshot and, if every invariant holds, publish CSV/Parquet + manifest."""
+    """Validate a raw snapshot and, if every invariant holds, publish CSV/Parquet + manifest.
+
+    With `store_dir=None` (regeneration) the revision store and label log are neither
+    read nor written: the live store stays the revision record, and invariant 7 is
+    reported as not evaluated.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = stem_for(flow, run_id)
     manifest_path = out_dir / f"{stem}.manifest.json"
@@ -293,7 +304,9 @@ def process_snapshot(
 
     outputs: dict[str, Any] = {}
     revision_reports: list[dict[str, Any]] = []
-    label_log: list[dict[str, str]] = []
+    rebase_suspected: list[dict[str, Any]] = []
+    label_log: list[dict[str, str]] | str = []
+    revisions_result = "not_applied"
     digest: str | None = None
     if status == PUBLISHED:
         csv_path = out_dir / f"{stem}.csv"
@@ -313,17 +326,33 @@ def process_snapshot(
             ),
             "content_hash_excludes": list(config.non_deterministic_fields),
         }
+    if status == PUBLISHED and store_dir is None:
+        revisions_result = REGEN_REVISIONS
+        label_log = REGEN_REVISIONS
+    elif status == PUBLISHED and store_dir is not None:
+        revisions_result = "applied"
         store = RevisionStore(
             store_dir / "observations.csv",
             flow.revisions.rebase_min_share,
             flow.revisions.rebase_ratio_tolerance,
+            flow.revisions.rebase_detection,
         )
         reports = store.apply(rows)
         revision_reports = [r.as_dict() for r in reports]
         for rep in reports:
-            if rep.rebase:
+            if rep.rebase_suspected:
+                entry = {
+                    "alert": "rebase_suspected",
+                    "basis": rep.rebase_basis,
+                    "identity": rep.as_dict()["identity"],
+                    "ratio": rep.rebase_ratio,
+                    "revised_periods": len(rep.revised_periods),
+                    "evidence": flow.revisions.rebase_detection_evidence,
+                }
+                rebase_suspected.append(entry)
                 alerts.append(
-                    f"in-place rebase flagged for {rep.identity} at ratio {rep.rebase_ratio}"
+                    f"rebase_suspected (basis: {rep.rebase_basis}) for {rep.identity} at ratio "
+                    f"{rep.rebase_ratio}; rows kept as ordinary revisions"
                 )
         labels_path = store_dir / "labels.json"
         assert registry is not None
@@ -390,6 +419,13 @@ def process_snapshot(
             "served_versions": served,
             "selected_version": flow.version,
             "dsd": {"agency": dsd.agency, "id": dsd.id, "version": dsd.version} if dsd else None,
+            "content_hash_pin": {
+                "evidence": flow.pinned_structure.content_hashes.evidence.locator,
+                "probed_at_utc": list(flow.pinned_structure.content_hashes.probed_at_utc),
+                "hashed_objects": flow.pinned_structure.content_hashes.hashed_objects,
+                "canonical_form": flow.pinned_structure.content_hashes.canonical_form,
+                "volatile_fields": list(flow.pinned_structure.content_hashes.volatile_fields),
+            },
             "codelists": sorted(
                 {
                     f"{c.codelist.id}({c.codelist.version})"
@@ -425,8 +461,10 @@ def process_snapshot(
                 else (UNRESOLVED if UNRESOLVED in statuses else "fail"),
             },
             "7_revisions": {
-                "result": "applied" if status == PUBLISHED else "not_applied",
+                "result": revisions_result,
                 "reports": revision_reports,
+                "rebase_suspected": rebase_suspected,
+                "rebase_detection": flow.revisions.rebase_detection,
             },
             "8_reconciliation_gate": {
                 "result": "pass" if not blocking else "fail",
@@ -475,16 +513,63 @@ def run_live(
     )
 
 
+@dataclass
+class Regeneration:
+    """A rebuild and its identity comparison with the live run's manifest."""
+
+    result: RunResult
+    live_manifest_found: bool
+    live_content_hash: str | None
+    live_index_sha256: str | None
+    live_config_sha256: str | None
+
+    @property
+    def regen_index_sha256(self) -> str | None:
+        value: str | None = self.result.manifest["raw_snapshot"]["index_sha256"]
+        return value
+
+    @property
+    def regen_config_sha256(self) -> str:
+        value: str = self.result.manifest["config_sha256"]
+        return value
+
+    @property
+    def index_sha256_equal(self) -> bool:
+        return self.live_index_sha256 is not None and (
+            self.live_index_sha256 == self.regen_index_sha256
+        )
+
+    @property
+    def config_sha256_equal(self) -> bool:
+        return self.live_config_sha256 is not None and (
+            self.live_config_sha256 == self.regen_config_sha256
+        )
+
+    @property
+    def content_hash_equal(self) -> bool:
+        return self.live_content_hash is not None and (
+            self.live_content_hash == self.result.content_hash
+        )
+
+    @property
+    def identical(self) -> bool:
+        return self.index_sha256_equal and self.config_sha256_equal and self.content_hash_equal
+
+
 def regenerate(
     config: Config, flow_name: str, outputs: Path, source_run_id: str, repo: Path
-) -> tuple[RunResult, str | None]:
-    """Rebuild a run from its raw snapshot with every network call refused."""
+) -> Regeneration:
+    """Rebuild a run from its raw snapshot with every network call refused.
+
+    The rebuild never touches the live revision store (outputs/store/): it is the
+    revision record, and the rebuild reports invariant 7 as not evaluated. The live
+    manifest's raw index sha256 and config sha256 are returned for comparison.
+    """
     flow = config.dataflow(flow_name)
     source_manifest = outputs / "data" / f"{stem_for(flow, source_run_id)}.manifest.json"
-    original_hash: str | None = None
+    original: dict[str, Any] = {}
     if source_manifest.exists():
         original = json.loads(source_manifest.read_text(encoding="utf-8"))
-        original_hash = (original.get("outputs") or {}).get("content_hash")
     rid = make_run_id()
     regen_root = outputs / "regen" / rid
     with network_disabled():
@@ -495,9 +580,15 @@ def regenerate(
             snapshot,
             run_id=rid,
             out_dir=regen_root,
-            store_dir=regen_root / "store",
+            store_dir=None,
             repo=repo,
             mode="regenerate",
             source_run_id=source_run_id,
         )
-    return result, original_hash
+    return Regeneration(
+        result=result,
+        live_manifest_found=bool(original),
+        live_content_hash=(original.get("outputs") or {}).get("content_hash"),
+        live_index_sha256=(original.get("raw_snapshot") or {}).get("index_sha256"),
+        live_config_sha256=original.get("config_sha256"),
+    )

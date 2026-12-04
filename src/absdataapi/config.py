@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,14 @@ from absdataapi.periods import period_index, validate_period
 
 class ConfigError(ValueError):
     """The configuration is incomplete or inconsistent."""
+
+
+# Rebase detection modes the loader accepts. Only "proposed" exists: the notes record
+# no ratio tolerance, so a suspected rebase is alerted and rows are never relabelled.
+# An evidenced mode is added only when Research records a tolerance.
+REBASE_DETECTION_MODES = ("proposed",)
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -36,6 +45,19 @@ class ComponentPin:
 
 
 @dataclass(frozen=True)
+class StructureHashes:
+    """Pinned sha256 of the DSD body and of each referenced codelist body (invariant 3)."""
+
+    evidence: Evidence
+    probed_at_utc: tuple[str, ...]
+    hashed_objects: str
+    canonical_form: str
+    volatile_fields: tuple[str, ...]
+    dsd_sha256: str
+    codelists: dict[tuple[str, str], str]
+
+
+@dataclass(frozen=True)
 class PinnedStructure:
     evidence: Evidence
     available_versions: tuple[str, ...]
@@ -45,6 +67,7 @@ class PinnedStructure:
     dsd_version: str
     dimensions: tuple[ComponentPin, ...]
     attributes: tuple[ComponentPin, ...]
+    content_hashes: StructureHashes
 
 
 @dataclass(frozen=True)
@@ -74,6 +97,8 @@ class RevisionConfig:
     evidence: Evidence
     rebase_min_share: float
     rebase_ratio_tolerance: float
+    rebase_detection: str
+    rebase_detection_evidence: str
 
 
 @dataclass(frozen=True)
@@ -227,8 +252,54 @@ def _component(raw: dict[str, Any], where: str) -> ComponentPin:
     return ComponentPin(id=_str(raw, "id", where), codelist=codelist, codelist_version=version)
 
 
+def _sha(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not _SHA256.fullmatch(value):
+        raise ConfigError(f"{where}: expected a lowercase hex sha256")
+    return value
+
+
+def _content_hashes(raw: dict[str, Any], where: str) -> StructureHashes:
+    codelists: dict[tuple[str, str], str] = {}
+    for i, entry in enumerate(_req(raw, "codelists", where)):
+        cwhere = f"{where}.codelists[{i}]"
+        ref = (_str(entry, "id", cwhere), _str(entry, "version", cwhere))
+        if ref in codelists:
+            raise ConfigError(f"{cwhere}: duplicate codelist {ref[0]}({ref[1]})")
+        codelists[ref] = _sha(entry.get("sha256"), f"{cwhere}.sha256")
+    probed = _req(raw, "probed_at_utc", where)
+    if not isinstance(probed, list) or not probed:
+        raise ConfigError(f"{where}.probed_at_utc: expected a list of probe times")
+    return StructureHashes(
+        evidence=_evidence(raw, where),
+        probed_at_utc=tuple(str(t) for t in probed),
+        hashed_objects=_str(raw, "hashed_objects", where),
+        canonical_form=_str(raw, "canonical_form", where),
+        volatile_fields=tuple(str(f) for f in raw.get("volatile_fields") or []),
+        dsd_sha256=_sha(raw.get("dsd_sha256"), f"{where}.dsd_sha256"),
+        codelists=codelists,
+    )
+
+
 def _pinned(raw: dict[str, Any], where: str) -> PinnedStructure:
     dsd = _req(raw, "dsd", where)
+    dimensions = tuple(
+        _component(d, f"{where}.dimensions[{i}]")
+        for i, d in enumerate(_req(raw, "dimensions", where))
+    )
+    attributes = tuple(
+        _component(a, f"{where}.attributes[{i}]")
+        for i, a in enumerate(_req(raw, "attributes", where))
+    )
+    hashes = _content_hashes(_req(raw, "content_hashes", where), f"{where}.content_hashes")
+    referenced = {
+        (c.codelist, c.codelist_version)
+        for c in (*dimensions, *attributes)
+        if c.codelist is not None and c.codelist_version is not None
+    }
+    if set(hashes.codelists) != referenced:
+        raise ConfigError(
+            f"{where}.content_hashes: codelist hashes must cover exactly the referenced codelists"
+        )
     return PinnedStructure(
         evidence=_evidence(raw, where),
         available_versions=tuple(str(v) for v in _req(raw, "available_versions", where)),
@@ -236,14 +307,9 @@ def _pinned(raw: dict[str, Any], where: str) -> PinnedStructure:
         dsd_agency=_str(dsd, "agency", f"{where}.dsd"),
         dsd_id=_str(dsd, "id", f"{where}.dsd"),
         dsd_version=_str(dsd, "version", f"{where}.dsd"),
-        dimensions=tuple(
-            _component(d, f"{where}.dimensions[{i}]")
-            for i, d in enumerate(_req(raw, "dimensions", where))
-        ),
-        attributes=tuple(
-            _component(a, f"{where}.attributes[{i}]")
-            for i, a in enumerate(_req(raw, "attributes", where))
-        ),
+        dimensions=dimensions,
+        attributes=attributes,
+        content_hashes=hashes,
     )
 
 
@@ -319,6 +385,12 @@ def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
             )
 
     rev = _req(raw, "revisions", where)
+    rwhere = f"{where}.revisions"
+    detection = _str(rev, "rebase_detection", rwhere)
+    if detection not in REBASE_DETECTION_MODES:
+        raise ConfigError(
+            f"{rwhere}.rebase_detection: {detection!r} is not one of {REBASE_DETECTION_MODES}"
+        )
     return DataflowConfig(
         name=_str(raw, "name", where),
         agency=_str(raw, "agency", where),
@@ -342,6 +414,8 @@ def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
             evidence=_evidence(rev, f"{where}.revisions"),
             rebase_min_share=float(_req(rev, "rebase_min_share", f"{where}.revisions")),
             rebase_ratio_tolerance=float(_req(rev, "rebase_ratio_tolerance", f"{where}.revisions")),
+            rebase_detection=detection,
+            rebase_detection_evidence=_str(rev, "rebase_detection_evidence", rwhere),
         ),
     )
 

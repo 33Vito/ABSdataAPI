@@ -1,7 +1,9 @@
 """Structure check before fetch (AGENTS.md invariant 3).
 
 Compares the served version list, the CEASED marker, and the selected version's
-DSD and codelist references with the pinned snapshot in config. A newly
+DSD and codelist references with the pinned snapshot in config. It also compares
+the sha256 of the DSD object and of each referenced codelist object with the pinned
+hashes, so a body changed under an unchanged version string quarantines. A newly
 available version raises an alert and never switches the request. An
 incompatible change to the selected version quarantines ingestion. The
 NonProductionDataflow annotation is ignored: it is not a status test.
@@ -9,12 +11,13 @@ NonProductionDataflow annotation is ignored: it is not a status test.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from absdataapi.config import ComponentPin, PinnedStructure
+from absdataapi.config import ComponentPin, PinnedStructure, StructureHashes
 
 _URN = re.compile(r"=(?P<agency>[^:]+):(?P<id>[^()]+)\((?P<version>[^)]+)\)$")
 
@@ -139,12 +142,101 @@ def parse_dsd(body: bytes, agency: str, dataflow_id: str, version: str) -> Dsd:
     )
 
 
+@dataclass(frozen=True)
+class ServedHashes:
+    """sha256 of the served DSD objects and codelist objects, keyed by their identity."""
+
+    dsds: dict[tuple[str, str, str], str]
+    codelists: dict[tuple[str, str], str]
+
+
+def _drop_path(doc: Any, path: str) -> None:
+    *parents, leaf = path.split(".")
+    node = doc
+    for part in parents:
+        if not isinstance(node, dict) or part not in node:
+            return
+        node = node[part]
+    if isinstance(node, dict):
+        node.pop(leaf, None)
+
+
+def canonical_sha256(obj: Any) -> str:
+    """sha256 of sorted-key compact JSON (UTF-8, non-ASCII kept as is)."""
+    text = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def object_hashes(body: bytes, volatile_fields: tuple[str, ...]) -> ServedHashes:
+    """Per-object hashes of a structure response, after dropping the volatile fields.
+
+    The volatile fields are dotted paths from the message root. Each object in
+    data.dataStructures[] and data.codelists[] is hashed as parsed, in canonical form.
+    """
+    _data(body)  # raises StructureParseError on a malformed body
+    doc = json.loads(body)
+    for path in volatile_fields:
+        _drop_path(doc, path)
+    data = doc["data"]
+    dsds = {
+        (str(d.get("agencyID")), str(d.get("id")), str(d.get("version"))): canonical_sha256(d)
+        for d in data.get("dataStructures") or []
+    }
+    codelists = {
+        (str(c.get("id")), str(c.get("version"))): canonical_sha256(c)
+        for c in data.get("codelists") or []
+    }
+    return ServedHashes(dsds=dsds, codelists=codelists)
+
+
+@dataclass
+class HashComparison:
+    """Served versus pinned sha256 for the DSD and each referenced codelist."""
+
+    rows: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def all_equal(self) -> bool:
+        return bool(self.rows) and all(r["equal"] for r in self.rows)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"all_equal": self.all_equal, "objects": self.rows}
+
+
+def compare_hashes(
+    pinned: PinnedStructure, pins: StructureHashes, served: ServedHashes
+) -> HashComparison:
+    result = HashComparison()
+    dsd_key = (pinned.dsd_agency, pinned.dsd_id, pinned.dsd_version)
+    got = served.dsds.get(dsd_key)
+    result.rows.append(
+        {
+            "object": f"DSD {dsd_key[0]}:{dsd_key[1]}({dsd_key[2]})",
+            "pinned_sha256": pins.dsd_sha256,
+            "served_sha256": got,
+            "equal": got == pins.dsd_sha256,
+        }
+    )
+    for (cl_id, cl_version), sha in sorted(pins.codelists.items()):
+        got = served.codelists.get((cl_id, cl_version))
+        result.rows.append(
+            {
+                "object": f"codelist {cl_id}({cl_version})",
+                "pinned_sha256": sha,
+                "served_sha256": got,
+                "equal": got == sha,
+            }
+        )
+    return result
+
+
 @dataclass
 class StructureCheck:
     alerts: list[str] = field(default_factory=list)
     quarantine: list[str] = field(default_factory=list)
     new_versions: list[str] = field(default_factory=list)
     ceased: bool = False
+    content_hashes: HashComparison | None = None
 
     @property
     def ok(self) -> bool:
@@ -157,6 +249,7 @@ class StructureCheck:
             "quarantine": self.quarantine,
             "new_versions": self.new_versions,
             "ceased": self.ceased,
+            "content_hashes": self.content_hashes.as_dict() if self.content_hashes else None,
         }
 
 
@@ -172,7 +265,11 @@ def _served_tuple(comps: tuple[Component, ...]) -> list[tuple[str, str | None, s
 
 
 def check_structure(
-    pinned: PinnedStructure, selected_version: str, versions: list[VersionStub], dsd: Dsd | None
+    pinned: PinnedStructure,
+    selected_version: str,
+    versions: list[VersionStub],
+    dsd: Dsd | None,
+    served_hashes: ServedHashes | None,
 ) -> StructureCheck:
     """Compare served structure with the pin. Never changes the selected version."""
     result = StructureCheck()
@@ -224,5 +321,16 @@ def check_structure(
             result.quarantine.append(
                 f"referenced codelist {comp.codelist.id}({comp.codelist.version}) "
                 "missing from the structure response"
+            )
+    if served_hashes is None:
+        result.quarantine.append("structure object hashes could not be computed")
+        return result
+    comparison = compare_hashes(pinned, pinned.content_hashes, served_hashes)
+    result.content_hashes = comparison
+    for row in comparison.rows:
+        if not row["equal"]:
+            result.quarantine.append(
+                f"{row['object']} body differs from the pinned sha256 under the same version: "
+                f"served {row['served_sha256']}, pinned {row['pinned_sha256']}"
             )
     return result
