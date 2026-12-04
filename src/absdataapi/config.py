@@ -1,0 +1,458 @@
+"""Load and validate the dataflow and lineage configuration.
+
+Every operational value comes from config/ (AGENTS.md invariant 2). The loader
+rejects any dataflow, series or evidence-bearing block that lacks an evidence
+locator or a verified_on date (invariant 1).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from absdataapi.periods import period_index, validate_period
+
+
+class ConfigError(ValueError):
+    """The configuration is incomplete or inconsistent."""
+
+
+@dataclass(frozen=True)
+class Evidence:
+    locator: str
+    verified_on: dt.date
+
+
+@dataclass(frozen=True)
+class ComponentPin:
+    id: str
+    codelist: str | None
+    codelist_version: str | None
+
+
+@dataclass(frozen=True)
+class PinnedStructure:
+    evidence: Evidence
+    available_versions: tuple[str, ...]
+    ceased_marker: str
+    dsd_agency: str
+    dsd_id: str
+    dsd_version: str
+    dimensions: tuple[ComponentPin, ...]
+    attributes: tuple[ComponentPin, ...]
+
+
+@dataclass(frozen=True)
+class SeriesConfig:
+    key: str
+    role: str
+    description: str
+    evidence: Evidence
+    start_period: str
+    end_period: str
+
+
+@dataclass(frozen=True)
+class BaseInvariantConfig:
+    evidence: Evidence
+    base_attribute: str
+    declared_base_code: str
+    declared_base_period: str
+    base_value: str
+    assert_dimension: str
+    assert_codes: tuple[str, ...]
+    known_mislabelled: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RevisionConfig:
+    evidence: Evidence
+    rebase_min_share: float
+    rebase_ratio_tolerance: float
+
+
+@dataclass(frozen=True)
+class CadenceConfig:
+    evidence: Evidence
+    rule: str
+    staleness_cycles: int
+
+
+@dataclass(frozen=True)
+class DataflowConfig:
+    name: str
+    agency: str
+    id: str
+    version: str
+    frequency: str
+    scope: str
+    evidence: Evidence
+    pinned_structure: PinnedStructure
+    key_validation: dict[str, Any]
+    series: tuple[SeriesConfig, ...]
+    expected_coverage_basis: str
+    expected_coverage_evidence: Evidence
+    release_cadence: CadenceConfig
+    base_invariant: BaseInvariantConfig
+    revisions: RevisionConfig
+
+
+@dataclass(frozen=True)
+class RequestLimits:
+    evidence: Evidence
+    timeout_seconds: float
+    max_response_bytes: int
+    gateway_limit_statuses: tuple[int, ...]
+    min_slice_periods: int
+
+
+@dataclass(frozen=True)
+class ApiConfig:
+    base_url: str
+    evidence: Evidence
+    endpoints: dict[str, str]
+    structure_format: str
+    versions_detail: str
+    structure_references: str
+    structure_detail: str
+    data_format: str
+    start_param: str
+    end_param: str
+    forbidden_params: tuple[str, ...]
+    limits: RequestLimits
+    no_records_marker: str
+    user_agent: str
+
+
+@dataclass(frozen=True)
+class CsvConfig:
+    dataflow_column: str
+    time_column: str
+    value_column: str
+    status_attribute: str
+    missing_status_code: str
+
+
+@dataclass(frozen=True)
+class ScheduleConfig:
+    evidence: Evidence
+    timezone: str
+    poll_from_local: str
+
+
+@dataclass(frozen=True)
+class RightsConfig:
+    evidence: Evidence
+    fields: dict[str, str]
+
+
+@dataclass(frozen=True)
+class LineageEnd:
+    agency: str
+    dataflow: str
+    version: str
+    key: str
+
+
+@dataclass(frozen=True)
+class LineageLink:
+    concept: str
+    source: LineageEnd | None
+    target: LineageEnd
+    relation: str
+    factor: str | None
+    note: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class Config:
+    api: ApiConfig
+    csv: CsvConfig
+    schedule: ScheduleConfig
+    rights: RightsConfig
+    dataflows: tuple[DataflowConfig, ...]
+    taxonomy: tuple[str, ...]
+    non_deterministic_fields: tuple[str, ...]
+    lineage: tuple[LineageLink, ...]
+    sha256: str
+
+    def dataflow(self, name: str) -> DataflowConfig:
+        for flow in self.dataflows:
+            if flow.name == name:
+                return flow
+        raise ConfigError(f"no dataflow named {name!r} in config")
+
+
+def _req(block: dict[str, Any], field: str, where: str) -> Any:
+    if field not in block or block[field] is None or block[field] == "":
+        raise ConfigError(f"{where}: missing required field {field!r}")
+    return block[field]
+
+
+def _str(block: dict[str, Any], field: str, where: str) -> str:
+    value = _req(block, field, where)
+    if not isinstance(value, str):
+        raise ConfigError(f"{where}.{field}: expected a quoted string, got {type(value).__name__}")
+    return value
+
+
+def _evidence(block: dict[str, Any], where: str) -> Evidence:
+    """Return the block's evidence, or reject the block (invariant 1)."""
+    if not isinstance(block, dict):
+        raise ConfigError(f"{where}: expected a mapping")
+    locator = block.get("evidence")
+    if not isinstance(locator, str) or not locator.strip():
+        raise ConfigError(f"{where}: missing evidence locator")
+    raw = block.get("verified_on")
+    if raw in (None, ""):
+        raise ConfigError(f"{where}: missing verified_on")
+    try:
+        verified = raw if isinstance(raw, dt.date) else dt.date.fromisoformat(str(raw))
+    except ValueError as exc:
+        raise ConfigError(f"{where}: verified_on {raw!r} is not an ISO date") from exc
+    return Evidence(locator=locator, verified_on=verified)
+
+
+def _component(raw: dict[str, Any], where: str) -> ComponentPin:
+    codelist = raw.get("codelist")
+    version = raw.get("codelist_version")
+    if (codelist is None) != (version is None):
+        raise ConfigError(f"{where}: codelist and codelist_version must both be set or both null")
+    return ComponentPin(id=_str(raw, "id", where), codelist=codelist, codelist_version=version)
+
+
+def _pinned(raw: dict[str, Any], where: str) -> PinnedStructure:
+    dsd = _req(raw, "dsd", where)
+    return PinnedStructure(
+        evidence=_evidence(raw, where),
+        available_versions=tuple(str(v) for v in _req(raw, "available_versions", where)),
+        ceased_marker=_str(raw, "ceased_marker", where),
+        dsd_agency=_str(dsd, "agency", f"{where}.dsd"),
+        dsd_id=_str(dsd, "id", f"{where}.dsd"),
+        dsd_version=_str(dsd, "version", f"{where}.dsd"),
+        dimensions=tuple(
+            _component(d, f"{where}.dimensions[{i}]")
+            for i, d in enumerate(_req(raw, "dimensions", where))
+        ),
+        attributes=tuple(
+            _component(a, f"{where}.attributes[{i}]")
+            for i, a in enumerate(_req(raw, "attributes", where))
+        ),
+    )
+
+
+def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
+    where = f"dataflows[{index}]"
+    evidence = _evidence(raw, where)
+    version = _str(raw, "version", where)
+    frequency = _str(raw, "frequency", where)
+    pinned = _pinned(_req(raw, "pinned_structure", where), f"{where}.pinned_structure")
+    if pinned.dsd_version != version:
+        raise ConfigError(f"{where}: pinned DSD version differs from the dataflow version")
+    key_validation = _req(raw, "key_validation", where)
+    _evidence(key_validation, f"{where}.key_validation")
+    arity = int(_req(key_validation, "dsd_dimension_count", f"{where}.key_validation"))
+    if arity != len(pinned.dimensions):
+        raise ConfigError(f"{where}: key_validation arity differs from the pinned DSD dimensions")
+
+    series: list[SeriesConfig] = []
+    for j, s in enumerate(_req(raw, "series", where)):
+        swhere = f"{where}.series[{j}]"
+        key = _str(s, "key", swhere)
+        if len(key.split(".")) != arity:
+            raise ConfigError(f"{swhere}: key {key!r} does not have {arity} positions")
+        start = validate_period(_str(s, "start_period", swhere), frequency)
+        end = validate_period(_str(s, "end_period", swhere), frequency)
+        if period_index(start, frequency) > period_index(end, frequency):
+            raise ConfigError(f"{swhere}: start_period is after end_period")
+        series.append(
+            SeriesConfig(
+                key=key,
+                role=_str(s, "role", swhere),
+                description=_str(s, "description", swhere),
+                evidence=_evidence(s, swhere),
+                start_period=start,
+                end_period=end,
+            )
+        )
+    if not series:
+        raise ConfigError(f"{where}: no series configured")
+
+    coverage = _req(raw, "expected_coverage", where)
+    cadence = _req(raw, "release_cadence", where)
+    base = _req(raw, "base_invariant", where)
+    bwhere = f"{where}.base_invariant"
+    base_cfg = BaseInvariantConfig(
+        evidence=_evidence(base, bwhere),
+        base_attribute=_str(base, "base_attribute", bwhere),
+        declared_base_code=_str(base, "declared_base_code", bwhere),
+        declared_base_period=validate_period(_str(base, "declared_base_period", bwhere), frequency),
+        base_value=_str(base, "base_value", bwhere),
+        assert_dimension=_str(base, "assert_dimension", bwhere),
+        assert_codes=tuple(str(c) for c in _req(base, "assert_codes", bwhere)),
+        known_mislabelled=tuple(
+            _str(k, "key", f"{bwhere}.known_mislabelled")
+            for k in base.get("known_mislabelled") or []
+        ),
+    )
+    dim_ids = [d.id for d in pinned.dimensions]
+    if base_cfg.assert_dimension not in dim_ids:
+        raise ConfigError(f"{bwhere}: assert_dimension is not a pinned DSD dimension")
+    pos = dim_ids.index(base_cfg.assert_dimension)
+    base_idx = period_index(base_cfg.declared_base_period, frequency)
+    for s in series:
+        asserted = s.key.split(".")[pos] in base_cfg.assert_codes
+        in_bounds = (
+            period_index(s.start_period, frequency)
+            <= base_idx
+            <= period_index(s.end_period, frequency)
+        )
+        if asserted and not in_bounds:
+            raise ConfigError(
+                f"{where}: series {s.key} needs the declared base period inside its bounds"
+            )
+
+    rev = _req(raw, "revisions", where)
+    return DataflowConfig(
+        name=_str(raw, "name", where),
+        agency=_str(raw, "agency", where),
+        id=_str(raw, "id", where),
+        version=version,
+        frequency=frequency,
+        scope=_str(raw, "scope", where),
+        evidence=evidence,
+        pinned_structure=pinned,
+        key_validation=key_validation,
+        series=tuple(series),
+        expected_coverage_basis=_str(coverage, "basis", f"{where}.expected_coverage"),
+        expected_coverage_evidence=_evidence(coverage, f"{where}.expected_coverage"),
+        release_cadence=CadenceConfig(
+            evidence=_evidence(cadence, f"{where}.release_cadence"),
+            rule=_str(cadence, "rule", f"{where}.release_cadence"),
+            staleness_cycles=int(_req(cadence, "staleness_cycles", f"{where}.release_cadence")),
+        ),
+        base_invariant=base_cfg,
+        revisions=RevisionConfig(
+            evidence=_evidence(rev, f"{where}.revisions"),
+            rebase_min_share=float(_req(rev, "rebase_min_share", f"{where}.revisions")),
+            rebase_ratio_tolerance=float(_req(rev, "rebase_ratio_tolerance", f"{where}.revisions")),
+        ),
+    )
+
+
+def _lineage_end(raw: dict[str, Any] | None, where: str) -> LineageEnd | None:
+    if raw is None:
+        return None
+    return LineageEnd(
+        agency=_str(raw, "agency", where),
+        dataflow=_str(raw, "dataflow", where),
+        version=_str(raw, "version", where),
+        key=_str(raw, "key", where),
+    )
+
+
+def load_lineage(path: Path) -> tuple[LineageLink, ...]:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    links: list[LineageLink] = []
+    for i, link in enumerate(raw.get("links") or []):
+        where = f"lineage.links[{i}]"
+        target = _lineage_end(_req(link, "to", where), f"{where}.to")
+        assert target is not None
+        links.append(
+            LineageLink(
+                concept=_str(link, "concept", where),
+                source=_lineage_end(link.get("from"), f"{where}.from"),
+                target=target,
+                relation=_str(link, "relation", where),
+                factor=link.get("factor"),
+                note=_str(link, "note", where),
+                evidence=_str(link, "evidence", where),
+            )
+        )
+    return tuple(links)
+
+
+def parse_config(raw: dict[str, Any], lineage: tuple[LineageLink, ...], sha256: str) -> Config:
+    api = _req(raw, "api", "config")
+    limits = _req(api, "request_limits", "api")
+    sq = _req(api, "structure_query", "api")
+    dq = _req(api, "data_query", "api")
+    csv_raw = _req(raw, "sdmx_csv", "config")
+    schedule = _req(raw, "schedule", "config")
+    rights = _req(raw, "rights", "config")
+    recon = _req(raw, "reconciliation", "config")
+    regen = _req(raw, "regeneration", "config")
+    base_url = _str(api, "base_url", "api")
+    if not base_url.endswith("/"):
+        raise ConfigError("api.base_url must end with '/'")
+    flows = tuple(_dataflow(f, i) for i, f in enumerate(_req(raw, "dataflows", "config")))
+    names = [f.name for f in flows]
+    if len(set(names)) != len(names):
+        raise ConfigError("dataflow names must be unique")
+    return Config(
+        api=ApiConfig(
+            base_url=base_url,
+            evidence=_evidence(api, "api"),
+            endpoints={k: str(v) for k, v in _req(api, "endpoints", "api").items()},
+            structure_format=_str(sq, "format", "api.structure_query"),
+            versions_detail=_str(sq, "versions_detail", "api.structure_query"),
+            structure_references=_str(sq, "references", "api.structure_query"),
+            structure_detail=_str(sq, "detail", "api.structure_query"),
+            data_format=_str(dq, "format", "api.data_query"),
+            start_param=_str(dq, "start_param", "api.data_query"),
+            end_param=_str(dq, "end_param", "api.data_query"),
+            forbidden_params=tuple(dq.get("forbidden_params") or []),
+            limits=RequestLimits(
+                evidence=_evidence(limits, "api.request_limits"),
+                timeout_seconds=float(_req(limits, "timeout_seconds", "api.request_limits")),
+                max_response_bytes=int(_req(limits, "max_response_bytes", "api.request_limits")),
+                gateway_limit_statuses=tuple(
+                    int(s) for s in limits.get("gateway_limit_statuses") or []
+                ),
+                min_slice_periods=int(_req(limits, "min_slice_periods", "api.request_limits")),
+            ),
+            no_records_marker=_str(api, "no_records_marker", "api"),
+            user_agent=_str(api, "user_agent", "api"),
+        ),
+        csv=CsvConfig(
+            dataflow_column=_str(csv_raw, "dataflow_column", "sdmx_csv"),
+            time_column=_str(csv_raw, "time_column", "sdmx_csv"),
+            value_column=_str(csv_raw, "value_column", "sdmx_csv"),
+            status_attribute=_str(csv_raw, "status_attribute", "sdmx_csv"),
+            missing_status_code=_str(csv_raw, "missing_status_code", "sdmx_csv"),
+        ),
+        schedule=ScheduleConfig(
+            evidence=_evidence(schedule, "schedule"),
+            timezone=_str(schedule, "timezone", "schedule"),
+            poll_from_local=_str(schedule, "poll_from_local", "schedule"),
+        ),
+        rights=RightsConfig(
+            evidence=_evidence(rights, "rights"),
+            fields={k: str(v) for k, v in rights.items() if k not in ("evidence", "verified_on")},
+        ),
+        dataflows=flows,
+        taxonomy=tuple(str(t) for t in _req(recon, "taxonomy", "reconciliation")),
+        non_deterministic_fields=tuple(
+            str(f) for f in _req(regen, "non_deterministic_fields", "regeneration")
+        ),
+        lineage=lineage,
+        sha256=sha256,
+    )
+
+
+def load_config(dataflows_path: Path, lineage_path: Path | None = None) -> Config:
+    """Load config/dataflows.yaml and config/lineage.yaml (sibling by default)."""
+    data = dataflows_path.read_bytes()
+    raw = yaml.safe_load(data)
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{dataflows_path}: expected a mapping at the top level")
+    lineage_file = lineage_path or dataflows_path.with_name("lineage.yaml")
+    lineage = load_lineage(lineage_file) if lineage_file.exists() else ()
+    digest = hashlib.sha256(data).hexdigest()
+    return parse_config(raw, lineage, digest)

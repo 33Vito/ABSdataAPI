@@ -1,0 +1,43 @@
+# Hand-maintained lineage links between series identities.
+# The pipeline only reads this file, to warn and to label. It never splices.
+# Seeded from docs/research/abs-series-continuity.md §5 item 7.
+
+schema_version: 1
+
+links:
+  - concept: "CPI All groups, Q, original"
+    from: {agency: "ABS", dataflow: "CPI", version: "1.1.0", key: "1.10001.10.50.Q"}
+    to: {agency: "ABS", dataflow: "CPI", version: "2.0.0", key: "1.10001.10.50.Q"}
+    relation: "rebase"
+    factor: "0.6945"
+    factor_scope: "Australia All groups only; cities and components have their own factors"
+    note: "From 2025-Q4, quarterly is the mean of monthly"
+    evidence: "docs/research/abs-series-continuity.md F2 and §5 item 7"
+    recorded_on: "2026-11-23"
+  - concept: "CPI All groups, M"
+    from: {agency: "ABS", dataflow: "CPI_M", version: "1.2.0", key: "1.10001.10.50.M"}
+    to: {agency: "ABS", dataflow: "CPI", version: "2.0.0", key: "1.10001.10.50.M"}
+    relation: "break"
+    factor: null
+    factor_scope: null
+    note: "Indicator vs complete CPI; overlap 2024-04 to 2025-09"
+    evidence: "docs/research/abs-series-continuity.md F3 and §5 item 7"
+    recorded_on: "2026-11-23"
+  - concept: "Trimmed mean, Q"
+    from: {agency: "ABS", dataflow: "CPI", version: "1.1.0", key: "1.999902.20.50.Q"}
+    to: {agency: "ABS", dataflow: "CPI_Q", version: "1.0.0", key: "1.999902.20.50.Q"}
+    relation: "replacement"
+    factor: null
+    factor_scope: null
+    note: "2011-12 basis; through at least 2027-Q2; 2025-Q4+ updates Child care/Insurance sources"
+    evidence: "docs/research/abs-series-continuity.md F3 and §5 item 7"
+    recorded_on: "2026-11-23"
+  - concept: "Trimmed mean, M"
+    from: null
+    to: {agency: "ABS", dataflow: "CPI", version: "2.0.0", key: "1.999902.20.50.M"}
+    relation: "new series"
+    factor: null
+    factor_scope: null
+    note: "Starts 2024-04; data equal 100 at 2024-04"
+    evidence: "docs/research/abs-series-continuity.md F6 and §5 item 7"
+    recorded_on: "2026-11-23"

@@ -1,0 +1,138 @@
+"""Invariants 1 (source to config) and 2 (config, not code)."""
+
+from __future__ import annotations
+
+import copy
+import re
+from typing import Any
+
+import pytest
+
+from absdataapi.config import ConfigError, load_config
+from conftest import CONFIG_PATH, ROOT, build_config, raw_config
+
+SRC = ROOT / "src"
+
+
+def test_committed_config_loads() -> None:
+    config = load_config(CONFIG_PATH)
+    flow = config.dataflow("cpi-monthly")
+    assert flow.evidence.locator
+    assert all(s.evidence.verified_on for s in flow.series)
+    assert len(config.lineage) == 4
+
+
+@pytest.mark.parametrize("field", ["evidence", "verified_on"])
+def test_loader_rejects_dataflow_without_evidence_or_verified_on(field: str) -> None:
+    """Invariant 1 Check: the config loader rejects an entry without evidence or verified_on."""
+    raw = copy.deepcopy(raw_config())
+    del raw["dataflows"][0][field]
+    with pytest.raises(ConfigError, match=field.replace("evidence", "evidence locator")):
+        build_config(raw)
+
+
+@pytest.mark.parametrize("field", ["evidence", "verified_on"])
+def test_loader_rejects_series_without_evidence_or_verified_on(field: str) -> None:
+    raw = copy.deepcopy(raw_config())
+    del raw["dataflows"][0]["series"][0][field]
+    with pytest.raises(ConfigError):
+        build_config(raw)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("api",),
+        ("api", "request_limits"),
+        ("schedule",),
+        ("rights",),
+        ("dataflows", 0, "pinned_structure"),
+        ("dataflows", 0, "key_validation"),
+        ("dataflows", 0, "base_invariant"),
+    ],
+)
+def test_loader_rejects_evidence_blocks_without_verified_on(path: tuple[Any, ...]) -> None:
+    raw = copy.deepcopy(raw_config())
+    block: Any = raw
+    for part in path:
+        block = block[part]
+    del block["verified_on"]
+    with pytest.raises(ConfigError, match="verified_on"):
+        build_config(raw)
+
+
+def test_loader_rejects_key_with_wrong_arity() -> None:
+    raw = copy.deepcopy(raw_config())
+    raw["dataflows"][0]["series"][0]["key"] = "1.10001.10.M"
+    with pytest.raises(ConfigError, match="positions"):
+        build_config(raw)
+
+
+def test_loader_rejects_unquoted_version() -> None:
+    raw = copy.deepcopy(raw_config())
+    raw["dataflows"][0]["version"] = 2.0
+    with pytest.raises(ConfigError, match="quoted string"):
+        build_config(raw)
+
+
+def test_loader_rejects_asserted_series_whose_bounds_miss_the_declared_base() -> None:
+    raw = copy.deepcopy(raw_config())
+    raw["dataflows"][0]["series"][0]["start_period"] = "2025-10"
+    with pytest.raises(ConfigError, match="declared base period"):
+        build_config(raw)
+
+
+def _config_literals(raw: dict[str, Any]) -> set[str]:
+    """Dataflow IDs, versions, keys, bounds, URLs, schedule and limits from config."""
+    api = raw["api"]
+    flow = raw["dataflows"][0]
+    lits = {
+        api["base_url"],
+        api["base_url"].split("//", 1)[1].split("/", 1)[0],
+        *api["endpoints"].values(),
+        str(api["request_limits"]["timeout_seconds"]),
+        str(api["request_limits"]["max_response_bytes"]),
+        raw["schedule"]["timezone"],
+        raw["schedule"]["poll_from_local"],
+        raw["rights"]["licence_url"],
+        flow["id"],
+        flow["version"],
+        flow["base_invariant"]["declared_base_period"],
+        flow["base_invariant"]["base_attribute"],
+        flow["base_invariant"]["assert_dimension"],
+    }
+    for series in flow["series"]:
+        lits |= {series["key"], series["start_period"], series["end_period"]}
+        lits |= set(series["key"].split("."))
+    for dim in flow["pinned_structure"]["dimensions"]:
+        lits |= {dim["id"], dim["codelist"], dim["codelist_version"]}
+    for version in flow["pinned_structure"]["available_versions"]:
+        lits.add(version)
+    lits.discard("")
+    return lits
+
+
+def test_src_has_no_config_literals() -> None:
+    """Invariant 2 Check: src/ holds none of the config values as literals.
+
+    Whole keys, bounds, URLs, IDs and versions are matched as substrings. Identifier-like
+    values are matched as whole words. Single-character key positions are skipped: they
+    cannot be told apart from SDMX period syntax and format codes (the whole key is checked).
+    """
+    literals = _config_literals(raw_config())
+    words = {lit for lit in literals if re.fullmatch(r"[A-Za-z_]{2,}", lit)}
+    numbers = {lit for lit in literals if re.fullmatch(r"[0-9.]+", lit)}
+    other = {lit for lit in literals - words - numbers if len(lit) > 1}
+    hits: list[str] = []
+    for path in sorted(SRC.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for lit in other:
+            if lit in text:
+                hits.append(f"{path.name}: {lit!r}")
+        for word in words:
+            if re.search(rf"\b{re.escape(word)}\b", text):
+                hits.append(f"{path.name}: {word!r}")
+        for num in numbers:
+            if len(num) >= 2 and re.search(rf"(?<![\w.]){re.escape(num)}(?![\w.])", text):
+                hits.append(f"{path.name}: {num!r}")
+    assert hits == []

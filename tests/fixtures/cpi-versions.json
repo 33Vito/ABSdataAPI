@@ -1,0 +1,22 @@
+{
+ "data": {
+  "dataflows": [
+   {
+    "id": "CPI",
+    "name": "Consumer Price Index (CPI) 17th Series",
+    "description": "Dataset: CPI. The Consumer Price Index (CPI) measures quarterly changes in the price of a 'basket' of goods and services which account for a high proportion of expenditure by the CPI population group (i.e. metropolitan households). Unit of measure: Index Percent. Geographic coverage: Australia/State. Catalogue number: 6401.0",
+    "version": "1.1.0",
+    "agencyID": "ABS",
+    "isExternalReference": true
+   },
+   {
+    "id": "CPI",
+    "name": "Consumer Price Index (CPI)",
+    "description": "Dataset: CPI. The Consumer Price Index (CPI) measures changes in the price of a 'basket' of goods and services which account for a high proportion of expenditure by the CPI population group (i.e. metropolitan households). Unit of measure: Index. Geographic coverage: Australia/State. Catalogue number: 6401.0",
+    "version": "2.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": true
+   }
+  ]
+ }
+}

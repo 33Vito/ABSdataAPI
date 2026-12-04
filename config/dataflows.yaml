@@ -1,0 +1,172 @@
+# ABSdataAPI dataflow configuration (Phase 1 thin slice).
+#
+# Every operational value lives here, not in src/ (AGENTS.md invariant 2).
+# Each block cites the research note that recorded the value. Locators are
+# "path#anchor" or "path section". `verified_on` is the date of the probe or
+# source check behind the block.
+
+schema_version: 1
+
+api:
+  base_url: "https://data.api.abs.gov.au/rest/"
+  evidence: "README.md#evidence-rules (Verified); docs/research/abs-api-research.md §2 URL structure"
+  verified_on: "2026-11-23"
+  # SDMX 2.1 REST resource templates. Placeholders are filled from the dataflow entry.
+  endpoints:
+    data: "data/{agency},{dataflow},{version}/{key}"
+    dataflow_versions: "dataflow/{agency}/{dataflow}/all"
+    dataflow_structure: "dataflow/{agency}/{dataflow}/{version}"
+  structure_query:
+    format: "json-structure-2.0.0"
+    # detail=allcompletestubs returns every version with its description, so the
+    # CEASED prefix can be read (probe 2026-12-04, see key_validation below).
+    versions_detail: "allcompletestubs"
+    references: "all"
+    detail: "referencepartial"
+    evidence: "docs/research/published-table-reconciliation.md §8 Tier 1 item 2; docs/research/abs-series-continuity.md §5 item 4"
+  data_query:
+    format: "csv"
+    start_param: "startPeriod"
+    end_param: "endPeriod"
+    # Parameters the request builder refuses (README Evidence rules: Unreliable).
+    forbidden_params: ["updatedAfter"]
+    evidence: "docs/research/abs-api-research.md §2 Query parameters, §8 item 5"
+  request_limits:
+    timeout_seconds: 30
+    max_response_bytes: 10485760
+    evidence: "docs/research/abs-api-research.md §2 'ABS gateway limits' and §8 item 1 (ABS troubleshooting page: 30-second timeout, 10 MB response size)"
+    verified_on: "2026-11-23"
+    # Unverified: the notes do not record which HTTP statuses the gateway returns
+    # at its limits. These statuses, a client-side timeout, a body over the size
+    # limit, or a truncated transfer are treated as a limit hit and the slice is split.
+    gateway_limit_statuses: [413, 504]
+    min_slice_periods: 1
+  no_records_marker: "NoRecordsFound"
+  user_agent: "absdataapi-poc"
+
+# SDMX-CSV column and attribute names consumed by the parser.
+sdmx_csv:
+  dataflow_column: "DATAFLOW"
+  time_column: "TIME_PERIOD"
+  value_column: "OBS_VALUE"
+  status_attribute: "OBS_STATUS"
+  # OBS_STATUS=m rows are explicitly missing, counted separately, never zero.
+  missing_status_code: "m"
+  evidence: "docs/research/published-table-reconciliation.md §6 A3 and §8 Tier 1 item 1"
+
+schedule:
+  # The pipeline has no scheduler in Phase 1. These values are recorded in the
+  # manifest so a run can be checked against the documented polling window.
+  timezone: "Australia/Canberra"
+  poll_from_local: "12:00"
+  evidence: "README.md#evidence-rules (Not guaranteed: poll from 12:00pm Canberra time on release days); docs/research/abs-api-research.md §6"
+  verified_on: "2026-11-23"
+
+rights:
+  # Fields for the manifest's rights and attribution record. Not a clearance.
+  evidence: "docs/research/abs-data-licence.md (checked 2026-12-04)"
+  verified_on: "2026-12-04"
+  creator: "Australian Bureau of Statistics"
+  licence: "CC BY 4.0"
+  licence_url: "https://creativecommons.org/licenses/by/4.0/"
+  licence_scope_note: "ABS provides website material under CC BY 4.0 with exclusions (logos, branding, trademarks, microdata, third-party content). This is the default website licence, not blanket clearance of this API product; the product-level rights notice is not yet checked."
+  terms_url: "https://www.abs.gov.au/website-privacy-copyright-and-disclaimer#copyright-and-creative-commons"
+  citation_guide_url: "https://www.abs.gov.au/how-cite-abs-sources"
+  modification_notice: "Retrieved from the ABS Data API in SDMX-CSV and reshaped by ABSdataAPI: codes kept as delivered; labels added from the codelist versions the pinned DSD references; observation values unchanged; provenance and quality-status columns added. No derived values."
+
+dataflows:
+  - name: "cpi-monthly"
+    agency: "ABS"
+    id: "CPI"
+    version: "2.0.0"
+    frequency: "M"
+    scope: "monthly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (CPI 2.0.0) and §4"
+    verified_on: "2026-11-23"
+    # Pinned structure snapshot, compared before every fetch (invariant 3).
+    # Recorded from the probes in key_validation (2026-12-04 UTC).
+    pinned_structure:
+      evidence: "probe GET dataflow/ABS/CPI/all?detail=allcompletestubs and dataflow/ABS/CPI/2.0.0?references=all, 2026-12-04T05:38Z, HTTP 200; consistent with docs/research/abs-series-continuity.md F1 and F4"
+      verified_on: "2026-12-04"
+      available_versions: ["1.1.0", "2.0.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "CPI", version: "2.0.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_CPI_MEASURES", codelist_version: "1.1.0"}
+        - {id: "INDEX", codelist: "CL_CPI_INDEX", codelist_version: "1.0.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_CPI_REGION", codelist_version: "1.1.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "DECIMALS", codelist: "CL_DECIMALS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+        - {id: "BASE_PERIOD", codelist: "CL_BASE_PERIOD", codelist_version: "1.1.0"}
+    key_validation:
+      evidence: "Live probes 2026-12-04 UTC, recorded here pending Research Bot entry in docs/research/abs-api-research.md Test Request Log"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 5
+      probes:
+        - "2026-12-04T05:38:05Z GET dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0 -> HTTP 200; DSD ABS:CPI(2.0.0) has 5 dimensions MEASURE.INDEX.TSEST.REGION.FREQ"
+        - "2026-12-04T05:38:24Z GET data/ABS,CPI,2.0.0/1.10001.10.50.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=104.91 BASE_PERIOD=25"
+        - "2026-12-04T05:38:45Z GET availableconstraint/ABS,CPI,2.0.0/1.10001.10.50.M/all/TIME_PERIOD -> HTTP 200; obs_count=31; TIME_PERIOD 2024-04-01..2026-10-31"
+        - "2026-12-04T05:38:26Z GET data/ABS,CPI,2.0.0/1.999902.20.50.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=108.917 BASE_PERIOD=25"
+        - "2026-12-04T05:38:28Z GET availableconstraint/ABS,CPI,2.0.0/1.999902.20.50.M/all/TIME_PERIOD -> HTTP 200; obs_count=31; TIME_PERIOD 2024-04-01..2026-10-31"
+    series:
+      - key: "1.10001.10.50.M"
+        role: "original"
+        description: "Index numbers, All groups CPI, Original, Australia, Monthly"
+        evidence: "docs/research/abs-series-continuity.md F6 and §5 item 8; docs/research/published-table-reconciliation.md §8 Tier 1 item 3"
+        verified_on: "2026-12-04"
+        start_period: "2024-04"
+        end_period: "2026-10"
+      - key: "1.999902.20.50.M"
+        role: "seasonally_adjusted"
+        description: "Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly"
+        evidence: "docs/research/abs-series-continuity.md F3, F6 and §5 item 7; docs/research/published-table-reconciliation.md §4 Discrepancy 5"
+        verified_on: "2026-12-04"
+        start_period: "2024-04"
+        end_period: "2026-10"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count=31 for 2024-04..2026-10 on both keys"
+      verified_on: "2026-12-04"
+    release_cadence:
+      rule: "last_wednesday_of_following_month"
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (CPI monthly); docs/research/abs-series-continuity.md §5 item 5"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "docs/research/abs-series-continuity.md §5 item 8; docs/research/published-table-reconciliation.md §6 B1 and §4 Discrepancy 5"
+      verified_on: "2026-11-23"
+      base_attribute: "BASE_PERIOD"
+      declared_base_code: "25"
+      declared_base_period: "2025-09"
+      base_value: "100"
+      assert_dimension: "TSEST"
+      assert_codes: ["10"]
+      # Keys whose BASE_PERIOD the notes record as wrong (18 monthly SA series equal
+      # 100 at 2024-04 while carrying BASE_PERIOD=25). Only configured keys are listed.
+      known_mislabelled:
+        - key: "1.999902.20.50.M"
+          evidence: "docs/research/abs-series-continuity.md F6; docs/research/published-table-reconciliation.md §4 Discrepancy 5"
+    revisions:
+      # >50% of stored periods changing at a near-constant ratio is a rebase.
+      rebase_min_share: 0.5
+      # Proposed design: the notes do not give a ratio tolerance.
+      rebase_ratio_tolerance: 0.0005
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+reconciliation:
+  # Classes from published-table-reconciliation.md §6. A finding without one of
+  # these classes blocks publication (invariant 8).
+  taxonomy: ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "B1", "B2", "B3", "B4", "B5", "B6"]
+  evidence: "docs/research/published-table-reconciliation.md §6"
+  verified_on: "2026-11-23"
+
+regeneration:
+  # Row fields that differ between a live run and a rebuild from its raw snapshot.
+  # They are left out of the content hash.
+  non_deterministic_fields: ["run_id"]

@@ -1,0 +1,503 @@
+"""Run orchestration: live run (fetch to raw snapshot, then process) and offline regeneration.
+
+The live run and the regeneration share `process_snapshot`, which reads only the
+raw snapshot, so a rebuild with the network disabled exercises the same code.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import secrets
+import socket
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from absdataapi.codelist import CodelistRegistry, label_changes
+from absdataapi.config import Config, DataflowConfig, SeriesConfig
+from absdataapi.fetch import (
+    DataRequest,
+    Fetcher,
+    NetworkDisabledError,
+    RawRecord,
+    RawSnapshot,
+    Transport,
+    utc_now,
+)
+from absdataapi.invariants import (
+    COMPLETE,
+    QUARANTINED,
+    UNRESOLVED,
+    Finding,
+    check_base,
+    check_completeness,
+    publication_gate,
+    staleness_alert,
+)
+from absdataapi.manifest import (
+    code_commit,
+    dataset_title,
+    raw_records,
+    rights_record,
+    write_manifest,
+)
+from absdataapi.revisions import RevisionStore
+from absdataapi.store import (
+    build_row,
+    content_hash,
+    outputs_summary,
+    row_columns,
+    write_csv,
+    write_parquet,
+)
+from absdataapi.structure import (
+    Dsd,
+    StructureCheck,
+    StructureParseError,
+    check_structure,
+    parse_dsd,
+    parse_versions,
+)
+
+PUBLISHED = "published"
+
+
+@dataclass
+class RunResult:
+    run_id: str
+    status: str
+    manifest_path: Path
+    content_hash: str | None
+    manifest: dict[str, Any]
+
+
+def make_run_id(now: dt.datetime | None = None) -> str:
+    stamp = (now or dt.datetime.now(dt.UTC)).strftime("%Y%m%dt%H%M%Sz")
+    return f"{stamp}-{secrets.token_hex(3)}"
+
+
+def stem_for(flow: DataflowConfig, run_id: str) -> str:
+    parts = [flow.agency, flow.id, flow.version, flow.frequency, run_id]
+    return "-".join(p.lower().replace("_", "-") for p in parts)
+
+
+@contextlib.contextmanager
+def network_disabled() -> Iterator[None]:
+    """Make any socket connection or DNS lookup raise for the duration of the block."""
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        raise NetworkDisabledError("network disabled during regeneration")
+
+    saved = (socket.socket.connect, socket.create_connection, socket.getaddrinfo)
+    socket.socket.connect = refuse  # type: ignore[method-assign]
+    socket.create_connection = refuse
+    socket.getaddrinfo = refuse
+    try:
+        yield
+    finally:
+        socket.socket.connect, socket.create_connection, socket.getaddrinfo = saved  # type: ignore[method-assign]
+
+
+def _record(snapshot: RawSnapshot, kind: str) -> RawRecord | None:
+    found = [r for r in snapshot.records if r.kind == kind]
+    return found[-1] if found else None
+
+
+def _structure(
+    flow: DataflowConfig, snapshot: RawSnapshot
+) -> tuple[StructureCheck, Dsd | None, list[str]]:
+    versions_rec = _record(snapshot, "versions")
+    dsd_rec = _record(snapshot, "structure")
+    served: list[str] = []
+    dsd: Dsd | None = None
+    problems: list[str] = []
+    stubs = []
+    if versions_rec and versions_rec.outcome == "completed" and versions_rec.http_status == 200:
+        try:
+            stubs = parse_versions(snapshot.body(versions_rec), flow.agency, flow.id)
+            served = [s.version for s in stubs]
+        except StructureParseError as exc:
+            problems.append(f"versions: {exc}")
+    else:
+        problems.append("versions listing not retrieved")
+    if dsd_rec and dsd_rec.outcome == "completed" and dsd_rec.http_status == 200:
+        try:
+            dsd = parse_dsd(snapshot.body(dsd_rec), flow.agency, flow.id, flow.version)
+        except StructureParseError as exc:
+            problems.append(f"structure: {exc}")
+    else:
+        problems.append("structure not retrieved")
+    check = check_structure(flow.pinned_structure, flow.version, stubs, dsd)
+    check.quarantine.extend(problems)
+    return check, dsd, served
+
+
+def fetch_live(
+    config: Config,
+    flow: DataflowConfig,
+    snapshot: RawSnapshot,
+    transport: Transport,
+    clock: Any = utc_now,
+) -> StructureCheck:
+    """Structure check first; data is fetched only when the pinned structure still holds."""
+    fetcher = Fetcher(config.api, transport, snapshot, clock)
+    fetcher.fetch_structure(flow)
+    check, _dsd, _served = _structure(flow, snapshot)
+    if not check.ok:
+        return check
+    for series in flow.series:
+        fetcher.fetch_series(
+            DataRequest(
+                agency=flow.agency,
+                dataflow=flow.id,
+                version=flow.version,
+                key=series.key,
+                start_period=series.start_period,
+                end_period=series.end_period,
+                frequency=flow.frequency,
+            )
+        )
+    return check
+
+
+def _lineage(config: Config, flow: DataflowConfig, series: SeriesConfig) -> tuple[str, list[str]]:
+    relation: list[str] = []
+    warnings: list[str] = []
+    ident = (flow.agency, flow.id, flow.version, series.key)
+    for link in config.lineage:
+        t = link.target
+        if (t.agency, t.dataflow, t.version, t.key) == ident:
+            if link.source is None:
+                relation.append(link.relation)
+            else:
+                s = link.source
+                relation.append(
+                    f"{link.relation} from {s.agency}:{s.dataflow}({s.version}) {s.key}"
+                )
+            warnings.append(
+                f"{series.key}: {link.relation}"
+                + (f" from {link.source.dataflow} {link.source.version}" if link.source else "")
+                + f" ({link.note}); not spliced [{link.evidence}]"
+            )
+        s2 = link.source
+        if s2 and (s2.agency, s2.dataflow, s2.version, s2.key) == ident:
+            relation.append(f"{link.relation} to {t.agency}:{t.dataflow}({t.version}) {t.key}")
+            warnings.append(f"{series.key}: has a successor ({link.note}) [{link.evidence}]")
+    return "; ".join(relation), warnings
+
+
+def _local_date(fetched_at_utc: str, tz: str) -> dt.datetime:
+    stamp = dt.datetime.strptime(fetched_at_utc, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC)
+    return stamp.astimezone(ZoneInfo(tz))
+
+
+def process_snapshot(
+    config: Config,
+    flow: DataflowConfig,
+    snapshot: RawSnapshot,
+    *,
+    run_id: str,
+    out_dir: Path,
+    store_dir: Path,
+    repo: Path,
+    mode: str,
+    source_run_id: str | None = None,
+) -> RunResult:
+    """Validate a raw snapshot and, if every invariant holds, publish CSV/Parquet + manifest."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = stem_for(flow, run_id)
+    manifest_path = out_dir / f"{stem}.manifest.json"
+    check, dsd, served = _structure(flow, snapshot)
+    alerts = list(check.alerts)
+    official_name = dsd.dataflow_name if dsd else ""
+    data_records = [r for r in snapshot.records if r.kind == "data"]
+    run_started = snapshot.records[0].fetched_at_utc if snapshot.records else utc_now()
+    local = _local_date(run_started, config.schedule.timezone)
+    poll_from = dt.time.fromisoformat(config.schedule.poll_from_local)
+
+    series_out: list[dict[str, Any]] = []
+    findings: list[Finding] = []
+    lineage_warnings: list[str] = []
+    rows: list[dict[str, str]] = []
+    columns: list[str] = []
+    statuses: list[str] = []
+    registry: CodelistRegistry | None = None
+    bounded_ok = all(r.start_period and r.end_period for r in data_records)
+
+    if check.ok and dsd is not None:
+        registry = CodelistRegistry.from_dsd(dsd)
+        columns = row_columns(dsd, config.csv)
+        base_attr = flow.base_invariant.base_attribute
+        for series in flow.series:
+            res = check_completeness(
+                flow, config.csv, dsd, series, snapshot, config.api.no_records_marker
+            )
+            info = res.as_dict()
+            relation, warns = _lineage(config, flow, series)
+            lineage_warnings += warns
+            base = check_base(flow, dsd, series, res.observations, config.csv)
+            findings += base.findings
+            info["base_period_status"] = base.status
+            info["base_period_note"] = base.note
+            info["lineage_relation"] = relation
+            info["description"] = series.description
+            info["evidence"] = series.evidence.locator
+            fetched_on = data_records[-1].fetched_at_utc if data_records else run_started
+            stale = staleness_alert(
+                flow, series, res, _local_date(fetched_on, config.schedule.timezone).date()
+            )
+            if stale:
+                alerts.append(stale)
+            info["staleness_alert"] = stale
+            series_out.append(info)
+            statuses.append(res.status)
+            records_by_seq = {r.seq: r for r in snapshot.records}
+            for obs in res.observations:
+                rec = records_by_seq[res.obs_record[obs[config.csv.time_column]]]
+                rows.append(
+                    build_row(
+                        flow,
+                        dsd,
+                        registry,
+                        config.csv,
+                        obs,
+                        base_attribute=base_attr,
+                        base_status=base.status,
+                        base_note=base.note,
+                        lineage_relation=relation,
+                        fetched_at_utc=rec.fetched_at_utc,
+                        raw_record_seq=rec.seq,
+                        raw_sha256=rec.sha256 or "",
+                        run_id=run_id,
+                    )
+                )
+
+    blocking = publication_gate(findings, config.taxonomy)
+    unresolved_codes = sorted(
+        {f"{c}={r[c]}" for r in rows for c in r if r[c].startswith("unresolved code ")}
+    )
+    structure_bad = not check.ok or dsd is None
+    if structure_bad or any(s == QUARANTINED for s in statuses) or blocking or unresolved_codes:
+        status = QUARANTINED
+    elif any(s == UNRESOLVED for s in statuses):
+        status = UNRESOLVED
+    elif all(s == COMPLETE for s in statuses) and statuses:
+        status = PUBLISHED
+    else:
+        status = QUARANTINED
+
+    outputs: dict[str, Any] = {}
+    revision_reports: list[dict[str, Any]] = []
+    label_log: list[dict[str, str]] = []
+    digest: str | None = None
+    if status == PUBLISHED:
+        csv_path = out_dir / f"{stem}.csv"
+        parquet_path = out_dir / f"{stem}.parquet"
+        write_csv(csv_path, rows, columns)
+        write_parquet(parquet_path, rows, columns)
+        digest = content_hash(rows, columns, config.non_deterministic_fields)
+        outputs = {
+            "files": outputs_summary({"csv": csv_path, "parquet": parquet_path}),
+            "row_count": len(rows),
+            "columns": columns,
+            "content_hash": digest,
+            "content_hash_definition": (
+                "sha256 over rows sorted by (series_key, time_period), each row a canonical "
+                "JSON list of [column, value] pairs in column order, excluding the "
+                "non-deterministic fields"
+            ),
+            "content_hash_excludes": list(config.non_deterministic_fields),
+        }
+        store = RevisionStore(
+            store_dir / "observations.csv",
+            flow.revisions.rebase_min_share,
+            flow.revisions.rebase_ratio_tolerance,
+        )
+        reports = store.apply(rows)
+        revision_reports = [r.as_dict() for r in reports]
+        for rep in reports:
+            if rep.rebase:
+                alerts.append(
+                    f"in-place rebase flagged for {rep.identity} at ratio {rep.rebase_ratio}"
+                )
+        labels_path = store_dir / "labels.json"
+        assert registry is not None
+        current = registry.snapshot()
+        if labels_path.exists():
+            previous = json.loads(labels_path.read_text(encoding="utf-8"))
+            label_log = [
+                {
+                    "codelist": c.codelist_id,
+                    "version": c.codelist_version,
+                    "code": c.code,
+                    "old_label": c.old_label,
+                    "new_label": c.new_label,
+                }
+                for c in label_changes(previous, current)
+            ]
+        labels_path.parent.mkdir(parents=True, exist_ok=True)
+        labels_path.write_text(
+            json.dumps(current, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+    index_path = snapshot.root / RawSnapshot.INDEX_FILE
+    manifest: dict[str, Any] = {
+        "manifest_version": 1,
+        "run_id": run_id,
+        "mode": mode,
+        "source_run_id": source_run_id,
+        "generated_at_utc": utc_now(),
+        "status": status,
+        "dataset_title": dataset_title(flow, official_name) if official_name else None,
+        "dataflow": {
+            "agency": flow.agency,
+            "id": flow.id,
+            "version": flow.version,
+            "official_name": official_name,
+            "description": dsd.dataflow_description if dsd else None,
+            "frequency": flow.frequency,
+            "evidence": flow.evidence.locator,
+            "verified_on": flow.evidence.verified_on.isoformat(),
+        },
+        "code_commit": code_commit(repo),
+        "config_sha256": config.sha256,
+        "schedule": {
+            "timezone": config.schedule.timezone,
+            "poll_from_local": config.schedule.poll_from_local,
+            "run_started_local": local.isoformat(),
+            "at_or_after_poll_start": local.time() >= poll_from,
+            "evidence": config.schedule.evidence.locator,
+        },
+        "response_formats": {
+            "data": config.api.data_format,
+            "structure": config.api.structure_format,
+        },
+        "requests": raw_records(snapshot),
+        "raw_snapshot": {
+            "dir": str(snapshot.root),
+            "index": str(index_path),
+            "index_sha256": hashlib.sha256(index_path.read_bytes()).hexdigest()
+            if index_path.exists()
+            else None,
+        },
+        "structure": {
+            "check": check.as_dict(),
+            "served_versions": served,
+            "selected_version": flow.version,
+            "dsd": {"agency": dsd.agency, "id": dsd.id, "version": dsd.version} if dsd else None,
+            "codelists": sorted(
+                {
+                    f"{c.codelist.id}({c.codelist.version})"
+                    for c in (*dsd.dimensions, *dsd.attributes)
+                    if c.codelist
+                }
+            )
+            if dsd
+            else [],
+        },
+        "expected_coverage": {
+            "basis": flow.expected_coverage_basis,
+            "evidence": flow.expected_coverage_evidence.locator,
+        },
+        "series": series_out,
+        "invariants": {
+            "1_source_to_config": {"result": "pass", "evidence": flow.evidence.locator},
+            "3_structure": {"result": "pass" if check.ok else "quarantine"},
+            "4_bounded_versioned_fetch": {
+                "result": "pass" if bounded_ok else "fail",
+                "data_requests": len(data_records),
+                "gateway_limit_splits": sum(
+                    1 for r in data_records if r.outcome.startswith("gateway_limit")
+                ),
+            },
+            "5_codelists": {
+                "result": "pass" if not unresolved_codes else "fail",
+                "unresolved_codes": unresolved_codes,
+            },
+            "6_completeness": {
+                "result": "pass"
+                if statuses and all(s == COMPLETE for s in statuses)
+                else (UNRESOLVED if UNRESOLVED in statuses else "fail"),
+            },
+            "7_revisions": {
+                "result": "applied" if status == PUBLISHED else "not_applied",
+                "reports": revision_reports,
+            },
+            "8_reconciliation_gate": {
+                "result": "pass" if not blocking else "fail",
+                "findings": [f.as_dict() for f in findings],
+                "blocking": [f.as_dict() for f in blocking],
+                "canaries": "not configured in Phase 1 thin slice",
+            },
+        },
+        "derived_columns": [],
+        "lineage_warnings": lineage_warnings,
+        "label_changes": label_log,
+        "alerts": alerts,
+        "rights_and_attribution": rights_record(
+            config,
+            flow,
+            official_name,
+            [r.fetched_at_utc.split("T", 1)[0] for r in snapshot.records],
+        ),
+        "outputs": outputs,
+    }
+    write_manifest(manifest_path, manifest)
+    return RunResult(run_id, status, manifest_path, digest, manifest)
+
+
+def run_live(
+    config: Config,
+    flow_name: str,
+    outputs: Path,
+    transport: Transport,
+    repo: Path,
+    run_id: str | None = None,
+) -> RunResult:
+    flow = config.dataflow(flow_name)
+    rid = run_id or make_run_id()
+    snapshot = RawSnapshot.create(outputs / "raw" / rid)
+    fetch_live(config, flow, snapshot, transport)
+    return process_snapshot(
+        config,
+        flow,
+        snapshot,
+        run_id=rid,
+        out_dir=outputs / "data",
+        store_dir=outputs / "store",
+        repo=repo,
+        mode="live",
+    )
+
+
+def regenerate(
+    config: Config, flow_name: str, outputs: Path, source_run_id: str, repo: Path
+) -> tuple[RunResult, str | None]:
+    """Rebuild a run from its raw snapshot with every network call refused."""
+    flow = config.dataflow(flow_name)
+    source_manifest = outputs / "data" / f"{stem_for(flow, source_run_id)}.manifest.json"
+    original_hash: str | None = None
+    if source_manifest.exists():
+        original = json.loads(source_manifest.read_text(encoding="utf-8"))
+        original_hash = (original.get("outputs") or {}).get("content_hash")
+    rid = make_run_id()
+    regen_root = outputs / "regen" / rid
+    with network_disabled():
+        snapshot = RawSnapshot.open(outputs / "raw" / source_run_id)
+        result = process_snapshot(
+            config,
+            flow,
+            snapshot,
+            run_id=rid,
+            out_dir=regen_root,
+            store_dir=regen_root / "store",
+            repo=repo,
+            mode="regenerate",
+            source_run_id=source_run_id,
+        )
+    return result, original_hash

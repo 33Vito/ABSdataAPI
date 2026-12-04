@@ -1,0 +1,22 @@
+# Source and fetch date for every committed fixture. Fixtures are small and trimmed.
+fixtures:
+  cpi-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T05:38:15Z"
+    http_status: 200
+    trimmed: "links, annotations, names and descriptions maps removed"
+  cpi-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T05:38:05Z"
+    http_status: 200
+    trimmed: "kept dataflows, dataStructures and codelists only; links, annotations, names and descriptions maps removed; each codelist cut to the codes the data fixtures use, plus OBS_STATUS m, BASE_PERIOD 12/17/25 and TSEST 10/20"
+  cpi-data-original.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI,2.0.0/1.10001.10.50.M?format=csv&startPeriod=2024-04&endPeriod=2025-10"
+    fetched_at_utc: "2026-12-04T05:47:48Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (19 rows)"
+  cpi-data-sa.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI,2.0.0/1.999902.20.50.M?format=csv&startPeriod=2024-04&endPeriod=2025-10"
+    fetched_at_utc: "2026-12-04T05:47:50Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (19 rows)"
