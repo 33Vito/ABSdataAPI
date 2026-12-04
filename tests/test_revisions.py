@@ -308,7 +308,7 @@ def test_legacy_store_is_refused_then_migrated_without_rewriting(
     """Backward compatibility, rule (b): a store with the pre-metadata header is refused
     before any network call; migrate-store renames it, bytes unchanged, to a legacy
     segment; its rows are read with metadata absent, and absent-versus-present is not a
-    metadata revision."""
+    metadata revision: an equal value and status write one metadata_baseline row."""
     store_dir = tmp_path / "store"
     body = _write_legacy_store(store_dir)
     transport = FakeTransport()
@@ -327,22 +327,27 @@ def test_legacy_store_is_refused_then_migrated_without_rewriting(
     assert main([*argv, "migrate-store"]) == 0, "a second migrate is a no-op"
 
     store = _store(store_dir)
+    # A replay of a legacy row's snapshot is still a replay while that row is the latest.
+    [again] = store.apply([_row("2025-01", "102.4128", sha="s0")])
+    assert again.replayed == 1 and not (store_dir / "observations.csv").exists()
     [report] = store.apply(
         [
-            _row("2025-01", "102.4128", sha="s1", base="25"),  # legacy, absent -> present
+            _row("2025-01", "102.4128", sha="s1", base="25"),  # legacy, absent -> baseline
             _row("2025-02", "102.7000", sha="s1", base="25"),  # value revision
             _row("2025-03", "102.8790", sha="s1", base="25"),  # new
         ]
     )
-    assert (report.unchanged, report.metadata_revised, report.revised, report.new) == (
-        1,
-        0,
-        1,
-        1,
-    )
+    assert (
+        report.unchanged,
+        report.metadata_revised,
+        report.metadata_baseline,
+        report.revised,
+        report.new,
+    ) == (0, 0, 1, 1, 1)
     assert legacy.read_bytes() == body
     current = _lines(store_dir)
     assert [(r["time_period"], r["revision_kind"]) for r in current] == [
+        ("2025-01", "metadata_baseline"),
         ("2025-02", "revision"),
         ("2025-03", "new"),
     ]
@@ -350,9 +355,82 @@ def test_legacy_store_is_refused_then_migrated_without_rewriting(
     # Once a current row exists for a period, a later metadata change is visible.
     [later] = store.apply([_row("2025-02", "102.7000", sha="s2", base="26")])
     assert later.metadata_revised == 1
-    # And a replay of a legacy row's snapshot is still a replay.
-    [again] = store.apply([_row("2025-01", "102.4128", sha="s0")])
-    assert again.replayed == 1
+
+
+def _migrated_legacy_store(tmp_path: Path) -> tuple[RevisionStore, Path, bytes]:
+    """A store whose only rows are in a legacy segment (pre-metadata header, sha s0)."""
+    store_dir = tmp_path / "store"
+    body = _write_legacy_store(store_dir)
+    (store_dir / "observations.csv").rename(store_dir / "observations.legacy-1.csv")
+    return _store(store_dir), store_dir, body
+
+
+def test_legacy_row_with_equal_value_writes_one_metadata_baseline(tmp_path: Path) -> None:
+    store, store_dir, body = _migrated_legacy_store(tmp_path)
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s1", base="25")])
+    assert (report.metadata_baseline, report.metadata_revised, report.revised) == (1, 0, 0)
+    assert (report.unchanged, report.new, report.replayed) == (0, 0, 0)
+    assert report.metadata_baseline_periods == ["2025-01"]
+    assert report.as_dict()["metadata_baseline"] == 1
+    assert report.as_dict()["metadata_baseline_periods"] == ["2025-01"]
+    rows = _lines(store_dir)
+    assert [(r["time_period"], r["base_period"], r["revision_kind"]) for r in rows] == [
+        ("2025-01", "25", "metadata_baseline")
+    ]
+    assert (store_dir / "observations.legacy-1.csv").read_bytes() == body
+
+
+def test_after_baseline_identical_metadata_is_unchanged(tmp_path: Path) -> None:
+    store, store_dir, _ = _migrated_legacy_store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", sha="s1", base="25")])
+    before = (store_dir / "observations.csv").read_bytes()
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2", base="25")])
+    assert (report.unchanged, report.metadata_baseline, report.metadata_revised) == (1, 0, 0)
+    assert (store_dir / "observations.csv").read_bytes() == before
+
+
+def test_after_baseline_changed_base_period_is_a_metadata_row(tmp_path: Path) -> None:
+    store, store_dir, _ = _migrated_legacy_store(tmp_path)
+    store.apply([_row("2025-01", "102.4128", sha="s1", base="25")])
+    [report] = store.apply([_row("2025-01", "102.4128", sha="s2", base="26")])
+    assert (report.metadata_revised, report.metadata_baseline, report.revised) == (1, 0, 0)
+    assert [(r["base_period"], r["revision_kind"]) for r in _lines(store_dir)] == [
+        ("25", "metadata_baseline"),
+        ("26", "metadata"),
+    ]
+
+
+def test_legacy_row_with_value_change_is_a_revision_not_a_baseline(tmp_path: Path) -> None:
+    store, store_dir, _ = _migrated_legacy_store(tmp_path)
+    [report] = store.apply([_row("2025-01", "103.0000", sha="s1", base="25")])
+    assert (report.revised, report.metadata_baseline, report.metadata_revised) == (1, 0, 0)
+    [row] = _lines(store_dir)
+    assert (row["revision_kind"], row["base_period"]) == ("revision", "25")
+    # The revision row carries full metadata, so it is the baseline for what follows.
+    [later] = store.apply([_row("2025-01", "103.0000", sha="s2", base="26")])
+    assert (later.metadata_revised, later.metadata_baseline) == (1, 0)
+
+
+def test_replay_of_legacy_snapshot_writes_nothing(tmp_path: Path) -> None:
+    store, store_dir, body = _migrated_legacy_store(tmp_path)
+    [report] = store.apply(
+        [_row("2025-01", "102.4128", sha="s0"), _row("2025-02", "102.6799", sha="s0")]
+    )
+    assert (report.replayed, report.metadata_baseline, report.unchanged) == (2, 0, 0)
+    assert not (store_dir / "observations.csv").exists()
+    assert (store_dir / "observations.legacy-1.csv").read_bytes() == body
+
+
+def test_rebase_suspected_ignores_metadata_baseline_rows(tmp_path: Path) -> None:
+    """Every legacy period (2 of 2, share 1.0 > 0.5) gets a baseline at once at ratio 1.0:
+    were baselines counted as revisions this would raise rebase_suspected. They are not."""
+    store, store_dir, _ = _migrated_legacy_store(tmp_path)
+    [report] = store.apply(
+        [_row("2025-01", "102.4128", sha="s1"), _row("2025-02", "102.6799", sha="s1")]
+    )
+    assert (report.metadata_baseline, report.revised) == (2, 0)
+    assert not report.rebase_suspected and report.rebase_ratio is None
+    assert {r["revision_kind"] for r in _lines(store_dir)} == {"metadata_baseline"}
 
 
 def test_pipeline_reports_metadata_revisions_apart_from_value_revisions(

@@ -23,8 +23,16 @@ columns) is refused with StoreSchemaError and is never rewritten. The documented
 migration is `python -m absdataapi migrate-store`: it renames the file, bytes unchanged,
 to a read-only legacy segment `observations.legacy-<n>.csv`, and the next run starts a
 new `observations.csv` under the current header. Legacy segments are read with every
-tracked attribute their header lacks as absent; an absent attribute is never compared,
-so absent-versus-present is not by itself a metadata revision.
+tracked attribute their header lacks as absent; absent-versus-present is never by itself
+a metadata revision.
+
+Metadata baseline. When the latest stored row for an (identity, period) lacks a tracked
+attribute (its key is absent, as in a legacy segment), and an incoming row that is not a
+replay has an equal value and status, the incoming row is written once with
+revision_kind "metadata_baseline" and counted apart from value and metadata revisions.
+It then is the latest row, so later rows are compared on every tracked attribute. A
+value or status change on such a period is an ordinary "revision", which also carries
+full metadata. Rebase detection ignores metadata and metadata_baseline rows.
 """
 
 from __future__ import annotations
@@ -107,6 +115,7 @@ class IdentityReport:
     new: int = 0
     revised: int = 0
     metadata_revised: int = 0
+    metadata_baseline: int = 0
     unchanged: int = 0
     replayed: int = 0
     rebase_suspected: bool = False
@@ -114,6 +123,7 @@ class IdentityReport:
     rebase_ratio: str | None = None
     revised_periods: list[str] = field(default_factory=list)
     metadata_revised_periods: list[str] = field(default_factory=list)
+    metadata_baseline_periods: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -121,6 +131,7 @@ class IdentityReport:
             "new": self.new,
             "revised": self.revised,
             "metadata_revised": self.metadata_revised,
+            "metadata_baseline": self.metadata_baseline,
             "unchanged": self.unchanged,
             "replayed": self.replayed,
             "rebase_suspected": self.rebase_suspected,
@@ -128,6 +139,7 @@ class IdentityReport:
             "rebase_ratio": self.rebase_ratio,
             "revised_periods": self.revised_periods,
             "metadata_revised_periods": self.metadata_revised_periods,
+            "metadata_baseline_periods": self.metadata_baseline_periods,
         }
 
 
@@ -188,8 +200,11 @@ class RevisionStore:
         return rows
 
     def _metadata_differs(self, prev: dict[str, str], row: dict[str, str]) -> bool:
-        # An attribute absent from the stored row (legacy segment) is not compared.
-        return any(c in prev and prev[c] != row.get(c, "") for c in self.metadata)
+        return any(prev[c] != row.get(c, "") for c in self.metadata)
+
+    def _lacks_metadata(self, prev: dict[str, str]) -> bool:
+        # A key absent from the stored row (legacy segment), not merely an empty value.
+        return any(c not in prev for c in self.metadata)
 
     def apply(self, incoming: list[dict[str, str]]) -> list[IdentityReport]:
         existing = self.load()
@@ -221,6 +236,10 @@ class RevisionStore:
             if prev is None:
                 out["revision_kind"] = "new"
                 rep.new += 1
+            elif same_value and prev is not None and self._lacks_metadata(prev):
+                out["revision_kind"] = "metadata_baseline"
+                rep.metadata_baseline += 1
+                rep.metadata_baseline_periods.append(row["time_period"])
             elif same_value and not self._metadata_differs(prev, row):
                 rep.unchanged += 1
                 continue
@@ -237,7 +256,8 @@ class RevisionStore:
 
         for ident, rows in to_add.items():
             rep = reports[ident]
-            # Value revisions only: metadata-only rows never feed rebase detection.
+            # Value revisions only: metadata and metadata_baseline rows never feed rebase
+            # detection.
             revised = [r for r in rows if r["revision_kind"] == "revision"]
             prior = prior_counts.get(ident, 0)
             if prior and len(revised) >= 2 and len(revised) / prior > self.min_share:
