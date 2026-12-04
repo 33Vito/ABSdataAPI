@@ -1,5 +1,7 @@
 # Reconciling ABS Data API Outputs with Published ABS and RBA Tables
 
+> **Integration status, 2026-12-04:** All six §8 follow-ups are reconciled in `abs-api-research.md`. See [claim register P1-P6](reconciliation-status.md). The probe dates and unresolved research questions below remain unchanged. Release-day lag classification remains a proposed design, not an observed result.
+
 > Date: 2026-11-23\
 > All live ABS Data API, ABS Excel, and RBA CSV/Excel probes executed: 2026-11-23 UTC\
 > Status: First draft by Gemini, strengthened by Claude’s cross-review. Code examples ported to R on 2026-11-23 UTC.\
@@ -785,9 +787,9 @@ Maintain a small, explicit `config/reconciliation_canaries.yaml` (~15–20 serie
 - **Automated revision classification:** Separating annual CVM reference-year roll-forwards or CPI re-referencing from routine seasonal-factor revisions across stored `(key, OBS_VALUE)` snapshots.
 - **Re-implementing `Source: RBA` CPI decompositions:** Economists requiring RBA's GST-adjusted tradables/non-tradables or ex-volatile series should read them directly from RBA Table G1 rather than rebuilding custom weights/tax adjustments from ABS expenditure classes.
 
-### Follow-Up Updates Flagged for Existing Project Notes (Not Applied Here)
+### Follow-up updates integrated into the ABS API notes
 
-For consideration during cross-review, four findings from this draft supersede details currently in [abs-api-research.md](abs-api-research.md):
+The following six findings supersede the former claims in [abs-api-research.md](abs-api-research.md). They were integrated on 2026-12-04. The [claim register](reconciliation-status.md) maps each item to its disposition. The list below preserves the original evidence and requested changes:
 1. **`CPI_Q(1.0.0)` vs `CPI(2.0.0)` `FREQ=Q` ([§4](abs-api-research.md#4-cpi-dataflows--corrected-status-verified-live-2026-11-23)):** They are disjoint (`TSEST=20` `2011-12=100` vs `TSEST=10` `Sep 2025=100`), so a quarterly pipeline needing both headline CPI and Trimmed Mean must ingest both rather than preferring `CPI_Q` alone.
 2. **Codelist endpoints ([§8 item 2](abs-api-research.md#8-known-limitations--pitfalls)):** Both `/rest/dataflow/...?references=all` and `/rest/codelist/...` plus `format=csvfilewithlabels` are now live-verified.
 3. **`BOP(1.0.0)` currentness ([§5](abs-api-research.md#5-rba-core-data-coverage--tested-vs-candidate-dataflows)):** Live data extends cleanly through `2026-Q2` despite the `NonProductionDataflow` flag.

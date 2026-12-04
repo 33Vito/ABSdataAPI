@@ -25,7 +25,9 @@ Only claims that the research notes verified count as facts. Everything else sta
 - **Unreliable:** don't use `updatedAfter` in production. Use bounded `startPeriod`/`endPeriod` slices and value comparison instead.
 - Candidate dataflow IDs must be checked against the metadata endpoint before use.
 
-When a new probe changes one of these facts, update the ABS research notes first. Then update this section, `CLAUDE.md`, and any config that copies the fact.
+When a new probe changes one of these facts, record it in the relevant research note and reconcile it into the ABS API research notes first. Then update this section and any config that consumes the fact. Keep `AGENTS.md` and `CLAUDE.md` as policy pointers, without copied operational values. Research Bot owns research evidence and this Evidence rules section. Other contributors submit evidence and proposed corrections to that owner.
+
+The [reconciliation status](docs/research/reconciliation-status.md) records the disposition of the specialist notes' superseding claims. For ABS reuse and attribution, see the [licence evidence](docs/research/abs-data-licence.md). Product-specific exceptions still require a source-level check.
 
 ## Repository layout
 
