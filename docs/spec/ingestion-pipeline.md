@@ -191,14 +191,25 @@ Every configured SDMX key is validated for arity against the DSD and for data ex
 
 ```
 for each concept_id with ≥ 2 channel members:
+  for each member and candidate source:
+    # cadence check (§6.2): latest period not advanced on the expected release cadence
+    if latest period has not advanced by the cadence from the C6 calendar:
+        record stale (failure) for that member
+
   for each configured channel pair (left, right), for each candidate source:
+    # triggers: a scheduled poll, a new C1/C2 run, or an advance of an RBA table's
+    # Publication date row (§8 Tier 3), which triggers a re-compare
     latest_l, latest_r = latest populated period on each side
 
-    # release-state rules (§6.2) decide whether to compare now
-    state = release_state(pair, latest_l, latest_r, right.publication_date)
-    if state is pending:
-        record pending state with first_seen time; apply staleness bound (§6.2)
-        continue
+    # release-state rules (§6.2): release_state returns pending | alert | ready
+    state = release_state(pair, latest_l, latest_r, right.publication_date,
+                          abs_release_date from the C6 calendar)
+    if state is pending:                 # api_not_yet_updated, excel_behind
+        record state with first_seen; apply its staleness bound (2 business days [P])
+        continue                         # skip the comparison for now
+    if state is alert:                   # rba_lag_exceeded
+        record state with first_seen; apply its staleness bound (5 business days [P])
+        # no continue: an RBA lag does not stop the overlap comparison
 
     window = valid_from .. min(latest_l, latest_r)
     drop rows with obs_status = m (counted separately, never zero)
@@ -216,10 +227,10 @@ The comparison window is always `valid_from .. min(latest_l, latest_r)`. Whether
 | C1 vs C2 (ABS Excel) | Excel latest period **later** than the API's | `api_not_yet_updated` (pending) | Do not compare history (seasonal revisions arrive with the new release, so every diff is expected). Retry; **do not fail.** | [reconciliation §8 Tier 2](../research/published-table-reconciliation.md#tier-2--release-day-t-canary-check-against-4-headline-abs-xlsx-tables), [§6 A9](../research/published-table-reconciliation.md#6-decision-taxonomy-justified-transformations-vs-comparability-problems) [V: rule; the state itself is a design inference not yet seen live] |
 | C1 vs C2 | Latest periods equal | — | Compare the full window. | same |
 | C1 vs C2 | API latest period later than Excel's | `excel_behind` (pending) | Not covered by the research; treat as pending and apply the staleness bound. | [P] |
-| C1 vs C5 (RBA) | RBA lags the ABS release (expected T+1) | — | Compare the overlap up to `min(max_api, max_rba)` **normally**; the lag alone is not a pending state. | [reconciliation §6 A6](../research/published-table-reconciliation.md#6-decision-taxonomy-justified-transformations-vs-comparability-problems) [V] |
-| C1 vs C5 | RBA lag exceeds **T+2 business days** after the ABS release, **or** the table's `Publication date` row has not advanced after a release | `rba_lag_exceeded` | Alert. | [reconciliation §6 A6, §8 Tier 3](../research/published-table-reconciliation.md#tier-3--t1-canary-check-against-rba-csv-tables) [V] |
+| C1 vs C5 (RBA) | The table's `Publication date` row has not yet advanced after the ABS release, and it is still **within T+2 business days** of the release date (from the C6 calendar) | — (ready) | Normal lag (expected T+1). Compare the existing overlap up to `min(max_api, max_rba)` **normally** and do not alert. When the `Publication date` row advances, that event triggers a re-compare ([§8 Tier 3](../research/published-table-reconciliation.md#tier-3--t1-canary-check-against-rba-csv-tables)). | [reconciliation §6 A6](../research/published-table-reconciliation.md#6-decision-taxonomy-justified-transformations-vs-comparability-problems) [V] |
+| C1 vs C5 | The table's `Publication date` row has **not advanced by T+2 business days** after the ABS release (from the C6 calendar) | `rba_lag_exceeded` (alert) | Alert, and still compare the existing overlap up to `min(max_api, max_rba)`. | [reconciliation §6 A6, §8 Tier 3](../research/published-table-reconciliation.md#tier-3--t1-canary-check-against-rba-csv-tables) [V] |
 
-**Staleness escalation [P].** A pending state (`api_not_yet_updated`, `excel_behind`) or an alert state (`rba_lag_exceeded`) that persists past a configured bound becomes the failure class `stale`. Defaults, set in config per dataset: pending states escalate after **2 business days** from the release date in the C6 calendar; `rba_lag_exceeded` escalates after **5 business days**. The same `stale` class applies to any member whose latest period has not advanced by the expected release cadence (AGENTS.md invariant 6), which covers series that stop silently without a `CEASED` flag ([continuity F8](../research/abs-series-continuity.md#f8-counterexamples-beyond-cpi-in-place-rebases-and-silent-stops-without-version-bumps)).
+**Staleness escalation [P].** A pending state (`api_not_yet_updated`, `excel_behind`) or an alert state (`rba_lag_exceeded`) that persists past a configured bound becomes the failure class `stale`. Defaults, set in config per dataset: pending states escalate after **2 business days** from the release date in the C6 calendar [P]; `rba_lag_exceeded` escalates after **5 business days** from its `first_seen` [P]. The same `stale` class applies to any member whose latest period has not advanced by the expected release cadence (AGENTS.md invariant 6), which covers series that stop silently without a `CEASED` flag ([continuity F8](../research/abs-series-continuity.md#f8-counterexamples-beyond-cpi-in-place-rebases-and-silent-stops-without-version-bumps)).
 
 ### 6.3 Classification [V: taxonomy from research, labels P]
 
@@ -235,7 +246,7 @@ Numerics are compared first, on the unrounded delivered values; rounding is appl
 | `rounded` | Equal after half-up rounding of a copy to the pair's `published_decimals` | **passed** |
 | `rounding_edge` | One-unit last-digit diff, unrounded value within ~1e-3 of a boundary | **passed** (logged) |
 | `api_not_yet_updated`, `excel_behind` | Pending release state (§6.2) | **pending** (retry) |
-| `rba_lag_exceeded` | RBA table late beyond T+2 or `Publication date` not advancing | **alert** |
+| `rba_lag_exceeded` | RBA table's `Publication date` row not advanced by T+2 business days after the ABS release; the overlap is still compared | **alert** |
 | `stale` | Pending/alert state past its bound, or series not advancing on cadence | **failure** |
 | `missing_left` / `missing_right` | Period present on one side only, inside the window | **failure**, unless a known coverage gap |
 | `excluded` | Out of scope by rule (`Source: RBA`, before `valid_from`, `obs_status = m`) | **excluded** |
