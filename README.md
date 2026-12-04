@@ -12,8 +12,9 @@ The pipeline will poll the ABS Data API, a free and keyless SDMX 2.1 REST servic
 | :--- | :--- |
 | [ABS API research notes](docs/research/abs-api-research.md) | **Implementation evidence.** Live-tested endpoints, verified dataflows (§5), release timing (§6), pitfalls (§8) and the Phase 1 architecture (§9). |
 | [Central bank ingestion report](docs/research/central-bank-ingestion/report.md) | **Design rationale.** How the RBA, Fed, Bundesbank and BoK (with the BoE as a benchmark) ingest national statistics, and why that supports a bounded, auditable pull. |
-| [ABS series continuity](docs/research/abs-series-continuity.md) | **Version and lineage evidence.** Recorded changes to dataflow versions, codelists and reference bases. Its follow-up dispositions are in the [reconciliation status](docs/research/reconciliation-status.md). |
-| [Published table reconciliation](docs/research/published-table-reconciliation.md) | **Parity evidence (draft).** How Data API output compares with ABS workbooks and RBA tables, the decision taxonomy (§6) and the recommended Phase 1 checks (§8). |
+| [ABS series continuity](docs/research/abs-series-continuity.md) | **Version and lineage research record (draft).** Cross-review strengthened; its follow-ups are reconciled. Recorded changes to dataflow versions, codelists and reference bases. |
+| [Published table reconciliation](docs/research/published-table-reconciliation.md) | **Parity research draft (cross-review strengthened; follow-ups reconciled).** How Data API output compares with ABS workbooks and RBA tables, the decision taxonomy (§6) and the recommended Phase 1 checks (§8). |
+| [Reconciliation status register](docs/research/reconciliation-status.md) | **Claim disposition register.** How each superseding claim in the two notes above was reconciled into the ABS API notes, and which probes are still unresolved. |
 | [Research notes index](docs/research/central-bank-ingestion/report.md#research-notes) | The five cited source notes behind the report. |
 
 ## Evidence rules
@@ -27,7 +28,7 @@ Only claims that the research notes verified count as facts. Everything else sta
 - **Unreliable:** don't use `updatedAfter` in production. Use bounded `startPeriod`/`endPeriod` slices and value comparison instead.
 - Candidate dataflow IDs must be checked against the metadata endpoint before use.
 
-When a new probe changes one of these facts, record it in the relevant research note and reconcile it into the ABS API research notes first. Then update this section and any consuming config before code relies on it. Complete these dependent updates in the same change. Research Bot owns research evidence and this Evidence rules section. AGENTS.md and CLAUDE.md contain policy and pointers rather than copied operational API values; update them when that policy or those pointers change.
+When a new probe changes one of these facts, record it in the relevant research note and reconcile it into the ABS API research notes first. Then update this section and any consuming config before code relies on it. Complete these dependent updates in the same change. Research Bot owns research evidence and this Evidence rules section. AGENTS.md and CLAUDE.md contain policy and pointers rather than copied operational API values; update them when that policy or those pointers change. Other contributors submit evidence and proposed corrections to that owner.
 
 The [reconciliation status](docs/research/reconciliation-status.md) records the disposition of the specialist notes' superseding claims. For ABS reuse and attribution, see the [licence evidence](docs/research/abs-data-licence.md). Product-specific exceptions still require a source-level check.
 
@@ -41,9 +42,9 @@ docs/
   research/
     abs-api-research.md    ABS API implementation evidence
     abs-series-continuity.md
-                           Dataflow version, codelist and lineage evidence (draft)
+                           Dataflow version, codelist and lineage evidence
     published-table-reconciliation.md
-                           Parity with ABS workbooks and RBA tables (draft)
+                           Parity with ABS workbooks and RBA tables
     reconciliation-status.md
                            Dispositions of the specialist notes' superseding claims
     abs-data-licence.md    ABS licence and attribution evidence
