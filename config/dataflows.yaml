@@ -195,6 +195,8 @@ dataflows:
   # addenda merged at 18585f3: "Phase 1 four-dataflow probe addendum (executed live
   # 2026-12-04 UTC)" (cited below as "§11 four-dataflow addendum") and "Four Phase 1
   # dataflows: independent probes (2026-12-04 UTC)" (cited as "§11 independent probes").
+  # The two addenda are reconciled into one table at 6ebd363: "Reconciled summary for
+  # config authoring (single primary table)", which the dataflow-level evidence cites.
   # Only keys with an availableconstraint obs_count and date range in §11 are pinned.
   # The YoY keys 3.999902.20.50.Q and 3.THRPEB.7.TOT.20.AUS.Q are deliberately not pinned.
   # ---------------------------------------------------------------------------
@@ -204,7 +206,7 @@ dataflows:
     version: "1.0.0"
     frequency: "Q"
     scope: "quarterly"
-    evidence: "docs/research/abs-api-research.md §5 Verified table (CPI_Q 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 5"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (CPI_Q 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
     verified_on: "2026-12-04"
     pinned_structure:
       evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/CPI_Q/all?detail=allcompletestubs at 2026-12-04T07:08:04Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:CPI_Q(1.0.0), 5 dimensions, 4 attributes, BASE_PERIOD absent)"
@@ -311,7 +313,7 @@ dataflows:
     version: "1.0.0"
     frequency: "M"
     scope: "monthly"
-    evidence: "docs/research/abs-api-research.md §5 Verified table (LF 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 5"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (LF 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
     verified_on: "2026-12-04"
     pinned_structure:
       evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/LF/all?detail=allcompletestubs at 2026-12-04T07:08:10Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:LF(1.0.0), 6 dimensions, 5 attributes, BASE_PERIOD absent)"
@@ -417,7 +419,7 @@ dataflows:
     version: "1.0.0"
     frequency: "Q"
     scope: "quarterly"
-    evidence: "docs/research/abs-api-research.md §5 Verified table (ANA_AGG 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 5"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (ANA_AGG 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
     verified_on: "2026-12-04"
     pinned_structure:
       evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/ANA_AGG/all?detail=allcompletestubs at 2026-12-04T07:08:16Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:ANA_AGG(1.0.0), 5 dimensions, 4 attributes, DECIMALS and BASE_PERIOD absent)"
@@ -532,7 +534,7 @@ dataflows:
     version: "1.2.0"
     frequency: "Q"
     scope: "quarterly"
-    evidence: "docs/research/abs-api-research.md §5 Verified table (WPI 1.2.0); §11 four-dataflow addendum, sub-sections 1 to 5"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (WPI 1.2.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
     verified_on: "2026-12-04"
     pinned_structure:
       evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/WPI/all?detail=allcompletestubs at 2026-12-04T07:08:22Z, HTTP 200, one version 1.2.0, no CEASED marker) and sub-section 2 (DSD ABS:WPI(1.2.0), 7 dimensions, 4 attributes, DECIMALS absent, BASE_PERIOD present with CL_BASE_PERIOD 1.0.0)"
