@@ -52,6 +52,21 @@ def test_sa_series_is_not_asserted_at_declared_base(config: Config) -> None:
     result = check_base(flow, _dsd(), flow.series[1], shifted, config.csv)
     assert all(f.taxonomy == "B1" for f in result.findings)
     assert result.status == "quarantined"  # listed as mislabelled in the notes
+    assert result.note == "notes record the base label as wrong"
+
+
+def test_uncontradicted_sa_series_not_mislabelled_is_declared_only(config: Config) -> None:
+    raw = fixture_raw_config()
+    raw["dataflows"][0]["base_invariant"]["known_mislabelled"] = []
+    flow = build_config(raw).dataflow("cpi-monthly")
+    _, rows = read_rows("cpi-data-sa.csv")
+    # No period other than the declared base equals 100, so no contradiction check fails.
+    shifted = [dict(r) for r in rows if r["TIME_PERIOD"] != "2024-04"]
+    result = check_base(flow, _dsd(), flow.series[1], shifted, config.csv)
+    assert result.status == "declared_only"
+    assert result.findings == []
+    assert "declared by the API" in result.note
+    assert "not contradicted" in result.note
 
 
 def test_absent_base_attribute_is_not_stated(config: Config) -> None:

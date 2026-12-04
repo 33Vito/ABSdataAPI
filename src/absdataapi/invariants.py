@@ -335,11 +335,11 @@ def check_base(
             )
         )
         return BaseResult("quarantined", "notes record the base label as wrong", findings)
-    # The declared base cannot be asserted for this adjustment type (reconciliation §4 D5),
-    # so the status does not claim verification.
+    # The API declares the base and no contradiction check fails, but this adjustment type
+    # does not allow confirming it from observations alone (reconciliation §4 D5).
     return BaseResult(
-        "quarantined",
-        "declared base not assertable for this adjustment; no contradiction found",
+        "declared_only",
+        "base declared by the API; not contradicted by the observations",
         findings,
     )
 
