@@ -4,13 +4,13 @@ Proof of concept for automated ingestion of Australian Bureau of Statistics (ABS
 
 The pipeline will poll the ABS Data API, a free and keyless SDMX 2.1 REST service at `https://data.api.abs.gov.au/rest/`, for RBA-core indicators such as CPI, Labour Force, National Accounts, WPI and International Trade. It will resolve codelist codes to readable labels and write CSV/Parquet output with provenance metadata.
 
-**Status:** research phase. There is no pipeline code yet.
+**Status:** the Phase 1 pipeline for the ABS Data API (channel C1) is built in `src/absdataapi/` for CPI, CPI_Q, LF, ANA_AGG and WPI. Phase 2 (more channels, series mapping and reconciliation) is at the design-draft stage.
 
 ## Start here
 
 | Document | Role |
 | :--- | :--- |
-| [Ingestion pipeline spec](docs/spec/ingestion-pipeline.md) | **Draft build spec.** Multi-channel ingestion, series mapping, reconciliation and the channel decision matrix. Builds on the research below. |
+| [Ingestion pipeline spec](docs/spec/ingestion-pipeline.md) | **Phase 2 design draft.** Channels C2–C7, series mapping, reconciliation and the channel decision matrix, on top of the built Phase 1 C1 pipeline. Builds on the research below. |
 | [ABS API research notes](docs/research/abs-api-research.md) | **Implementation evidence.** Live-tested endpoints, verified dataflows (§5), release timing (§6), pitfalls (§8) and the Phase 1 architecture (§9). |
 | [Central bank ingestion report](docs/research/central-bank-ingestion/report.md) | **Design rationale.** How the RBA, Fed, Bundesbank and BoK (with the BoE as a benchmark) ingest national statistics, and why that supports a bounded, auditable pull. |
 | [ABS series continuity](docs/research/abs-series-continuity.md) | **Version and lineage research record (draft).** Cross-review strengthened; its follow-ups are reconciled. Recorded changes to dataflow versions, codelists and reference bases. |
@@ -41,7 +41,7 @@ AGENTS.md                  Rules and pointers for all agents; no API values
 CLAUDE.md                  Claude Code–specific instructions
 docs/
   spec/
-    ingestion-pipeline.md  Build spec: channels, data model, mapping, reconciliation
+    ingestion-pipeline.md  Phase 2 design draft: channels, mapping, reconciliation
   research/
     abs-api-research.md    ABS API implementation evidence
     abs-series-continuity.md
@@ -56,9 +56,9 @@ docs/
       notes/               Source notes for the report, one per jurisdiction or theme
 ```
 
-### Planned Python layout (not created yet)
+### Python layout
 
-Add these when code is first written. Don't create empty placeholders before then.
+Built for Phase 1 (C1). Phase 2 extends the same package; see the spec.
 
 ```
 pyproject.toml             Package metadata and dependencies
