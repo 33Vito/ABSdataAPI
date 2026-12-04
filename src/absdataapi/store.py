@@ -22,6 +22,9 @@ from absdataapi.config import CsvConfig, DataflowConfig
 from absdataapi.structure import Component, Dsd
 
 NOT_STATED = "not stated in API"
+# Written on every row of every dataflow, empty where no inferred-base check applies, so
+# the output schema does not depend on the configured base mode.
+INFERRED_BASE_COLUMNS = ("inferred_base_period", "inferred_base_method", "inferred_base_check")
 
 
 def _col(component_id: str) -> str:
@@ -40,6 +43,7 @@ def row_columns(dsd: Dsd, csv_cfg: CsvConfig) -> list[str]:
     cols += [
         "base_period_status",
         "base_period_note",
+        *INFERRED_BASE_COLUMNS,
         "vintage",
         "lineage_relation",
         "fetched_at_utc",
@@ -69,6 +73,7 @@ def build_row(
     base_attribute: str,
     base_status: str,
     base_note: str,
+    inferred_base: tuple[str, str, str] = ("", "", ""),
     lineage_relation: str,
     fetched_at_utc: str,
     raw_record_seq: int,
@@ -97,6 +102,7 @@ def build_row(
         {
             "base_period_status": base_status,
             "base_period_note": base_note,
+            **dict(zip(INFERRED_BASE_COLUMNS, inferred_base, strict=True)),
             "vintage": "unknown",
             "lineage_relation": lineage_relation,
             "fetched_at_utc": fetched_at_utc,

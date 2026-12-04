@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-from absdataapi.periods import period_index, validate_period
+from absdataapi.periods import period_index, period_range, validate_period
 
 
 class ConfigError(ValueError):
@@ -27,6 +27,24 @@ class ConfigError(ValueError):
 # no ratio tolerance, so a suspected rebase is alerted and rows are never relabelled.
 # An evidenced mode is added only when Research records a tolerance.
 REBASE_DETECTION_MODES = ("proposed",)
+
+# Base-invariant modes (continuity §5 item 8). Each is a convention, not a dataflow:
+# - declared_base: the API states a point-in-time base; assert it on assert_codes.
+# - non_index: no index base applies; base_period_status is not_stated.
+# - fy_mean_100: the API states no base; the mean over the reference periods is checked
+#   against base_value on assert_codes and recorded in the inferred_base_* columns.
+# - cvm_reference_year: the API states no base; for each configured pair, the sum of the
+#   key over the reference periods is compared with the sum of its companion key.
+BASE_MODES = ("declared_base", "non_index", "fy_mean_100", "cvm_reference_year")
+# How an inferred-base check compares numbers. Only "exact" exists: the notes record no
+# tolerance. A tolerance mode is added only when Research records one.
+BASE_COMPARISONS = ("exact",)
+# Release-cadence rules the staleness check understands.
+CADENCE_RULES = (
+    "last_wednesday_of_following_month",
+    "approx_lag_after_period_end",
+    "not_documented",
+)
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -81,15 +99,34 @@ class SeriesConfig:
 
 
 @dataclass(frozen=True)
+class BasePair:
+    """A key whose inferred base is checked against a companion key (cvm_reference_year)."""
+
+    key: str
+    companion_key: str
+
+
+@dataclass(frozen=True)
 class BaseInvariantConfig:
     evidence: Evidence
+    mode: str
     base_attribute: str
-    declared_base_code: str
-    declared_base_period: str
-    base_value: str
-    assert_dimension: str
-    assert_codes: tuple[str, ...]
-    known_mislabelled: tuple[str, ...]
+    # declared_base
+    declared_base_code: str = ""
+    declared_base_period: str = ""
+    known_mislabelled: tuple[str, ...] = ()
+    # declared_base and fy_mean_100
+    base_value: str = ""
+    assert_dimension: str = ""
+    assert_codes: tuple[str, ...] = ()
+    # fy_mean_100 and cvm_reference_year
+    reference_start_period: str = ""
+    reference_end_period: str = ""
+    inferred_base_period: str = ""
+    comparison: str = ""
+    comparison_evidence: str = ""
+    # cvm_reference_year
+    pairs: tuple[BasePair, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -106,6 +143,7 @@ class CadenceConfig:
     evidence: Evidence
     rule: str
     staleness_cycles: int
+    lag_days: int | None = None
 
 
 @dataclass(frozen=True)
@@ -314,6 +352,140 @@ def _pinned(raw: dict[str, Any], where: str) -> PinnedStructure:
     )
 
 
+def _cadence(raw: dict[str, Any], where: str) -> CadenceConfig:
+    rule = _str(raw, "rule", where)
+    if rule not in CADENCE_RULES:
+        raise ConfigError(f"{where}.rule: {rule!r} is not one of {CADENCE_RULES}")
+    lag_days: int | None = None
+    if rule == "approx_lag_after_period_end":
+        lag_days = int(_req(raw, "lag_days", where))
+        if lag_days < 0:
+            raise ConfigError(f"{where}.lag_days: must not be negative")
+    return CadenceConfig(
+        evidence=_evidence(raw, where),
+        rule=rule,
+        staleness_cycles=int(_req(raw, "staleness_cycles", where)),
+        lag_days=lag_days,
+    )
+
+
+def _bounds_hold(series: SeriesConfig, periods: list[str], frequency: str) -> bool:
+    lo = period_index(series.start_period, frequency)
+    hi = period_index(series.end_period, frequency)
+    return all(lo <= period_index(p, frequency) <= hi for p in periods)
+
+
+def _assert_position(base: dict[str, Any], where: str, pinned: PinnedStructure) -> int:
+    dimension = _str(base, "assert_dimension", where)
+    dim_ids = [d.id for d in pinned.dimensions]
+    if dimension not in dim_ids:
+        raise ConfigError(f"{where}: assert_dimension is not a pinned DSD dimension")
+    return dim_ids.index(dimension)
+
+
+def _reference_window(base: dict[str, Any], where: str, frequency: str) -> tuple[str, str]:
+    start = validate_period(_str(base, "reference_start_period", where), frequency)
+    end = validate_period(_str(base, "reference_end_period", where), frequency)
+    if period_index(start, frequency) > period_index(end, frequency):
+        raise ConfigError(f"{where}: reference_start_period is after reference_end_period")
+    comparison = _str(base, "comparison", where)
+    if comparison not in BASE_COMPARISONS:
+        raise ConfigError(f"{where}.comparison: {comparison!r} is not one of {BASE_COMPARISONS}")
+    _str(base, "comparison_evidence", where)
+    _str(base, "inferred_base_period", where)
+    return start, end
+
+
+def _base_invariant(
+    base: dict[str, Any],
+    where: str,
+    pinned: PinnedStructure,
+    series: list[SeriesConfig],
+    frequency: str,
+) -> BaseInvariantConfig:
+    evidence = _evidence(base, where)
+    mode = _str(base, "mode", where)
+    if mode not in BASE_MODES:
+        raise ConfigError(f"{where}.mode: {mode!r} is not one of {BASE_MODES}")
+    attribute = _str(base, "base_attribute", where)
+    if mode == "non_index":
+        return BaseInvariantConfig(evidence=evidence, mode=mode, base_attribute=attribute)
+
+    if mode == "declared_base":
+        pos = _assert_position(base, where, pinned)
+        cfg = BaseInvariantConfig(
+            evidence=evidence,
+            mode=mode,
+            base_attribute=attribute,
+            declared_base_code=_str(base, "declared_base_code", where),
+            declared_base_period=validate_period(
+                _str(base, "declared_base_period", where), frequency
+            ),
+            base_value=_str(base, "base_value", where),
+            assert_dimension=_str(base, "assert_dimension", where),
+            assert_codes=tuple(str(c) for c in _req(base, "assert_codes", where)),
+            known_mislabelled=tuple(
+                _str(k, "key", f"{where}.known_mislabelled")
+                for k in base.get("known_mislabelled") or []
+            ),
+        )
+        for s in series:
+            asserted = s.key.split(".")[pos] in cfg.assert_codes
+            if asserted and not _bounds_hold(s, [cfg.declared_base_period], frequency):
+                raise ConfigError(
+                    f"{where}: series {s.key} needs the declared base period inside its bounds"
+                )
+        return cfg
+
+    start, end = _reference_window(base, where, frequency)
+    window = period_range(start, end, frequency)
+    common: dict[str, Any] = {
+        "evidence": evidence,
+        "mode": mode,
+        "base_attribute": attribute,
+        "reference_start_period": start,
+        "reference_end_period": end,
+        "inferred_base_period": _str(base, "inferred_base_period", where),
+        "comparison": _str(base, "comparison", where),
+        "comparison_evidence": _str(base, "comparison_evidence", where),
+    }
+    if mode == "fy_mean_100":
+        pos = _assert_position(base, where, pinned)
+        cfg = BaseInvariantConfig(
+            **common,
+            base_value=_str(base, "base_value", where),
+            assert_dimension=_str(base, "assert_dimension", where),
+            assert_codes=tuple(str(c) for c in _req(base, "assert_codes", where)),
+        )
+        asserted_series = [s for s in series if s.key.split(".")[pos] in cfg.assert_codes]
+        if not asserted_series:
+            raise ConfigError(f"{where}: no configured series has an asserted code")
+        for s in asserted_series:
+            if not _bounds_hold(s, window, frequency):
+                raise ConfigError(
+                    f"{where}: series {s.key} needs the reference periods inside its bounds"
+                )
+        return cfg
+
+    # cvm_reference_year
+    by_key = {s.key: s for s in series}
+    pairs: list[BasePair] = []
+    for i, p in enumerate(_req(base, "pairs", where)):
+        pwhere = f"{where}.pairs[{i}]"
+        pair = BasePair(_str(p, "key", pwhere), _str(p, "companion_key", pwhere))
+        for key in (pair.key, pair.companion_key):
+            if key not in by_key:
+                raise ConfigError(f"{pwhere}: {key} is not a configured series")
+            if not _bounds_hold(by_key[key], window, frequency):
+                raise ConfigError(
+                    f"{pwhere}: series {key} needs the reference periods inside its bounds"
+                )
+        pairs.append(pair)
+    if not pairs:
+        raise ConfigError(f"{where}: cvm_reference_year needs at least one pair")
+    return BaseInvariantConfig(**common, pairs=tuple(pairs))
+
+
 def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
     where = f"dataflows[{index}]"
     evidence = _evidence(raw, where)
@@ -352,38 +524,10 @@ def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
         raise ConfigError(f"{where}: no series configured")
 
     coverage = _req(raw, "expected_coverage", where)
-    cadence = _req(raw, "release_cadence", where)
-    base = _req(raw, "base_invariant", where)
-    bwhere = f"{where}.base_invariant"
-    base_cfg = BaseInvariantConfig(
-        evidence=_evidence(base, bwhere),
-        base_attribute=_str(base, "base_attribute", bwhere),
-        declared_base_code=_str(base, "declared_base_code", bwhere),
-        declared_base_period=validate_period(_str(base, "declared_base_period", bwhere), frequency),
-        base_value=_str(base, "base_value", bwhere),
-        assert_dimension=_str(base, "assert_dimension", bwhere),
-        assert_codes=tuple(str(c) for c in _req(base, "assert_codes", bwhere)),
-        known_mislabelled=tuple(
-            _str(k, "key", f"{bwhere}.known_mislabelled")
-            for k in base.get("known_mislabelled") or []
-        ),
+    cadence = _cadence(_req(raw, "release_cadence", where), f"{where}.release_cadence")
+    base_cfg = _base_invariant(
+        _req(raw, "base_invariant", where), f"{where}.base_invariant", pinned, series, frequency
     )
-    dim_ids = [d.id for d in pinned.dimensions]
-    if base_cfg.assert_dimension not in dim_ids:
-        raise ConfigError(f"{bwhere}: assert_dimension is not a pinned DSD dimension")
-    pos = dim_ids.index(base_cfg.assert_dimension)
-    base_idx = period_index(base_cfg.declared_base_period, frequency)
-    for s in series:
-        asserted = s.key.split(".")[pos] in base_cfg.assert_codes
-        in_bounds = (
-            period_index(s.start_period, frequency)
-            <= base_idx
-            <= period_index(s.end_period, frequency)
-        )
-        if asserted and not in_bounds:
-            raise ConfigError(
-                f"{where}: series {s.key} needs the declared base period inside its bounds"
-            )
 
     rev = _req(raw, "revisions", where)
     rwhere = f"{where}.revisions"
@@ -405,11 +549,7 @@ def _dataflow(raw: dict[str, Any], index: int) -> DataflowConfig:
         series=tuple(series),
         expected_coverage_basis=_str(coverage, "basis", f"{where}.expected_coverage"),
         expected_coverage_evidence=_evidence(coverage, f"{where}.expected_coverage"),
-        release_cadence=CadenceConfig(
-            evidence=_evidence(cadence, f"{where}.release_cadence"),
-            rule=_str(cadence, "rule", f"{where}.release_cadence"),
-            staleness_cycles=int(_req(cadence, "staleness_cycles", f"{where}.release_cadence")),
-        ),
+        release_cadence=cadence,
         base_invariant=base_cfg,
         revisions=RevisionConfig(
             evidence=_evidence(rev, f"{where}.revisions"),

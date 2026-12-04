@@ -1,0 +1,1117 @@
+{
+ "data": {
+  "dataflows": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "dataflow",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:WPI(1.2.0)"
+     }
+    ],
+    "id": "WPI",
+    "annotations": [
+     {
+      "type": "NonProductionDataflow",
+      "text": "true",
+      "texts": {
+       "en": "true"
+      }
+     },
+     {
+      "title": "MEASURE",
+      "type": "LAYOUT_COLUMN"
+     },
+     {
+      "title": "TIME_PERIOD",
+      "type": "LAYOUT_ROW"
+     },
+     {
+      "title": "TSEST,SECTOR",
+      "type": "LAYOUT_ROW_SECTION"
+     },
+     {
+      "title": "INDEX=THRPEB,INDUSTRY=TOT,REGION=AUS,FREQ=Q,TIME_PERIOD_START=2022-Q1",
+      "type": "DEFAULT"
+     },
+     {
+      "type": "EXT_RESOURCE",
+      "text": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+      "texts": {
+       "en": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+      }
+     }
+    ],
+    "name": "Wage Price Index",
+    "names": {
+     "en": "Wage Price Index"
+    },
+    "description": "Dataset: WPI. The WPI measures changes in the price of labour, unaffected by compositional shifts in the labour force, hours worked or employee characteristics. Unit of measure: Index/percent. Geographic coverage: Australia/State. Catalogue number: 6345.0",
+    "descriptions": {
+     "en": "Dataset: WPI. The WPI measures changes in the price of labour, unaffected by compositional shifts in the labour force, hours worked or employee characteristics. Unit of measure: Index/percent. Geographic coverage: Australia/State. Catalogue number: 6345.0"
+    },
+    "version": "1.2.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "structure": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:WPI(1.2.0)"
+   }
+  ],
+  "dataStructures": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "datastructure",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:WPI(1.2.0)"
+     }
+    ],
+    "id": "WPI",
+    "name": "Wage Price Index Headline Datastructure",
+    "names": {
+     "en": "Wage Price Index Headline Datastructure"
+    },
+    "version": "1.2.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "dataStructureComponents": {
+     "attributeList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "attributedescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.AttributeDescriptor=ABS:WPI(1.2.0).AttributeDescriptor"
+       }
+      ],
+      "id": "AttributeDescriptor",
+      "attributes": [
+       {
+        "usage": "mandatory",
+        "attributeRelationship": {
+         "dimensions": [
+          "MEASURE"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:WPI(1.2.0).UNIT_MEASURE"
+         }
+        ],
+        "id": "UNIT_MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_UNIT_MEASURE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).UNIT_MEASURE"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "dimensions": [
+          "MEASURE"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:WPI(1.2.0).BASE_PERIOD"
+         }
+        ],
+        "id": "BASE_PERIOD",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_BASE_PERIOD(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).BASE_PERIOD"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:WPI(1.2.0).OBS_STATUS"
+         }
+        ],
+        "id": "OBS_STATUS",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_OBS_STATUS(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_STATUS"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:WPI(1.2.0).OBS_COMMENT"
+         }
+        ],
+        "id": "OBS_COMMENT",
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_COMMENT"
+       }
+      ]
+     },
+     "dimensionList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "dimensiondescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DimensionDescriptor=ABS:WPI(1.2.0).DimensionDescriptor"
+       }
+      ],
+      "id": "DimensionDescriptor",
+      "dimensions": [
+       {
+        "position": 1,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).MEASURE"
+         }
+        ],
+        "id": "MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_WPI_MEASURES(1.1.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).MEASURE"
+       },
+       {
+        "position": 2,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).INDEX"
+         }
+        ],
+        "id": "INDEX",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_WPI_PCI(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_INDEX(1.0.0).INDEX"
+       },
+       {
+        "position": 3,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).SECTOR"
+         }
+        ],
+        "id": "SECTOR",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_SECTOR(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_SECTOR(1.0.0).SECTOR"
+       },
+       {
+        "position": 4,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).INDUSTRY"
+         }
+        ],
+        "id": "INDUSTRY",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_ANZSIC_2006(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_INDUSTRY(1.0.0).INDUSTRY"
+       },
+       {
+        "position": 5,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).TSEST"
+         }
+        ],
+        "id": "TSEST",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TSEST"
+       },
+       {
+        "position": 6,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).REGION"
+         }
+        ],
+        "id": "REGION",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_STATE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_GEOGRAPHY(1.0.0).REGION"
+       },
+       {
+        "position": 7,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:WPI(1.2.0).FREQ"
+         }
+        ],
+        "id": "FREQ",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_FREQ(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).FREQ"
+       }
+      ],
+      "timeDimension": [
+       {
+        "position": 8,
+        "type": "TimeDimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "timedimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.TimeDimension=ABS:WPI(1.2.0).TIME_PERIOD"
+         }
+        ],
+        "id": "TIME_PERIOD",
+        "localRepresentation": {
+         "format": {
+          "textType": "ObservationalTimePeriod"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TIME_PERIOD"
+       }
+      ]
+     },
+     "measureList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "measuredescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.MeasureDescriptor=ABS:WPI(1.2.0).MeasureDescriptor"
+       }
+      ],
+      "id": "MeasureDescriptor",
+      "measures": [
+       {
+        "usage": "optional",
+        "links": [
+         {
+          "rel": "self",
+          "type": "measure",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Measure=ABS:WPI(1.2.0).OBS_VALUE"
+         }
+        ],
+        "id": "OBS_VALUE",
+        "localRepresentation": {
+         "format": {
+          "textType": "Double"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).OBS_VALUE"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "codelists": [
+   {
+    "id": "CL_ANZSIC_2006",
+    "name": "Australian and New Zealand Standard Industrial Classification (ANZSIC), 2006 (Revision 2.0)",
+    "description": "The Australian and New Zealand Standard Industrial Classification (ANZSIC) has been developed for use in the compilation and analysis of industry statistics in Australia and New Zealand.\n\n\t\t\t\t\tThe Australian Bureau of Statistics and Statistics New Zealand jointly developed this classification to improve the comparability of industry statistics between the two countries and with the rest of the world.\n\n\t\t\t\tThis 2006 edition of the ANZSIC replaces the 1993 edition, which was the first version produced. Prior to then, Australia and New Zealand developed separate standard industry classifications. ANZSIC 2006 reflects the outcomes of a substantial review of the classification, which included extensive consultation with users of the classification, such as government agencies responsible for policy formulation and administration, and non-government analysts of industry structure and performance.",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "TOT",
+      "name": "All Industries"
+     }
+    ]
+   },
+   {
+    "id": "CL_BASE_PERIOD",
+    "name": "Reference Base Period",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": []
+   },
+   {
+    "id": "CL_FREQ",
+    "name": "Frequency",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "Q",
+      "name": "Quarterly",
+      "description": "To be used for data collected or disseminated every quarter."
+     }
+    ]
+   },
+   {
+    "id": "CL_OBS_STATUS",
+    "name": "Observation Status",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "m",
+      "name": "not recorded"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_SECTOR(1.0.0)"
+     }
+    ],
+    "id": "CL_SECTOR",
+    "name": "Refined Sector",
+    "names": {
+     "en": "Refined Sector"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).7"
+       }
+      ],
+      "id": "7",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "70",
+        "texts": {
+         "en": "70"
+        }
+       }
+      ],
+      "name": "Private and Public",
+      "names": {
+       "en": "Private and Public"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).1"
+       }
+      ],
+      "id": "1",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "10",
+        "texts": {
+         "en": "10"
+        }
+       }
+      ],
+      "name": "Private",
+      "names": {
+       "en": "Private"
+      },
+      "parent": "7"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).2"
+       }
+      ],
+      "id": "2",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "20",
+        "texts": {
+         "en": "20"
+        }
+       }
+      ],
+      "name": "Public",
+      "names": {
+       "en": "Public"
+      },
+      "parent": "7"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).3"
+       }
+      ],
+      "id": "3",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "30",
+        "texts": {
+         "en": "30"
+        }
+       }
+      ],
+      "name": "Commonwealth",
+      "names": {
+       "en": "Commonwealth"
+      },
+      "parent": "2"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).6"
+       }
+      ],
+      "id": "6",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "60",
+        "texts": {
+         "en": "60"
+        }
+       }
+      ],
+      "name": "State and Local Government",
+      "names": {
+       "en": "State and Local Government"
+      },
+      "parent": "2"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).4"
+       }
+      ],
+      "id": "4",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "40",
+        "texts": {
+         "en": "40"
+        }
+       }
+      ],
+      "name": "State Government",
+      "names": {
+       "en": "State Government"
+      },
+      "parent": "6"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SECTOR(1.0.0).5"
+       }
+      ],
+      "id": "5",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "50",
+        "texts": {
+         "en": "50"
+        }
+       }
+      ],
+      "name": "Local Government",
+      "names": {
+       "en": "Local Government"
+      },
+      "parent": "6"
+     }
+    ]
+   },
+   {
+    "id": "CL_STATE",
+    "name": "State",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "AUS",
+      "name": "Australia"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+     }
+    ],
+    "id": "CL_TSEST",
+    "name": "Time Series Estimates",
+    "names": {
+     "en": "Time Series Estimates"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).10"
+       }
+      ],
+      "id": "10",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "1",
+        "texts": {
+         "en": "1"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Original",
+        "texts": {
+         "en": "Original"
+        }
+       }
+      ],
+      "name": "Original",
+      "names": {
+       "en": "Original"
+      },
+      "description": "Original",
+      "descriptions": {
+       "en": "Original"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).20"
+       }
+      ],
+      "id": "20",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "2",
+        "texts": {
+         "en": "2"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Seasonally Adjusted",
+        "texts": {
+         "en": "Seasonally Adjusted"
+        }
+       }
+      ],
+      "name": "Seasonally Adjusted",
+      "names": {
+       "en": "Seasonally Adjusted"
+      },
+      "description": "Seasonally Adjusted",
+      "descriptions": {
+       "en": "Seasonally Adjusted"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).30"
+       }
+      ],
+      "id": "30",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "3",
+        "texts": {
+         "en": "3"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Trend",
+        "texts": {
+         "en": "Trend"
+        }
+       }
+      ],
+      "name": "Trend",
+      "names": {
+       "en": "Trend"
+      },
+      "description": "Trend",
+      "descriptions": {
+       "en": "Trend"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).40"
+       }
+      ],
+      "id": "40",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "4",
+        "texts": {
+         "en": "4"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Upper",
+        "texts": {
+         "en": "Sensitivity Upper"
+        }
+       }
+      ],
+      "name": "Sensitivity Upper",
+      "names": {
+       "en": "Sensitivity Upper"
+      },
+      "description": "Sensitivity Upper",
+      "descriptions": {
+       "en": "Sensitivity Upper"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).50"
+       }
+      ],
+      "id": "50",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "5",
+        "texts": {
+         "en": "5"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Lower",
+        "texts": {
+         "en": "Sensitivity Lower"
+        }
+       }
+      ],
+      "name": "Sensitivity Lower",
+      "names": {
+       "en": "Sensitivity Lower"
+      },
+      "description": "Sensitivity Lower",
+      "descriptions": {
+       "en": "Sensitivity Lower"
+      }
+     }
+    ]
+   },
+   {
+    "id": "CL_UNIT_MEASURE",
+    "name": "Unit of Measure",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "IN",
+      "name": "Index Numbers"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_WPI_MEASURES(1.1.0)"
+     }
+    ],
+    "id": "CL_WPI_MEASURES",
+    "name": "Measures for Wage Price Index",
+    "names": {
+     "en": "Measures for Wage Price Index"
+    },
+    "version": "1.1.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_MEASURES(1.1.0).1"
+       }
+      ],
+      "id": "1",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "10",
+        "texts": {
+         "en": "10"
+        }
+       }
+      ],
+      "name": "Quarterly Index",
+      "names": {
+       "en": "Quarterly Index"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_MEASURES(1.1.0).2"
+       }
+      ],
+      "id": "2",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "20",
+        "texts": {
+         "en": "20"
+        }
+       }
+      ],
+      "name": "Percentage change from previous quarter",
+      "names": {
+       "en": "Percentage change from previous quarter"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_MEASURES(1.1.0).3"
+       }
+      ],
+      "id": "3",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "30",
+        "texts": {
+         "en": "30"
+        }
+       }
+      ],
+      "name": "Percentage change from corresponding quarter of previous year",
+      "names": {
+       "en": "Percentage change from corresponding quarter of previous year"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_MEASURES(1.1.0).4"
+       }
+      ],
+      "id": "4",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "40",
+        "texts": {
+         "en": "40"
+        }
+       }
+      ],
+      "name": "Financial Year Index",
+      "names": {
+       "en": "Financial Year Index"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_MEASURES(1.1.0).5"
+       }
+      ],
+      "id": "5",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "50",
+        "texts": {
+         "en": "50"
+        }
+       }
+      ],
+      "name": "Financial Year Index - Percentage change from previous period",
+      "names": {
+       "en": "Financial Year Index - Percentage change from previous period"
+      }
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_WPI_PCI(1.0.0)"
+     }
+    ],
+    "id": "CL_WPI_PCI",
+    "name": "Wage Price Index Partial Cost Indexes",
+    "names": {
+     "en": "Wage Price Index Partial Cost Indexes"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_PCI(1.0.0).OHRPEB"
+       }
+      ],
+      "id": "OHRPEB",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "10",
+        "texts": {
+         "en": "10"
+        }
+       }
+      ],
+      "name": "Ordinary time hourly rates of pay excluding bonuses",
+      "names": {
+       "en": "Ordinary time hourly rates of pay excluding bonuses"
+      },
+      "description": "Ordinary time hourly rates of pay excluding bonuses",
+      "descriptions": {
+       "en": "Ordinary time hourly rates of pay excluding bonuses"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_PCI(1.0.0).OHRPIB"
+       }
+      ],
+      "id": "OHRPIB",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "20",
+        "texts": {
+         "en": "20"
+        }
+       }
+      ],
+      "name": "Ordinary time hourly rates of pay including bonuses",
+      "names": {
+       "en": "Ordinary time hourly rates of pay including bonuses"
+      },
+      "description": "Ordinary time hourly rates of pay including bonuses",
+      "descriptions": {
+       "en": "Ordinary time hourly rates of pay including bonuses"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_PCI(1.0.0).THRPEB"
+       }
+      ],
+      "id": "THRPEB",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "30",
+        "texts": {
+         "en": "30"
+        }
+       }
+      ],
+      "name": "Total hourly rates of pay excluding bonuses",
+      "names": {
+       "en": "Total hourly rates of pay excluding bonuses"
+      },
+      "description": "Total hourly rates of pay excluding bonuses",
+      "descriptions": {
+       "en": "Total hourly rates of pay excluding bonuses"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_WPI_PCI(1.0.0).THRPIB"
+       }
+      ],
+      "id": "THRPIB",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "40",
+        "texts": {
+         "en": "40"
+        }
+       }
+      ],
+      "name": "Total hourly rates of pay including bonuses",
+      "names": {
+       "en": "Total hourly rates of pay including bonuses"
+      },
+      "description": "Total hourly rates of pay including bonuses",
+      "descriptions": {
+       "en": "Total hourly rates of pay including bonuses"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "meta": {
+  "id": "IREF687814",
+  "test": false,
+  "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+  "prepared": "2026-12-04T07:19:46Z",
+  "contentLanguages": [
+   "en"
+  ],
+  "sender": {
+   "id": "FusionRegistry"
+  }
+ }
+}

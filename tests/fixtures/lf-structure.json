@@ -1,0 +1,938 @@
+{
+ "data": {
+  "dataflows": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "dataflow",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:LF(1.0.0)"
+     }
+    ],
+    "id": "LF",
+    "annotations": [
+     {
+      "type": "NonProductionDataflow",
+      "text": "true",
+      "texts": {
+       "en": "true"
+      }
+     },
+     {
+      "title": "TIME_PERIOD",
+      "type": "LAYOUT_COLUMN"
+     },
+     {
+      "title": "MEASURE",
+      "type": "LAYOUT_ROW"
+     },
+     {
+      "title": "TSEST",
+      "type": "LAYOUT_ROW_SECTION"
+     },
+     {
+      "title": "REGION=AUS,SEX=3,AGE=1599,FREQ=M,LASTNPERIODS=18",
+      "type": "DEFAULT"
+     },
+     {
+      "type": "EXT_RESOURCE",
+      "text": "Methodology|https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+      "texts": {
+       "en": "Methodology|https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+      }
+     }
+    ],
+    "name": "Labour Force",
+    "names": {
+     "en": "Labour Force"
+    },
+    "description": "Dataset: LF. Headline estimates of employment, unemployment, underemployment, participation and hours worked from the monthly Labour Force Survey. Unit of measure: Persons/rate/ratio/percent. Geographic coverage: Australia/State. Catalogue number: 6202.0",
+    "descriptions": {
+     "en": "Dataset: LF. Headline estimates of employment, unemployment, underemployment, participation and hours worked from the monthly Labour Force Survey. Unit of measure: Persons/rate/ratio/percent. Geographic coverage: Australia/State. Catalogue number: 6202.0"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "structure": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:LF(1.0.0)"
+   }
+  ],
+  "dataStructures": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "datastructure",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:LF(1.0.0)"
+     }
+    ],
+    "id": "LF",
+    "annotations": [
+     {
+      "title": "200",
+      "type": "MAXTEXTATTRIBUTELENGTH"
+     }
+    ],
+    "name": "Labour Force Datastructure",
+    "names": {
+     "en": "Labour Force Datastructure"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "dataStructureComponents": {
+     "attributeList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "attributedescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.AttributeDescriptor=ABS:LF(1.0.0).AttributeDescriptor"
+       }
+      ],
+      "id": "AttributeDescriptor",
+      "attributes": [
+       {
+        "usage": "mandatory",
+        "attributeRelationship": {
+         "dimensions": [
+          "MEASURE"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:LF(1.0.0).UNIT_MEASURE"
+         }
+        ],
+        "id": "UNIT_MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_UNIT_MEASURE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).UNIT_MEASURE"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "dimensions": [
+          "MEASURE"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:LF(1.0.0).UNIT_MULT"
+         }
+        ],
+        "id": "UNIT_MULT",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_UNIT_MULT(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).UNIT_MULT"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:LF(1.0.0).OBS_STATUS"
+         }
+        ],
+        "id": "OBS_STATUS",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_OBS_STATUS(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_STATUS"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:LF(1.0.0).OBS_COMMENT"
+         }
+        ],
+        "id": "OBS_COMMENT",
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_COMMENT"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:LF(1.0.0).DECIMALS"
+         }
+        ],
+        "id": "DECIMALS",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_DECIMALS(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_DECIMALS(1.0.0).DECIMALS"
+       }
+      ]
+     },
+     "dimensionList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "dimensiondescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DimensionDescriptor=ABS:LF(1.0.0).DimensionDescriptor"
+       }
+      ],
+      "id": "DimensionDescriptor",
+      "dimensions": [
+       {
+        "position": 1,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).MEASURE"
+         }
+        ],
+        "id": "MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_LF_MEASURE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).MEASURE"
+       },
+       {
+        "position": 2,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).SEX"
+         }
+        ],
+        "id": "SEX",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_SEX(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_DEMOG(1.0.0).SEX"
+       },
+       {
+        "position": 3,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).AGE"
+         }
+        ],
+        "id": "AGE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_LF_AGE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_DEMOG(1.0.0).AGE"
+       },
+       {
+        "position": 4,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).TSEST"
+         }
+        ],
+        "id": "TSEST",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TSEST"
+       },
+       {
+        "position": 5,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).REGION"
+         }
+        ],
+        "id": "REGION",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_STATE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_GEOGRAPHY(1.0.0).REGION"
+       },
+       {
+        "position": 6,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:LF(1.0.0).FREQ"
+         }
+        ],
+        "id": "FREQ",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_FREQ(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).FREQ"
+       }
+      ],
+      "timeDimension": [
+       {
+        "position": 7,
+        "type": "TimeDimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "timedimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.TimeDimension=ABS:LF(1.0.0).TIME_PERIOD"
+         }
+        ],
+        "id": "TIME_PERIOD",
+        "localRepresentation": {
+         "format": {
+          "textType": "ObservationalTimePeriod"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TIME_PERIOD"
+       }
+      ]
+     },
+     "measureList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "measuredescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.MeasureDescriptor=ABS:LF(1.0.0).MeasureDescriptor"
+       }
+      ],
+      "id": "MeasureDescriptor",
+      "measures": [
+       {
+        "usage": "optional",
+        "links": [
+         {
+          "rel": "self",
+          "type": "measure",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Measure=ABS:LF(1.0.0).OBS_VALUE"
+         }
+        ],
+        "id": "OBS_VALUE",
+        "localRepresentation": {
+         "format": {
+          "textType": "Double"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).OBS_VALUE"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "codelists": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_DECIMALS(1.0.0)"
+     }
+    ],
+    "id": "CL_DECIMALS",
+    "name": "Decimals",
+    "names": {
+     "en": "Decimals"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).0"
+       }
+      ],
+      "id": "0",
+      "name": "Zero",
+      "names": {
+       "en": "Zero"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).1"
+       }
+      ],
+      "id": "1",
+      "name": "One",
+      "names": {
+       "en": "One"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).2"
+       }
+      ],
+      "id": "2",
+      "name": "Two",
+      "names": {
+       "en": "Two"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).3"
+       }
+      ],
+      "id": "3",
+      "name": "Three",
+      "names": {
+       "en": "Three"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).4"
+       }
+      ],
+      "id": "4",
+      "name": "Four",
+      "names": {
+       "en": "Four"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).5"
+       }
+      ],
+      "id": "5",
+      "name": "Five",
+      "names": {
+       "en": "Five"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).6"
+       }
+      ],
+      "id": "6",
+      "name": "Six",
+      "names": {
+       "en": "Six"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).7"
+       }
+      ],
+      "id": "7",
+      "name": "Seven",
+      "names": {
+       "en": "Seven"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_DECIMALS(1.0.0).8"
+       }
+      ],
+      "id": "8",
+      "name": "Eight",
+      "names": {
+       "en": "Eight"
+      }
+     }
+    ]
+   },
+   {
+    "id": "CL_FREQ",
+    "name": "Frequency",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "M",
+      "name": "Monthly",
+      "description": "To be used for data collected or disseminated every month."
+     }
+    ]
+   },
+   {
+    "id": "CL_LF_AGE",
+    "name": "Labour Force Age",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "1599",
+      "name": "Total (age)",
+      "description": "Total (age)"
+     }
+    ]
+   },
+   {
+    "id": "CL_LF_MEASURE",
+    "name": "Labour Force Measures",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "M3",
+      "name": "Employed persons"
+     },
+     {
+      "id": "M13",
+      "name": "Unemployment rate"
+     }
+    ]
+   },
+   {
+    "id": "CL_OBS_STATUS",
+    "name": "Observation Status",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "m",
+      "name": "not recorded"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_SEX(1.0.0)"
+     }
+    ],
+    "id": "CL_SEX",
+    "name": "Sex",
+    "names": {
+     "en": "Sex"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SEX(1.0.0).3"
+       }
+      ],
+      "id": "3",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "3",
+        "texts": {
+         "en": "3"
+        }
+       }
+      ],
+      "name": "Persons",
+      "names": {
+       "en": "Persons"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SEX(1.0.0).1"
+       }
+      ],
+      "id": "1",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "1",
+        "texts": {
+         "en": "1"
+        }
+       }
+      ],
+      "name": "Males",
+      "names": {
+       "en": "Males"
+      },
+      "parent": "3"
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_SEX(1.0.0).2"
+       }
+      ],
+      "id": "2",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "2",
+        "texts": {
+         "en": "2"
+        }
+       }
+      ],
+      "name": "Females",
+      "names": {
+       "en": "Females"
+      },
+      "parent": "3"
+     }
+    ]
+   },
+   {
+    "id": "CL_STATE",
+    "name": "State",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "AUS",
+      "name": "Australia"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+     }
+    ],
+    "id": "CL_TSEST",
+    "name": "Time Series Estimates",
+    "names": {
+     "en": "Time Series Estimates"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).10"
+       }
+      ],
+      "id": "10",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "1",
+        "texts": {
+         "en": "1"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Original",
+        "texts": {
+         "en": "Original"
+        }
+       }
+      ],
+      "name": "Original",
+      "names": {
+       "en": "Original"
+      },
+      "description": "Original",
+      "descriptions": {
+       "en": "Original"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).20"
+       }
+      ],
+      "id": "20",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "2",
+        "texts": {
+         "en": "2"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Seasonally Adjusted",
+        "texts": {
+         "en": "Seasonally Adjusted"
+        }
+       }
+      ],
+      "name": "Seasonally Adjusted",
+      "names": {
+       "en": "Seasonally Adjusted"
+      },
+      "description": "Seasonally Adjusted",
+      "descriptions": {
+       "en": "Seasonally Adjusted"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).30"
+       }
+      ],
+      "id": "30",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "3",
+        "texts": {
+         "en": "3"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Trend",
+        "texts": {
+         "en": "Trend"
+        }
+       }
+      ],
+      "name": "Trend",
+      "names": {
+       "en": "Trend"
+      },
+      "description": "Trend",
+      "descriptions": {
+       "en": "Trend"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).40"
+       }
+      ],
+      "id": "40",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "4",
+        "texts": {
+         "en": "4"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Upper",
+        "texts": {
+         "en": "Sensitivity Upper"
+        }
+       }
+      ],
+      "name": "Sensitivity Upper",
+      "names": {
+       "en": "Sensitivity Upper"
+      },
+      "description": "Sensitivity Upper",
+      "descriptions": {
+       "en": "Sensitivity Upper"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).50"
+       }
+      ],
+      "id": "50",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "5",
+        "texts": {
+         "en": "5"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Lower",
+        "texts": {
+         "en": "Sensitivity Lower"
+        }
+       }
+      ],
+      "name": "Sensitivity Lower",
+      "names": {
+       "en": "Sensitivity Lower"
+      },
+      "description": "Sensitivity Lower",
+      "descriptions": {
+       "en": "Sensitivity Lower"
+      }
+     }
+    ]
+   },
+   {
+    "id": "CL_UNIT_MEASURE",
+    "name": "Unit of Measure",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "NUM",
+      "name": "Number"
+     },
+     {
+      "id": "PCT",
+      "name": "Percent"
+     }
+    ]
+   },
+   {
+    "id": "CL_UNIT_MULT",
+    "name": "Unit Multiplier",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "0",
+      "name": "Units"
+     },
+     {
+      "id": "3",
+      "name": "Thousands"
+     }
+    ]
+   }
+  ]
+ },
+ "meta": {
+  "id": "IREF680581",
+  "test": false,
+  "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+  "prepared": "2026-12-04T07:07:35Z",
+  "contentLanguages": [
+   "en"
+  ],
+  "sender": {
+   "id": "FusionRegistry"
+  }
+ }
+}

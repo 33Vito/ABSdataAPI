@@ -6,9 +6,18 @@ Explicitly missing rows (missing status code) are counted separately and never
 turned into zero. Unexplained gaps quarantine. A NoRecordsFound response leaves
 availability unresolved.
 
-Base-type invariant (continuity §5 item 8, reconciliation §6 B1): the declared
-base is asserted only on the configured adjustment codes (Original); other
-series are flagged if they equal the base value at a non-declared period.
+Base-type invariant (continuity §5 item 8, reconciliation §6 B1), by configured mode:
+- declared_base: the declared base is asserted only on the configured adjustment codes
+  (Original); other series are flagged if they equal the base value at a non-declared
+  period.
+- non_index: no index base applies; the status is not_stated.
+- fy_mean_100: the API states no base, so the status is not_stated. On the configured
+  adjustment codes the mean over the reference periods is compared with the base value,
+  and the result goes to the inferred_base_* fields, never to base_period_status.
+- cvm_reference_year: the API states no base, so the status is not_stated. For each
+  configured pair, sum(key) is compared with sum(companion key) over the reference
+  periods, and the result goes to the key's inferred_base_* fields.
+A failed inferred-base check is an unclassified finding, so it blocks publication.
 
 Reconciliation gate: every finding must carry a taxonomy class, or publication
 is blocked.
@@ -24,7 +33,13 @@ from typing import Any
 
 from absdataapi.config import CsvConfig, DataflowConfig, SeriesConfig
 from absdataapi.fetch import RawRecord, RawSnapshot, parse_sdmx_csv
-from absdataapi.periods import PeriodError, period_from_index, period_index, period_range
+from absdataapi.periods import (
+    PeriodError,
+    period_end_date,
+    period_from_index,
+    period_index,
+    period_range,
+)
 from absdataapi.structure import Dsd
 
 COMPLETE = "complete"
@@ -198,8 +213,24 @@ def _last_weekday(year: int, month: int, weekday: int) -> dt.date:
     return day - dt.timedelta(days=(day.weekday() - weekday) % 7)
 
 
-def expected_latest_period(rule: str, on: dt.date, frequency: str) -> str:
+def expected_latest_period(
+    rule: str, on: dt.date, frequency: str, lag_days: int | None = None
+) -> str:
     """Latest reference period the configured cadence says should be released by `on`."""
+    if rule == "approx_lag_after_period_end" and lag_days is not None:
+        current = (
+            f"{on.year:04d}-{on.month:02d}"
+            if frequency == "M"
+            else f"{on.year:04d}-Q{(on.month - 1) // 3 + 1}"
+        )
+        idx = period_index(current, frequency)
+        while (
+            period_end_date(period_from_index(idx, frequency), frequency)
+            + dt.timedelta(days=lag_days)
+            > on
+        ):
+            idx -= 1
+        return period_from_index(idx, frequency)
     if rule != "last_wednesday_of_following_month" or frequency != "M":
         raise ValueError(f"unsupported release cadence {rule!r} for frequency {frequency!r}")
     idx = period_index(f"{on.year:04d}-{on.month:02d}", "M") - 1
@@ -212,13 +243,20 @@ def expected_latest_period(rule: str, on: dt.date, frequency: str) -> str:
         idx -= 1
 
 
+def staleness_evaluated(flow: DataflowConfig) -> bool:
+    """False when the notes record no release rule, so no staleness check can run."""
+    return flow.release_cadence.rule != "not_documented"
+
+
 def staleness_alert(
     flow: DataflowConfig, series: SeriesConfig, result: SeriesResult, on: dt.date
 ) -> str | None:
     """Alert when the latest populated period lags the cadence by more than the allowance."""
     cadence = flow.release_cadence
+    if not staleness_evaluated(flow):
+        return None
     try:
-        expected = expected_latest_period(cadence.rule, on, flow.frequency)
+        expected = expected_latest_period(cadence.rule, on, flow.frequency, cadence.lag_days)
     except (ValueError, PeriodError) as exc:
         return f"{series.key}: cadence check not run: {exc}"
     target = min(
@@ -238,11 +276,22 @@ def staleness_alert(
     return None
 
 
+NOT_STATED_NOTE = "not stated in API"
+INFERRED_PASS = "pass"
+INFERRED_FAIL = "fail"
+
+
 @dataclass
 class BaseResult:
     status: str
     note: str
     findings: list[Finding]
+    # Inferred base (fy_mean_100, cvm_reference_year). Empty where no check applies.
+    # inferred_base_period is written only when the check passes.
+    inferred_base_period: str = ""
+    inferred_base_method: str = ""
+    inferred_base_check: str = ""
+    inferred_base_detail: str = ""
 
 
 def check_base(
@@ -251,14 +300,162 @@ def check_base(
     series: SeriesConfig,
     observations: list[dict[str, str]],
     csv_cfg: CsvConfig,
+    companions: dict[str, list[dict[str, str]]] | None = None,
 ) -> BaseResult:
-    """Base-type-aware reference-period invariant for one series."""
+    """Base-type-aware reference-period invariant for one series, by configured mode.
+
+    `companions` maps other configured series keys to their observations; the
+    cvm_reference_year mode reads the companion key from it.
+    """
+    cfg = flow.base_invariant
+    if cfg.mode == "declared_base":
+        return _check_declared_base(flow, dsd, series, observations, csv_cfg)
+    findings: list[Finding] = []
+    delivered = {row.get(cfg.base_attribute, "") for row in observations}
+    delivered.discard("")
+    if delivered:
+        findings.append(
+            Finding(
+                "base_period",
+                series.key,
+                f"API delivered base code(s) {sorted(delivered)} but base mode {cfg.mode} "
+                "configures no stated base",
+                None,
+            )
+        )
+        return BaseResult("quarantined", "base code delivered where none is configured", findings)
+    if cfg.mode == "fy_mean_100":
+        pos = dsd.dimension_ids().index(cfg.assert_dimension)
+        if series.key.split(".")[pos] not in cfg.assert_codes:
+            return BaseResult("not_stated", NOT_STATED_NOTE, findings)
+        ok, detail = _fy_mean_check(flow, observations, csv_cfg)
+    elif cfg.mode == "cvm_reference_year":
+        pair = next((p for p in cfg.pairs if p.key == series.key), None)
+        if pair is None:
+            return BaseResult("not_stated", NOT_STATED_NOTE, findings)
+        companion = (companions or {}).get(pair.companion_key)
+        if companion is None:
+            ok, detail = False, f"companion series {pair.companion_key} has no observations"
+        else:
+            ok, detail = _cvm_check(
+                flow, series.key, observations, pair.companion_key, companion, csv_cfg
+            )
+    else:
+        # non_index: no index base applies.
+        return BaseResult("not_stated", NOT_STATED_NOTE, findings)
+    if ok:
+        return BaseResult(
+            "not_stated",
+            NOT_STATED_NOTE,
+            findings,
+            inferred_base_period=cfg.inferred_base_period,
+            inferred_base_method=cfg.mode,
+            inferred_base_check=INFERRED_PASS,
+            inferred_base_detail=detail,
+        )
+    findings.append(
+        Finding(
+            "inferred_base",
+            series.key,
+            f"{cfg.mode} check for {cfg.inferred_base_period} failed: {detail}",
+            None,
+        )
+    )
+    return BaseResult(
+        "not_stated",
+        NOT_STATED_NOTE,
+        findings,
+        inferred_base_method=cfg.mode,
+        inferred_base_check=INFERRED_FAIL,
+        inferred_base_detail=detail,
+    )
+
+
+def _window_values(
+    flow: DataflowConfig, observations: list[dict[str, str]], csv_cfg: CsvConfig
+) -> tuple[list[Decimal], list[str]]:
+    """Delivered values over the reference periods, and the periods without a value."""
+    cfg = flow.base_invariant
+    window = period_range(cfg.reference_start_period, cfg.reference_end_period, flow.frequency)
+    by_period = {row[csv_cfg.time_column]: row[csv_cfg.value_column] for row in observations}
+    values: list[Decimal] = []
+    missing: list[str] = []
+    for period in window:
+        raw = by_period.get(period, "")
+        try:
+            values.append(Decimal(raw))
+        except InvalidOperation:
+            missing.append(period)
+    return values, missing
+
+
+def _equal(flow: DataflowConfig, a: Decimal, b: Decimal) -> bool:
+    comparison = flow.base_invariant.comparison
+    if comparison != "exact":
+        raise ValueError(f"unsupported base comparison {comparison!r}")
+    return a == b
+
+
+def _window_text(flow: DataflowConfig) -> str:
+    cfg = flow.base_invariant
+    return f"{cfg.reference_start_period}..{cfg.reference_end_period}"
+
+
+def _fy_mean_check(
+    flow: DataflowConfig, observations: list[dict[str, str]], csv_cfg: CsvConfig
+) -> tuple[bool, str]:
+    cfg = flow.base_invariant
+    values, missing = _window_values(flow, observations, csv_cfg)
+    if missing:
+        return False, f"reference periods without a value: {missing}"
+    total = sum(values, Decimal(0))
+    mean = total / Decimal(len(values))
+    ok = _equal(flow, mean, Decimal(cfg.base_value))
+    return ok, (
+        f"mean over {_window_text(flow)} = {total} / {len(values)} = {mean}; "
+        f"expected {cfg.base_value} ({cfg.comparison})"
+    )
+
+
+def _cvm_check(
+    flow: DataflowConfig,
+    key: str,
+    observations: list[dict[str, str]],
+    companion_key: str,
+    companion: list[dict[str, str]],
+    csv_cfg: CsvConfig,
+) -> tuple[bool, str]:
+    cfg = flow.base_invariant
+    own, own_missing = _window_values(flow, observations, csv_cfg)
+    other, other_missing = _window_values(flow, companion, csv_cfg)
+    if own_missing or other_missing:
+        return False, (
+            f"reference periods without a value: {key} {own_missing}, "
+            f"{companion_key} {other_missing}"
+        )
+    own_sum = sum(own, Decimal(0))
+    other_sum = sum(other, Decimal(0))
+    ok = _equal(flow, own_sum, other_sum)
+    return ok, (
+        f"sum over {_window_text(flow)}: {key} = {own_sum}, {companion_key} = {other_sum}, "
+        f"difference {own_sum - other_sum} ({cfg.comparison})"
+    )
+
+
+def _check_declared_base(
+    flow: DataflowConfig,
+    dsd: Dsd,
+    series: SeriesConfig,
+    observations: list[dict[str, str]],
+    csv_cfg: CsvConfig,
+) -> BaseResult:
+    """declared_base mode: the API states a point-in-time base (unchanged behaviour)."""
     cfg = flow.base_invariant
     findings: list[Finding] = []
     delivered = {row.get(cfg.base_attribute, "") for row in observations}
     delivered.discard("")
     if not delivered:
-        return BaseResult("not_stated", "not stated in API", findings)
+        return BaseResult("not_stated", NOT_STATED_NOTE, findings)
     if len(delivered) > 1:
         findings.append(
             Finding(

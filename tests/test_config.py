@@ -131,9 +131,9 @@ def test_loader_rejects_content_hashes_without_evidence_or_hash(field: str) -> N
 
 
 def _config_literals(raw: dict[str, Any]) -> set[str]:
-    """Dataflow IDs, versions, keys, bounds, URLs, schedule and limits from config."""
+    """Dataflow IDs, versions, keys, bounds, URLs, schedule and limits from config,
+    for every configured dataflow."""
     api = raw["api"]
-    flow = raw["dataflows"][0]
     lits = {
         api["base_url"],
         api["base_url"].split("//", 1)[1].split("/", 1)[0],
@@ -143,21 +143,48 @@ def _config_literals(raw: dict[str, Any]) -> set[str]:
         raw["schedule"]["timezone"],
         raw["schedule"]["poll_from_local"],
         raw["rights"]["licence_url"],
-        flow["id"],
-        flow["version"],
-        flow["base_invariant"]["declared_base_period"],
-        flow["base_invariant"]["base_attribute"],
-        flow["base_invariant"]["assert_dimension"],
     }
-    for series in flow["series"]:
-        lits |= {series["key"], series["start_period"], series["end_period"]}
-        lits |= set(series["key"].split("."))
-    for dim in flow["pinned_structure"]["dimensions"]:
-        lits |= {dim["id"], dim["codelist"], dim["codelist_version"]}
-    for version in flow["pinned_structure"]["available_versions"]:
-        lits.add(version)
+    for flow in raw["dataflows"]:
+        base = flow["base_invariant"]
+        lits |= {flow["id"], flow["version"], base["base_attribute"]}
+        for field in (
+            "declared_base_period",
+            "assert_dimension",
+            "reference_start_period",
+            "reference_end_period",
+            "inferred_base_period",
+        ):
+            if base.get(field):
+                lits.add(base[field])
+        for pair in base.get("pairs") or []:
+            lits |= {pair["key"], pair["companion_key"]}
+        if flow["release_cadence"].get("lag_days") is not None:
+            lits.add(str(flow["release_cadence"]["lag_days"]))
+        for series in flow["series"]:
+            lits |= {series["key"], series["start_period"], series["end_period"]}
+            lits |= set(series["key"].split("."))
+        pinned = flow["pinned_structure"]
+        for comp in (*pinned["dimensions"], *pinned["attributes"]):
+            lits |= {comp["id"], comp["codelist"] or "", comp["codelist_version"] or ""}
+        for version in pinned["available_versions"]:
+            lits.add(version)
     lits.discard("")
     return lits
+
+
+def test_config_literals_cover_every_dataflow() -> None:
+    """The literal scan includes the values of every configured dataflow, not only the first."""
+    raw = raw_config()
+    literals = _config_literals(raw)
+    for flow in raw["dataflows"]:
+        assert flow["id"] in literals
+        assert all(s["key"] in literals for s in flow["series"])
+        base = flow["base_invariant"]
+        for field in ("reference_start_period", "inferred_base_period"):
+            if base.get(field):
+                assert base[field] in literals
+    for expected in ("CPI_Q", "LF", "ANA_AGG", "WPI", "M3.GPM.10.AUS.Q", "2011-Q3", "THRPEB"):
+        assert expected in literals
 
 
 def test_src_has_no_config_literals() -> None:

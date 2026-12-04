@@ -1,0 +1,734 @@
+{
+ "data": {
+  "dataflows": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "dataflow",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:ANA_AGG(1.0.0)"
+     }
+    ],
+    "id": "ANA_AGG",
+    "annotations": [
+     {
+      "type": "NonProductionDataflow",
+      "text": "true",
+      "texts": {
+       "en": "true"
+      }
+     },
+     {
+      "title": "TIME_PERIOD_START=2023-Q1",
+      "type": "DEFAULT"
+     },
+     {
+      "type": "EXT_RESOURCE",
+      "text": "Methodology|https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-national-income-expenditure-and-product/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+      "texts": {
+       "en": "Methodology|https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-national-income-expenditure-and-product/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+      }
+     }
+    ],
+    "name": "Australian National Accounts Key Aggregates",
+    "names": {
+     "en": "Australian National Accounts Key Aggregates"
+    },
+    "description": "Dataset: ANA_AGG. Headline statistics from the quarterly national accounts. Includes gross domestic product (GDP), GDP per capita, real income measures, and the household saving ratio",
+    "descriptions": {
+     "en": "Dataset: ANA_AGG. Headline statistics from the quarterly national accounts. Includes gross domestic product (GDP), GDP per capita, real income measures, and the household saving ratio"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "structure": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:ANA_AGG(1.0.0)"
+   }
+  ],
+  "dataStructures": [
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "datastructure",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ABS:ANA_AGG(1.0.0)"
+     }
+    ],
+    "id": "ANA_AGG",
+    "name": "Australian National Accounts Key Aggregates Datastructure",
+    "names": {
+     "en": "Australian National Accounts Key Aggregates Datastructure"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "dataStructureComponents": {
+     "attributeList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "attributedescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.AttributeDescriptor=ABS:ANA_AGG(1.0.0).AttributeDescriptor"
+       }
+      ],
+      "id": "AttributeDescriptor",
+      "attributes": [
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "dimensions": [
+          "MEASURE",
+          "DATA_ITEM"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:ANA_AGG(1.0.0).UNIT_MEASURE"
+         }
+        ],
+        "id": "UNIT_MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_UNIT_MEASURE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).UNIT_MEASURE"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "dimensions": [
+          "DATA_ITEM",
+          "MEASURE"
+         ]
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:ANA_AGG(1.0.0).UNIT_MULT"
+         }
+        ],
+        "id": "UNIT_MULT",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_UNIT_MULT(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).UNIT_MULT"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:ANA_AGG(1.0.0).OBS_STATUS"
+         }
+        ],
+        "id": "OBS_STATUS",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_OBS_STATUS(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_STATUS"
+       },
+       {
+        "usage": "optional",
+        "attributeRelationship": {
+         "observation": {}
+        },
+        "links": [
+         {
+          "rel": "self",
+          "type": "dataattribute",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ABS:ANA_AGG(1.0.0).OBS_COMMENT"
+         }
+        ],
+        "id": "OBS_COMMENT",
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ATTRIBUTE(1.0.0).OBS_COMMENT"
+       }
+      ]
+     },
+     "dimensionList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "dimensiondescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.DimensionDescriptor=ABS:ANA_AGG(1.0.0).DimensionDescriptor"
+       }
+      ],
+      "id": "DimensionDescriptor",
+      "dimensions": [
+       {
+        "position": 1,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:ANA_AGG(1.0.0).MEASURE"
+         }
+        ],
+        "id": "MEASURE",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_ANA_AGG_MEASURE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).MEASURE"
+       },
+       {
+        "position": 2,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:ANA_AGG(1.0.0).DATA_ITEM"
+         }
+        ],
+        "id": "DATA_ITEM",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_ANA_AGG_ITEM(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_ITEM(1.0.0).DATA_ITEM"
+       },
+       {
+        "position": 3,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:ANA_AGG(1.0.0).TSEST"
+         }
+        ],
+        "id": "TSEST",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TSEST"
+       },
+       {
+        "position": 4,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:ANA_AGG(1.0.0).REGION"
+         }
+        ],
+        "id": "REGION",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_STATE(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_GEOGRAPHY(1.0.0).REGION"
+       },
+       {
+        "position": 5,
+        "type": "Dimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "dimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ABS:ANA_AGG(1.0.0).FREQ"
+         }
+        ],
+        "id": "FREQ",
+        "localRepresentation": {
+         "enumeration": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_FREQ(1.0.0)"
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).FREQ"
+       }
+      ],
+      "timeDimension": [
+       {
+        "position": 6,
+        "type": "TimeDimension",
+        "links": [
+         {
+          "rel": "self",
+          "type": "timedimension",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.TimeDimension=ABS:ANA_AGG(1.0.0).TIME_PERIOD"
+         }
+        ],
+        "id": "TIME_PERIOD",
+        "localRepresentation": {
+         "format": {
+          "textType": "ObservationalTimePeriod"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).TIME_PERIOD"
+       }
+      ]
+     },
+     "measureList": {
+      "links": [
+       {
+        "rel": "self",
+        "type": "measuredescriptor",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.MeasureDescriptor=ABS:ANA_AGG(1.0.0).MeasureDescriptor"
+       }
+      ],
+      "id": "MeasureDescriptor",
+      "measures": [
+       {
+        "usage": "optional",
+        "links": [
+         {
+          "rel": "self",
+          "type": "measure",
+          "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+          "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Measure=ABS:ANA_AGG(1.0.0).OBS_VALUE"
+         }
+        ],
+        "id": "OBS_VALUE",
+        "localRepresentation": {
+         "format": {
+          "textType": "Double"
+         }
+        },
+        "conceptIdentity": "urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ABS:CS_COMMON(1.0.0).OBS_VALUE"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "codelists": [
+   {
+    "id": "CL_ANA_AGG_ITEM",
+    "name": "Australian National Accounts Key Aggregates Items",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "GPM",
+      "name": "Gross domestic product"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_ANA_AGG_MEASURE(1.0.0)"
+     }
+    ],
+    "id": "CL_ANA_AGG_MEASURE",
+    "name": "Australian National Accounts Key Aggregates Measures",
+    "names": {
+     "en": "Australian National Accounts Key Aggregates Measures"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M1"
+       }
+      ],
+      "id": "M1",
+      "name": "Chain volume measures",
+      "names": {
+       "en": "Chain volume measures"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M2"
+       }
+      ],
+      "id": "M2",
+      "name": "Chain volume measures - Percentage changes",
+      "names": {
+       "en": "Chain volume measures - Percentage changes"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M3"
+       }
+      ],
+      "id": "M3",
+      "name": "Current prices",
+      "names": {
+       "en": "Current prices"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M4"
+       }
+      ],
+      "id": "M4",
+      "name": "Current prices - Percentage Changes",
+      "names": {
+       "en": "Current prices - Percentage Changes"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M5"
+       }
+      ],
+      "id": "M5",
+      "name": "Index",
+      "names": {
+       "en": "Index"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M6"
+       }
+      ],
+      "id": "M6",
+      "name": "Index - Percentage changes",
+      "names": {
+       "en": "Index - Percentage changes"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_ANA_AGG_MEASURE(1.0.0).M7"
+       }
+      ],
+      "id": "M7",
+      "name": "Ratio",
+      "names": {
+       "en": "Ratio"
+      }
+     }
+    ]
+   },
+   {
+    "id": "CL_FREQ",
+    "name": "Frequency",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "Q",
+      "name": "Quarterly",
+      "description": "To be used for data collected or disseminated every quarter."
+     }
+    ]
+   },
+   {
+    "id": "CL_OBS_STATUS",
+    "name": "Observation Status",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "m",
+      "name": "not recorded"
+     }
+    ]
+   },
+   {
+    "id": "CL_STATE",
+    "name": "State",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "AUS",
+      "name": "Australia"
+     }
+    ]
+   },
+   {
+    "links": [
+     {
+      "rel": "self",
+      "type": "codelist",
+      "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+      "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ABS:CL_TSEST(1.0.0)"
+     }
+    ],
+    "id": "CL_TSEST",
+    "name": "Time Series Estimates",
+    "names": {
+     "en": "Time Series Estimates"
+    },
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).10"
+       }
+      ],
+      "id": "10",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "1",
+        "texts": {
+         "en": "1"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Original",
+        "texts": {
+         "en": "Original"
+        }
+       }
+      ],
+      "name": "Original",
+      "names": {
+       "en": "Original"
+      },
+      "description": "Original",
+      "descriptions": {
+       "en": "Original"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).20"
+       }
+      ],
+      "id": "20",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "2",
+        "texts": {
+         "en": "2"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Seasonally Adjusted",
+        "texts": {
+         "en": "Seasonally Adjusted"
+        }
+       }
+      ],
+      "name": "Seasonally Adjusted",
+      "names": {
+       "en": "Seasonally Adjusted"
+      },
+      "description": "Seasonally Adjusted",
+      "descriptions": {
+       "en": "Seasonally Adjusted"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).30"
+       }
+      ],
+      "id": "30",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "3",
+        "texts": {
+         "en": "3"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Trend",
+        "texts": {
+         "en": "Trend"
+        }
+       }
+      ],
+      "name": "Trend",
+      "names": {
+       "en": "Trend"
+      },
+      "description": "Trend",
+      "descriptions": {
+       "en": "Trend"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).40"
+       }
+      ],
+      "id": "40",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "4",
+        "texts": {
+         "en": "4"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Upper",
+        "texts": {
+         "en": "Sensitivity Upper"
+        }
+       }
+      ],
+      "name": "Sensitivity Upper",
+      "names": {
+       "en": "Sensitivity Upper"
+      },
+      "description": "Sensitivity Upper",
+      "descriptions": {
+       "en": "Sensitivity Upper"
+      }
+     },
+     {
+      "links": [
+       {
+        "rel": "self",
+        "type": "code",
+        "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+        "urn": "urn:sdmx:org.sdmx.infomodel.codelist.Code=ABS:CL_TSEST(1.0.0).50"
+       }
+      ],
+      "id": "50",
+      "annotations": [
+       {
+        "type": "ORDER",
+        "text": "5",
+        "texts": {
+         "en": "5"
+        }
+       },
+       {
+        "type": "FULL_NAME",
+        "text": "Sensitivity Lower",
+        "texts": {
+         "en": "Sensitivity Lower"
+        }
+       }
+      ],
+      "name": "Sensitivity Lower",
+      "names": {
+       "en": "Sensitivity Lower"
+      },
+      "description": "Sensitivity Lower",
+      "descriptions": {
+       "en": "Sensitivity Lower"
+      }
+     }
+    ]
+   },
+   {
+    "id": "CL_UNIT_MEASURE",
+    "name": "Unit of Measure",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "AUD",
+      "name": "Australian Dollars"
+     }
+    ]
+   },
+   {
+    "id": "CL_UNIT_MULT",
+    "name": "Unit Multiplier",
+    "version": "1.0.0",
+    "agencyID": "ABS",
+    "isExternalReference": false,
+    "isPartial": false,
+    "codes": [
+     {
+      "id": "6",
+      "name": "Millions"
+     }
+    ]
+   }
+  ]
+ },
+ "meta": {
+  "id": "IREF680579",
+  "test": false,
+  "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+  "prepared": "2026-12-04T07:07:35Z",
+  "contentLanguages": [
+   "en"
+  ],
+  "sender": {
+   "id": "FusionRegistry"
+  }
+ }
+}

@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "id": "IREF680564",
+    "test": false,
+    "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+    "prepared": "2026-12-04T07:07:35Z",
+    "contentLanguages": [
+      "en"
+    ],
+    "sender": {
+      "id": "FusionRegistry"
+    }
+  },
+  "data": {
+    "dataflows": [
+      {
+        "links": [
+          {
+            "rel": "self",
+            "href": "http://data.api.abs.gov.au/rest/dataflow/ABS/WPI/1.2.0",
+            "type": "dataflow",
+            "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+            "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:WPI(1.2.0)"
+          }
+        ],
+        "id": "WPI",
+        "annotations": [
+          {
+            "type": "NonProductionDataflow",
+            "text": "true",
+            "texts": {
+              "en": "true"
+            }
+          },
+          {
+            "title": "MEASURE",
+            "type": "LAYOUT_COLUMN"
+          },
+          {
+            "title": "TIME_PERIOD",
+            "type": "LAYOUT_ROW"
+          },
+          {
+            "title": "TSEST,SECTOR",
+            "type": "LAYOUT_ROW_SECTION"
+          },
+          {
+            "title": "INDEX=THRPEB,INDUSTRY=TOT,REGION=AUS,FREQ=Q,TIME_PERIOD_START=2022-Q1",
+            "type": "DEFAULT"
+          },
+          {
+            "type": "EXT_RESOURCE",
+            "text": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+            "texts": {
+              "en": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+            }
+          }
+        ],
+        "name": "Wage Price Index",
+        "names": {
+          "en": "Wage Price Index"
+        },
+        "description": "Dataset: WPI. The WPI measures changes in the price of labour, unaffected by compositional shifts in the labour force, hours worked or employee characteristics. Unit of measure: Index/percent. Geographic coverage: Australia/State. Catalogue number: 6345.0",
+        "descriptions": {
+          "en": "Dataset: WPI. The WPI measures changes in the price of labour, unaffected by compositional shifts in the labour force, hours worked or employee characteristics. Unit of measure: Index/percent. Geographic coverage: Australia/State. Catalogue number: 6345.0"
+        },
+        "version": "1.2.0",
+        "agencyID": "ABS",
+        "isExternalReference": true
+      }
+    ]
+  }
+}

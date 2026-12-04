@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import calendar
+import datetime as dt
 import re
 
 _PATTERNS = {
@@ -55,3 +57,11 @@ def split_range(start: str, end: str, frequency: str) -> tuple[tuple[str, str], 
         (period_from_index(lo, frequency), period_from_index(mid, frequency)),
         (period_from_index(mid + 1, frequency), period_from_index(hi, frequency)),
     )
+
+
+def period_end_date(period: str, frequency: str) -> dt.date:
+    """Last calendar day of a monthly or quarterly period."""
+    idx = period_index(period, frequency)
+    year, sub = divmod(idx, _PER_YEAR[frequency])
+    last_month = sub + 1 if frequency == "M" else (sub + 1) * 3
+    return dt.date(year, last_month, calendar.monthrange(year, last_month)[1])

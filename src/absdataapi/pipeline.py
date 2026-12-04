@@ -38,6 +38,7 @@ from absdataapi.invariants import (
     check_completeness,
     publication_gate,
     staleness_alert,
+    staleness_evaluated,
 )
 from absdataapi.manifest import (
     code_commit,
@@ -244,17 +245,27 @@ def process_snapshot(
         registry = CodelistRegistry.from_dsd(dsd)
         columns = row_columns(dsd, config.csv)
         base_attr = flow.base_invariant.base_attribute
-        for series in flow.series:
-            res = check_completeness(
+        records_by_seq = {r.seq: r for r in snapshot.records}
+        results = [
+            check_completeness(
                 flow, config.csv, dsd, series, snapshot, config.api.no_records_marker
             )
+            for series in flow.series
+        ]
+        # Every series' observations, so a base mode can read a companion key.
+        by_key = {res.series.key: res.observations for res in results}
+        for series, res in zip(flow.series, results, strict=True):
             info = res.as_dict()
             relation, warns = _lineage(config, flow, series)
             lineage_warnings += warns
-            base = check_base(flow, dsd, series, res.observations, config.csv)
+            base = check_base(flow, dsd, series, res.observations, config.csv, by_key)
             findings += base.findings
             info["base_period_status"] = base.status
             info["base_period_note"] = base.note
+            info["inferred_base_period"] = base.inferred_base_period
+            info["inferred_base_method"] = base.inferred_base_method
+            info["inferred_base_check"] = base.inferred_base_check
+            info["inferred_base_detail"] = base.inferred_base_detail
             info["lineage_relation"] = relation
             info["description"] = series.description
             info["evidence"] = series.evidence.locator
@@ -265,9 +276,18 @@ def process_snapshot(
             if stale:
                 alerts.append(stale)
             info["staleness_alert"] = stale
+            info["staleness_check"] = (
+                "evaluated"
+                if staleness_evaluated(flow)
+                else "not evaluated: the notes record no release rule for this dataflow"
+            )
             series_out.append(info)
             statuses.append(res.status)
-            records_by_seq = {r.seq: r for r in snapshot.records}
+            inferred = (
+                base.inferred_base_period,
+                base.inferred_base_method,
+                base.inferred_base_check,
+            )
             for obs in res.observations:
                 rec = records_by_seq[res.obs_record[obs[config.csv.time_column]]]
                 rows.append(
@@ -280,6 +300,7 @@ def process_snapshot(
                         base_attribute=base_attr,
                         base_status=base.status,
                         base_note=base.note,
+                        inferred_base=inferred,
                         lineage_relation=relation,
                         fetched_at_utc=rec.fetched_at_utc,
                         raw_record_seq=rec.seq,
@@ -352,6 +373,7 @@ def process_snapshot(
         labels_path = store_dir / "labels.json"
         assert registry is not None
         current = registry.snapshot()
+        previous: dict[str, dict[str, str]] = {}
         if labels_path.exists():
             previous = json.loads(labels_path.read_text(encoding="utf-8"))
             label_log = [
@@ -365,8 +387,11 @@ def process_snapshot(
                 for c in label_changes(previous, current)
             ]
         labels_path.parent.mkdir(parents=True, exist_ok=True)
+        # The file is shared by every dataflow: keep codelists this run did not load,
+        # keyed by (codelist, version), so another dataflow's label history survives.
+        merged = {**previous, **current}
         labels_path.write_text(
-            json.dumps(current, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(merged, indent=1, sort_keys=True) + "\n", encoding="utf-8"
         )
 
     index_path = snapshot.root / RawSnapshot.INDEX_FILE
@@ -470,6 +495,7 @@ def process_snapshot(
             },
         },
         "derived_columns": [],
+        "inferred_base": inferred_base_record(flow),
         "lineage_warnings": lineage_warnings,
         "label_changes": label_log,
         "alerts": alerts,
@@ -483,6 +509,41 @@ def process_snapshot(
     }
     write_manifest(manifest_path, manifest)
     return RunResult(run_id, status, manifest_path, digest, manifest)
+
+
+def inferred_base_record(flow: DataflowConfig) -> dict[str, Any]:
+    """The configured base mode and the formula behind the inferred_base_* columns."""
+    cfg = flow.base_invariant
+    formulas = {
+        "declared_base": "none: the API states the base; inferred_base_* columns are empty",
+        "non_index": "none: no index base applies; inferred_base_* columns are empty",
+        "fy_mean_100": (
+            f"on series whose {cfg.assert_dimension} code is in {list(cfg.assert_codes)}: "
+            f"mean of the delivered observation values over {cfg.reference_start_period}.."
+            f"{cfg.reference_end_period} (exact decimal arithmetic, no rounding) compared "
+            f"with {cfg.base_value} by {cfg.comparison} equality"
+        ),
+        "cvm_reference_year": (
+            "for each pair: sum of the key's delivered observation values over "
+            f"{cfg.reference_start_period}..{cfg.reference_end_period} compared with the "
+            f"companion key's sum by {cfg.comparison} equality (exact decimal arithmetic); "
+            f"pairs {[(p.key, p.companion_key) for p in cfg.pairs]}"
+        ),
+    }
+    return {
+        "columns": ["inferred_base_period", "inferred_base_method", "inferred_base_check"],
+        "mode": cfg.mode,
+        "formula": formulas[cfg.mode],
+        "inferred_base_period_if_pass": cfg.inferred_base_period,
+        "comparison": cfg.comparison,
+        "comparison_evidence": cfg.comparison_evidence,
+        "evidence": cfg.evidence.locator,
+        "note": (
+            "base_period_status describes the base the API states; an inferred base is "
+            f"never written to {cfg.base_attribute} or base_period_status. A failed check "
+            "is an unclassified finding and blocks publication."
+        ),
+    }
 
 
 def revision_store(config: Config, flow: DataflowConfig, store_dir: Path) -> RevisionStore:
