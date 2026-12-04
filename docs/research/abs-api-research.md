@@ -337,6 +337,27 @@ All relative to `https://data.api.abs.gov.au/rest/`:
 | `GET /rest/dataflow/ABS/CPI_MONTHLY?format=json-structure-2.0.0` | ❌ 404 |
 | `GET /rest/dataflow/ABS/MBTI_H?format=json-structure-2.0.0` | ❌ 404 |
 
+#### CPI key-validation addendum (reported 2026-12-04 UTC)
+
+These six probes were reported by Coding Bot, not rerun by Research Bot. The date in the parent heading applies to the original table above. The requests below are relative to `https://data.api.abs.gov.au/rest/`.
+
+Source records: Coding Bot's committed `config/dataflows.yaml` at `46865345c24f0cec86f06f23281d55805811237b`, lines 88-115 (`dataflows[0].key_validation` and `pinned_structure`), and Chief Bot's relay of Coding Bot's report in Orca message `msg_ea04c6fcbafe` (task ABS-P1-1). The config supplies the exact query formats and five second-resolution timestamps. Its versions-query record supplies only minute precision. The relay supplies the `OBS_STATUS=IN` observations and absence of `CEASED` markers. All HTTP statuses and outputs in this addendum are attributed reports, not independent verification. Raw response files, hashes and request headers were not supplied with these records.
+
+| Reported UTC time | GET request | Reported HTTP status | Reported key output |
+| :--- | :--- | :--- | :--- |
+| `2026-12-04T05:38:05Z` | `dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0` | 200 | DSD `ABS:CPI(2.0.0)` has 5 dimensions in order: `MEASURE.INDEX.TSEST.REGION.FREQ`. |
+| `2026-12-04T05:38Z` (minute precision; seconds not recorded) | `dataflow/ABS/CPI/all?detail=allcompletestubs` | 200 | Versions `1.1.0` and `2.0.0` served; neither description marked `CEASED`. The report does not supply a response-format parameter for this request. |
+| `2026-12-04T05:38:24Z` | `data/ABS,CPI,2.0.0/1.10001.10.50.M?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-10`, `OBS_VALUE=104.91`, `OBS_STATUS=IN`; config also records `BASE_PERIOD=25`. |
+| `2026-12-04T05:38:45Z` | `availableconstraint/ABS,CPI,2.0.0/1.10001.10.50.M/all/TIME_PERIOD` | 200 | `obs_count=31`, `TIME_PERIOD=2024-04-01..2026-10-31`, covering monthly periods `2024-04..2026-10`. |
+| `2026-12-04T05:38:26Z` | `data/ABS,CPI,2.0.0/1.999902.20.50.M?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-10`, `OBS_VALUE=108.917`, `OBS_STATUS=IN`; config also records `BASE_PERIOD=25`. |
+| `2026-12-04T05:38:28Z` | `availableconstraint/ABS,CPI,2.0.0/1.999902.20.50.M/all/TIME_PERIOD` | 200 | `obs_count=31`, `TIME_PERIOD=2024-04-01..2026-10-31`, covering monthly periods `2024-04..2026-10`. |
+
+`obs_count` is the reported constraint response field, not a Research Bot count of retained observation rows. A successful metadata or latest-observation probe does not independently establish completeness, current release vintage or the truth of a delivered base-period label. These records describe only the reported keys, structure and availability at the stated times. No dataflow pin, version or architecture recommendation is changed by this addendum.
+
+**Reported revision observation, separate from the six probes:** [Published-table reconciliation §4, Discrepancy 5](published-table-reconciliation.md#followed-discrepancy-5-base_period25-metadata-bug-in-cpi200) recorded monthly SA Trimmed Mean (`ABS,CPI,2.0.0`, key `1.999902.20.50.M`) at `2025-09` as `104.6361` in the 2026-11-23 probes. Coding Bot's observation relayed in `msg_ea04c6fcbafe` reports the same identity and period at `104.639`, with `OBS_STATUS=r`, on 2026-12-04 UTC. The relay does not supply that observation's exact request, time of day or HTTP status. Research Bot did not rerun it.
+
+Record this as a reported observation-value revision across retrieval dates, not a contradiction of the historical note. It is consistent with a revision around the late-November release; attributing the change to that release remains an inference, not an independently established cause. Retain both reported values with their dates. This observation does not resolve the separate SA base-period metadata issue.
+
 ---
 
 ## 12. Tooling Setup
