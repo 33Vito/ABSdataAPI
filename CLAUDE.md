@@ -10,7 +10,7 @@ Use `claude-sonnet-5-5` for all coding in this project (pinned, not alias).
 
 ## Project context
 
-Goal: build a Python pipeline that polls the ABS Data API (free, keyless SDMX 2.1 REST) for RBA-core economic indicators (CPI, Labour Force, National Accounts, WPI, International Trade, etc.), resolves codelist codes to readable labels, and writes structured CSV/Parquet with provenance metadata.
+Goal: build a Python pipeline that polls the ABS Data API for RBA-core economic indicators, resolves codelist codes to readable labels, and writes structured CSV/Parquet with provenance metadata. Use README and the research notes for API properties and verified coverage.
 
 Operational constraints (API base URL, release timing, gateway limits, which claims are verified) are kept in one place, the [README "Evidence rules"](README.md#evidence-rules) section. Follow it, and don't copy those facts into this file.
 
