@@ -12,6 +12,8 @@ The pipeline will poll the ABS Data API, a free and keyless SDMX 2.1 REST servic
 | :--- | :--- |
 | [ABS API research notes](docs/research/abs-api-research.md) | **Implementation evidence.** Live-tested endpoints, verified dataflows (§5), release timing (§6), pitfalls (§8) and the Phase 1 architecture (§9). |
 | [Central bank ingestion report](docs/research/central-bank-ingestion/report.md) | **Design rationale.** How the RBA, Fed, Bundesbank and BoK (with the BoE as a benchmark) ingest national statistics, and why that supports a bounded, auditable pull. |
+| [ABS series continuity](docs/research/abs-series-continuity.md) | **Version and lineage evidence (draft).** How dataflow versions, codelists and reference bases changed, and what Phase 1 should do about it (§5). Lists corrections not yet applied to the ABS research notes (§7). |
+| [Published table reconciliation](docs/research/published-table-reconciliation.md) | **Parity evidence (draft).** How Data API output compares with ABS workbooks and RBA tables, the decision taxonomy (§6) and the recommended Phase 1 checks (§8). |
 | [Research notes index](docs/research/central-bank-ingestion/report.md#research-notes) | The five cited source notes behind the report. |
 
 ## Evidence rules
@@ -25,17 +27,21 @@ Only claims that the research notes verified count as facts. Everything else sta
 - **Unreliable:** don't use `updatedAfter` in production. Use bounded `startPeriod`/`endPeriod` slices and value comparison instead.
 - Candidate dataflow IDs must be checked against the metadata endpoint before use.
 
-When a new probe changes one of these facts, update the ABS research notes first. Then update this section, `CLAUDE.md`, and any config that copies the fact.
+When a new probe changes one of these facts, update the research note that recorded the probe first. Then update this section and any config that pins the fact, in the same commit. `AGENTS.md` and `CLAUDE.md` carry pointers only, so they change only when a path they point to moves.
 
 ## Repository layout
 
 ```
 README.md                  Human entry point; canonical layout, naming and evidence rules
-AGENTS.md                  Short instructions for coding agents
+AGENTS.md                  Rules and pointers for all agents; no API values
 CLAUDE.md                  Claude Code–specific instructions
 docs/
   research/
     abs-api-research.md    ABS API implementation evidence
+    abs-series-continuity.md
+                           Dataflow version, codelist and lineage evidence (draft)
+    published-table-reconciliation.md
+                           Parity with ABS workbooks and RBA tables (draft)
     central-bank-ingestion/
       report.md            Cross-jurisdiction design rationale
       notes/               Source notes for the report, one per jurisdiction or theme
