@@ -378,6 +378,288 @@ The identical request for each row was `GET https://data.api.abs.gov.au/rest/dat
 
 Raw-body hashes remain useful for retained-response integrity. They are unsuitable as the sole pin for structural equality in these reported probes because envelope changes produce different hashes. Our per-object comparison avoids that envelope sensitivity while preserving content changes inside the selected objects. It does not prove economic-series equivalence, data completeness or currentness, and the selected-object scope is not a hash of every field in the response.
 
+#### Phase 1 four-dataflow probe addendum (executed live 2026-12-04 UTC)
+
+All probes below were executed live on 2026-12-04 UTC (not reported-only) for task ABS-P1-4 (takeover of Research Bot's research brief `msg_e4ded3b5d23b`) against `https://data.api.abs.gov.au/rest/` using `User-Agent: absdataapi-research-probe`. No existing pin, version or §9 recommendation is altered; this addendum supplies the live evidence required before `config/dataflows.yaml` pins `CPI_Q(1.0.0)`, `LF(1.0.0)`, `ANA_AGG(1.0.0)` and `WPI(1.2.0)`.
+
+##### 1. Dataflow version and `CEASED` status probes
+
+| UTC time | GET request (relative to `/rest/`) | HTTP | Key output |
+| :--- | :--- | :--- | :--- |
+| `2026-12-04T07:08:04Z` | `dataflow/ABS/CPI_Q/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200 | 1 version served: `1.0.0` (`Consumer Price Index (CPI) Quarterly`). No `CEASED` marker in name, description or annotations; `NonProductionDataflow=true` annotation present. |
+| `2026-12-04T07:08:10Z` | `dataflow/ABS/LF/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200 | 1 version served: `1.0.0` (`Labour Force`). No `CEASED` marker; `NonProductionDataflow=true` present. |
+| `2026-12-04T07:08:16Z` | `dataflow/ABS/ANA_AGG/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200 | 1 version served: `1.0.0` (`Australian National Accounts Key Aggregates`). No `CEASED` marker; `NonProductionDataflow=true` present. |
+| `2026-12-04T07:08:22Z` | `dataflow/ABS/WPI/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200 | 1 version served: `1.2.0` (`Wage Price Index`). No `CEASED` marker; `NonProductionDataflow=true` present. |
+
+##### 2. DSD structure, dimension order, attributes and canonical per-object hashes
+
+Each pinned structure endpoint was fetched twice (`dataflow/ABS/{ID}/{VER}?references=all&detail=referencepartial&format=json-structure-2.0.0`). Canonical per-object hashes follow the pipeline's serialization rule recorded in the CPI structure hash-stability addendum above: parse JSON, remove root `meta.id` and `meta.prepared`, and compute UTF-8 sha256 over `json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)` for the pinned DSD object and each referenced codelist object.
+
+| Dataflow | Probe 1 UTC / raw sha256 / `meta` | Probe 2 UTC / raw sha256 / `meta` | Equality after stripping `meta.id`, `meta.prepared` |
+| :--- | :--- | :--- | :--- |
+| `CPI_Q(1.0.0)` | `2026-12-04T07:08:05Z` (HTTP 200), `67fead304483421ab52974bedf11484040c88970a4ad5f95532d7780bef9f124`, `IREF680882`, `prepared=07:08:06Z` | `2026-12-04T07:08:08Z` (HTTP 200), `8416e23593f2236cbd506918c2723e774d3fad373b838851fdd31b41e5f4e952`, `IREF680983`, `prepared=07:08:10Z` | Full JSON equal; DSD and all 8 codelist hashes equal |
+| `LF(1.0.0)` | `2026-12-04T07:08:10Z` (HTTP 200), `7706c749afdcc4ee04ff5c5e678b1b2b8c016b95fb93d2448489fafe05d52573`, `IREF680984`, `prepared=07:08:12Z` | `2026-12-04T07:08:14Z` (HTTP 200), `38a522de6f284a3c854ce94aa2aff18f6aca52f398abc750dbdd8c68a5cd81fa`, `IREF680910`, `prepared=07:08:16Z` | Full JSON equal; DSD and all 10 codelist hashes equal |
+| `ANA_AGG(1.0.0)` | `2026-12-04T07:08:16Z` (HTTP 200), `e49b827599401c4726c576cb1f475d58c0b79f7ba9aee719b00c81b6b71b6200`, `IREF680967`, `prepared=07:08:17Z` | `2026-12-04T07:08:19Z` (HTTP 200), `bea7704ae0275cc3cd14231ef3870f2a3e069ae409cb065ed575270d14eb6eaf`, `IREF681047`, `prepared=07:08:21Z` | Full JSON equal; DSD and all 8 codelist hashes equal |
+| `WPI(1.2.0)` | `2026-12-04T07:08:22Z` (HTTP 200), `58a95acc2214b8c3b9662309765e44ea6fa68b2c3861548cc31d7000f55a30d4`, `IREF681068`, `prepared=07:08:23Z` | `2026-12-04T07:08:26Z` (HTTP 200), `58a95acc2214b8c3b9662309765e44ea6fa68b2c3861548cc31d7000f55a30d4`, `IREF681068`, `prepared=07:08:23Z` | Identical raw body; DSD and all 10 codelist hashes equal |
+
+- **`CPI_Q(1.0.0)`** — DSD `ABS:CPI_Q(1.0.0)`, canonical sha256 `5697c445b3f37ea4cbe9637e9a5d255e20a9686007e6d893e7f571843047d159`.
+  - Dimensions (5, in order): `[1] MEASURE` (`CL_CPI_MEASURES` `1.0.0`), `[2] INDEX` (`CL_CPI_INDEX_17` `1.1.0`), `[3] TSEST` (`CL_TSEST` `1.0.0`), `[4] REGION` (`CL_CPI_REGION` `1.0.0`), `[5] FREQ` (`CL_FREQ` `1.0.0`).
+  - Attributes (4): `UNIT_MEASURE` (`CL_UNIT_MEASURE` `1.0.0`), `OBS_STATUS` (`CL_OBS_STATUS` `1.0.0`), `DECIMALS` (`CL_DECIMALS` `1.0.0`), `OBS_COMMENT` (unenumerated). `BASE_PERIOD` is absent.
+  - Referenced codelists (8):
+    - `CL_CPI_MEASURES` (`1.0.0`): `a7ecf258df2d222baef67b9373f33384c343777e87135ec11da8cf50f91389ed`
+    - `CL_CPI_INDEX_17` (`1.1.0`): `0a21dbe588e8e9a9ab849b318485b68304e0c1b26702566e923162a960f42205`
+    - `CL_TSEST` (`1.0.0`): `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2`
+    - `CL_CPI_REGION` (`1.0.0`): `56332306b1ca9e436e8dc29d1a280d6adb949fc0efae409eb6e6ae39819c3c2a`
+    - `CL_FREQ` (`1.0.0`): `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a`
+    - `CL_UNIT_MEASURE` (`1.0.0`): `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958`
+    - `CL_OBS_STATUS` (`1.0.0`): `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7`
+    - `CL_DECIMALS` (`1.0.0`): `055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9`
+
+- **`LF(1.0.0)`** — DSD `ABS:LF(1.0.0)`, canonical sha256 `7e0e93554aa444dfcdda6fee2ba2f7d107969218e3ad8308e4bb7b3c83cc0049`.
+  - Dimensions (6, in order): `[1] MEASURE` (`CL_LF_MEASURE` `1.0.0`), `[2] SEX` (`CL_SEX` `1.0.0`), `[3] AGE` (`CL_LF_AGE` `1.0.0`), `[4] TSEST` (`CL_TSEST` `1.0.0`), `[5] REGION` (`CL_STATE` `1.0.0`), `[6] FREQ` (`CL_FREQ` `1.0.0`).
+  - Attributes (5): `UNIT_MEASURE` (`CL_UNIT_MEASURE` `1.0.0`), `UNIT_MULT` (`CL_UNIT_MULT` `1.0.0`), `OBS_STATUS` (`CL_OBS_STATUS` `1.0.0`), `OBS_COMMENT` (unenumerated), `DECIMALS` (`CL_DECIMALS` `1.0.0`). `BASE_PERIOD` is absent.
+  - Referenced codelists (10):
+    - `CL_LF_MEASURE` (`1.0.0`): `791211d273a6a1dd21ac34a82d2a80fa74d74d70be79f3be101c69d4db19e539`
+    - `CL_SEX` (`1.0.0`): `79876516eaa15a785663ba434ff293305467ecf7bfd1517bd3bb5cbdeb518b9d`
+    - `CL_LF_AGE` (`1.0.0`): `9c55320f9d4e5440ef67dc766d4966397d3dbb271891fab7372984bf04389b8c`
+    - `CL_TSEST` (`1.0.0`): `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2`
+    - `CL_STATE` (`1.0.0`): `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978`
+    - `CL_FREQ` (`1.0.0`): `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a`
+    - `CL_UNIT_MEASURE` (`1.0.0`): `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958`
+    - `CL_UNIT_MULT` (`1.0.0`): `afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9`
+    - `CL_OBS_STATUS` (`1.0.0`): `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7`
+    - `CL_DECIMALS` (`1.0.0`): `055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9`
+
+- **`ANA_AGG(1.0.0)`** — DSD `ABS:ANA_AGG(1.0.0)`, canonical sha256 `322a248f20f9ffdd88ade3d67c95b2fbd8c0eb4211c649742cd35e02bd663f5a`.
+  - Dimensions (5, in order): `[1] MEASURE` (`CL_ANA_AGG_MEASURE` `1.0.0`), `[2] DATA_ITEM` (`CL_ANA_AGG_ITEM` `1.0.0`), `[3] TSEST` (`CL_TSEST` `1.0.0`), `[4] REGION` (`CL_STATE` `1.0.0`), `[5] FREQ` (`CL_FREQ` `1.0.0`).
+  - Attributes (4): `UNIT_MEASURE` (`CL_UNIT_MEASURE` `1.0.0`), `UNIT_MULT` (`CL_UNIT_MULT` `1.0.0`), `OBS_STATUS` (`CL_OBS_STATUS` `1.0.0`), `OBS_COMMENT` (unenumerated). `DECIMALS` and `BASE_PERIOD` are both absent.
+  - Referenced codelists (8):
+    - `CL_ANA_AGG_MEASURE` (`1.0.0`): `12464f822cb00e9f7801d104ac1269c8d6504c5fa5d85b9323bcc2a98fac3d3e`
+    - `CL_ANA_AGG_ITEM` (`1.0.0`): `aa58f73395763d559493ddb95cc8d9191bb736cb74b7a8ce6ba753ebd734af98`
+    - `CL_TSEST` (`1.0.0`): `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2`
+    - `CL_STATE` (`1.0.0`): `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978`
+    - `CL_FREQ` (`1.0.0`): `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a`
+    - `CL_UNIT_MEASURE` (`1.0.0`): `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958`
+    - `CL_UNIT_MULT` (`1.0.0`): `afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9`
+    - `CL_OBS_STATUS` (`1.0.0`): `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7`
+
+- **`WPI(1.2.0)`** — DSD `ABS:WPI(1.2.0)`, canonical sha256 `84af25c5af3ee1f4a1c1a71e5c41227fc5653436d673918b452ada242e462428`.
+  - Dimensions (7, in order): `[1] MEASURE` (`CL_WPI_MEASURES` `1.1.0`), `[2] INDEX` (`CL_WPI_PCI` `1.0.0`), `[3] SECTOR` (`CL_SECTOR` `1.0.0`), `[4] INDUSTRY` (`CL_ANZSIC_2006` `1.0.0`), `[5] TSEST` (`CL_TSEST` `1.0.0`), `[6] REGION` (`CL_STATE` `1.0.0`), `[7] FREQ` (`CL_FREQ` `1.0.0`).
+  - Attributes (4): `UNIT_MEASURE` (`CL_UNIT_MEASURE` `1.0.0`), `BASE_PERIOD` (`CL_BASE_PERIOD` `1.0.0`), `OBS_STATUS` (`CL_OBS_STATUS` `1.0.0`), `OBS_COMMENT` (unenumerated). `DECIMALS` is absent.
+  - Referenced codelists (10):
+    - `CL_WPI_MEASURES` (`1.1.0`): `5fc01a9826e34a5a4abe95f8a110e4d5a1ce2aff688bda03a4bafbe5de2b9850`
+    - `CL_WPI_PCI` (`1.0.0`): `39ce17e0d469ac0be492a49a2abbff36ebe5f24f610b4afa62352c783e4fa897`
+    - `CL_SECTOR` (`1.0.0`): `18108fb7fab0a052775b368867e6d9adf2ec7cde714e0a0b7d1e3f3109454f66`
+    - `CL_ANZSIC_2006` (`1.0.0`): `3c11eaed2228eaee6676984f75242235c476e806ddc5a69b30492170a5c66f10`
+    - `CL_TSEST` (`1.0.0`): `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2`
+    - `CL_STATE` (`1.0.0`): `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978`
+    - `CL_FREQ` (`1.0.0`): `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a`
+    - `CL_UNIT_MEASURE` (`1.0.0`): `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958`
+    - `CL_BASE_PERIOD` (`1.0.0`): `1e2192039071451f9ec84d5f4fd74f4da4f2e32de814c888623faa2ebaa85ffd`
+    - `CL_OBS_STATUS` (`1.0.0`): `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7`
+
+##### 3. `TSEST` availability and core-key validation probes
+
+All candidate keys passed arity and codelist-membership checks against their pinned DSDs on the first attempt (no failed candidate keys).
+
+| UTC time | GET request (relative to `/rest/`) | HTTP | Key output |
+| :--- | :--- | :--- | :--- |
+| `2026-12-04T07:09:09Z` | `availableconstraint/ABS,CPI_Q,1.0.0/all/all/TSEST` | 200 | `TSEST=['20']` only (SA only; no Original `10` or Trend `30`); total `obs_count=16321`. |
+| `2026-12-04T07:09:11Z` | `availableconstraint/ABS,LF,1.0.0/all/all/TSEST` | 200 | `TSEST=['10', '20', '30']` (Original, SA, Trend); total `obs_count=435240`. |
+| `2026-12-04T07:09:11Z` | `availableconstraint/ABS,ANA_AGG,1.0.0/all/all/TSEST` | 200 | `TSEST=['10', '20', '30']` (Original, SA, Trend); total `obs_count=24084`. |
+| `2026-12-04T07:09:12Z` | `availableconstraint/ABS,WPI,1.2.0/all/all/TSEST` | 200 | `TSEST=['10', '20', '30']` (Original, SA, Trend); total `obs_count=46332`. |
+| `2026-12-04T07:09:35Z` | `availableconstraint/ABS,CPI_Q,1.0.0/1.999902.20.50.Q/all/TIME_PERIOD` | 200 | `obs_count=179`, `1982-01-01..2026-09-30` (`1982-Q1..2026-Q3`). |
+| `2026-12-04T07:09:35Z` | `data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=147.5875`, `UNIT_MEASURE=IN`, `OBS_STATUS=""`, `DECIMALS=""`. |
+| `2026-12-04T07:09:36Z` | `availableconstraint/ABS,CPI_Q,1.0.0/1.999901.20.50.Q/all/TIME_PERIOD` | 200 | `obs_count=160`, `1986-10-01..2026-09-30` (`1986-Q4..2026-Q3`). |
+| `2026-12-04T07:09:37Z` | `data/ABS,CPI_Q,1.0.0/1.999901.20.50.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=149.2`, `UNIT_MEASURE=IN`, `OBS_STATUS=""`, `DECIMALS=""`. |
+| `2026-12-04T07:09:38Z` | `availableconstraint/ABS,LF,1.0.0/M13.3.1599.20.AUS.M/all/TIME_PERIOD` | 200 | `obs_count=585`, `1978-02-01..2026-10-31` (`1978-02..2026-10`). |
+| `2026-12-04T07:09:39Z` | `data/ABS,LF,1.0.0/M13.3.1599.20.AUS.M?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-10`, `OBS_VALUE=4.86483265`, `UNIT_MEASURE=PCT`, `UNIT_MULT=0`, `DECIMALS=1`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:40Z` | `availableconstraint/ABS,LF,1.0.0/M13.3.1599.10.AUS.M/all/TIME_PERIOD` | 200 | `obs_count=585`, `1978-02-01..2026-10-31` (`1978-02..2026-10`). |
+| `2026-12-04T07:09:41Z` | `data/ABS,LF,1.0.0/M13.3.1599.10.AUS.M?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-10`, `OBS_VALUE=4.71100257`, `UNIT_MEASURE=PCT`, `UNIT_MULT=0`, `DECIMALS=1`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:42Z` | `availableconstraint/ABS,LF,1.0.0/M3.3.1599.20.AUS.M/all/TIME_PERIOD` | 200 | `obs_count=585`, `1978-02-01..2026-10-31` (`1978-02..2026-10`). |
+| `2026-12-04T07:09:42Z` | `data/ABS,LF,1.0.0/M3.3.1599.20.AUS.M?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-10`, `OBS_VALUE=14738.6373622`, `UNIT_MEASURE=NUM`, `UNIT_MULT=3` (thousands), `DECIMALS=1`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:44Z` | `availableconstraint/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q/all/TIME_PERIOD` | 200 | `obs_count=269`, `1959-07-01..2026-09-30` (`1959-Q3..2026-Q3`). |
+| `2026-12-04T07:09:44Z` | `data/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=720867`, `UNIT_MEASURE=AUD`, `UNIT_MULT=6` (millions), `OBS_STATUS=""`. |
+| `2026-12-04T07:09:45Z` | `availableconstraint/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q/all/TIME_PERIOD` | 200 | `obs_count=269`, `1959-07-01..2026-09-30` (`1959-Q3..2026-Q3`). |
+| `2026-12-04T07:09:46Z` | `data/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=719612`, `UNIT_MEASURE=AUD`, `UNIT_MULT=6`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:47Z` | `availableconstraint/ABS,ANA_AGG,1.0.0/M3.GPM.10.AUS.Q/all/TIME_PERIOD` | 200 | `obs_count=269`, `1959-07-01..2026-09-30` (`1959-Q3..2026-Q3`). |
+| `2026-12-04T07:09:48Z` | `data/ABS,ANA_AGG,1.0.0/M3.GPM.10.AUS.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=757689`, `UNIT_MEASURE=AUD`, `UNIT_MULT=6`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:49Z` | `availableconstraint/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q/all/TIME_PERIOD` | 200 | `obs_count=117`, `1997-07-01..2026-09-30` (`1997-Q3..2026-Q3`). |
+| `2026-12-04T07:09:49Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=163.4`, `UNIT_MEASURE=IN`, `BASE_PERIOD=""`, `OBS_STATUS=""`. |
+| `2026-12-04T07:09:51Z` | `availableconstraint/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q/all/TIME_PERIOD` | 200 | `obs_count=117`, `1997-07-01..2026-09-30` (`1997-Q3..2026-Q3`). |
+| `2026-12-04T07:09:51Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&lastNObservations=1` | 200 | `TIME_PERIOD=2026-Q3`, `OBS_VALUE=163.9`, `UNIT_MEASURE=IN`, `BASE_PERIOD=""`, `OBS_STATUS=""`. |
+
+##### 4. Base-period verification probes and per-flow semantics
+
+| UTC time | GET request (relative to `/rest/`) | HTTP | Key output |
+| :--- | :--- | :--- | :--- |
+| `2026-12-04T07:10:10Z` | `data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&startPeriod=2011-Q3&endPeriod=2012-Q2` | 200 | `[99.1982, 99.8224, 100.2256, 100.7538]`; 4-quarter FY `2011-12` mean = `100.0000`; `DECIMALS=""` on all 4 rows. |
+| `2026-12-04T07:10:12Z` | `data/ABS,CPI_Q,1.0.0/1.999901.20.50.Q?format=csv&startPeriod=2011-Q3&endPeriod=2012-Q2` | 200 | `[99.7, 99.9, 99.9, 100.5]`; 4-quarter FY `2011-12` mean = `100.0`; `DECIMALS=""` on all 4 rows. |
+| `2026-12-04T07:10:13Z` | `data/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q?format=csv&startPeriod=2022-Q3&endPeriod=2026-Q2` and `M3.GPM.10.AUS.Q` (same window) | 200 / 200 | Original `sum(M1.GPM) - sum(M3.GPM)` by FY: `2022-23`: `2,711,208 - 2,583,282 = +127,926`; `2023-24`: `2,745,387 - 2,683,267 = +62,120`; **`2024-25`: `2,788,754 - 2,788,754 = 0`**; `2025-26`: `2,853,111 - 2,938,663 = -85,552`. The active CVM reference year has rolled in place from `2023-24` (observed 2026-11-23) to **`2024-25`** under unchanged version `1.0.0`. |
+| `2026-12-04T07:10:15Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q?format=csv&startPeriod=2008-Q3&endPeriod=2009-Q2` | 200 | SA `[98.8, 99.7, 100.6, 101.4]`; 4-quarter FY `2008-09` mean = `100.125` (not `100.0`); `BASE_PERIOD=""` on all 4 rows. |
+| `2026-12-04T07:10:16Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&startPeriod=2008-Q3&endPeriod=2009-Q2` | 200 | Original `[98.6, 99.8, 100.5, 101.1]`; 4-quarter FY `2008-09` mean = `100.0`; `BASE_PERIOD=""` on all 4 rows. |
+
+- **`CPI_Q(1.0.0)`:** `BASE_PERIOD` attribute absent in DSD and CSV. Verified FY `2011-12` 4-quarter average = `100.0` on both SA series (`1.999902.20.50.Q` and `1.999901.20.50.Q`). Only `TSEST=20` (SA) exists in the dataflow; there is no `TSEST=10` Original counterpart. `DECIMALS` is present in the DSD (`CL_DECIMALS 1.0.0`) and CSV header, but was empty (`""`) on all probed rows.
+- **`LF(1.0.0)`:** `BASE_PERIOD` attribute absent (not an index flow; rates in `PCT` with `UNIT_MULT=0` and headcounts in `NUM` with `UNIT_MULT=3`). `TSEST` codes `10` (Original), `20` (SA) and `30` (Trend) are all present; SA and Original are distinct series (`M13.3.1599.20.AUS.M` vs `M13.3.1599.10.AUS.M`). `DECIMALS` is present (`CL_DECIMALS 1.0.0`) and populated (`1`) on all probed rows.
+- **`ANA_AGG(1.0.0)`:** `BASE_PERIOD` and `DECIMALS` are both absent in DSD and CSV. For chain-volume dollar levels (`M1.GPM`), there is no point-in-time `=100` base; the active CVM reference year is inferred from Original (`TSEST=10`) `sum(M1.GPM) == sum(M3.GPM)` per Australian financial year, verified on 2026-12-04 as **`2024-25`** (rolled in place from `2023-24` since 2026-11-23 under unchanged version `1.0.0`). `TSEST` codes `10`, `20` and `30` are all present; `M1.GPM.20.AUS.Q` (SA) is the headline real-GDP series, while `M1.GPM.10.AUS.Q` and `M3.GPM.10.AUS.Q` (Original) are required to run the CVM reference-year check.
+- **`WPI(1.2.0)`:** `DECIMALS` is absent. `BASE_PERIOD` is present in DSD (`CL_BASE_PERIOD 1.0.0` — note version `1.0.0`, distinct from `CPI 2.0.0`'s `1.1.0`) and CSV header, but was empty (`""`) on all probed rows. `TSEST` codes `10`, `20` and `30` are all present; the FY `2008-09` 4-quarter average equals `100.0` on Original (`TSEST=10`, `1.THRPEB.7.TOT.10.AUS.Q`) and does **not** equal `100.0` on SA (`TSEST=20`, `1.THRPEB.7.TOT.20.AUS.Q`, mean `100.125`), so the FY-mean invariant applies to `TSEST=10` only.
+
+**Unresolved items (and the probe that would settle each):**
+1. Whether any non-probed `CPI_Q(1.0.0)` series populates `DECIMALS`, or any non-probed `WPI(1.2.0)` series populates `BASE_PERIOD`: settle with a single-period full-flow scan (`GET data/ABS,CPI_Q,1.0.0/all?format=csv&lastNObservations=1` and `GET data/ABS,WPI,1.2.0/all?format=csv&lastNObservations=1`, checking non-empty distinct values in those columns).
+2. Whether `ANA_AGG(1.0.0)` Terms of Trade (`M5.TTR.20.AUS.Q` / `M5.TTR.10.AUS.Q`) also rolled its FY-average reference year to `2024-25` in the same release: settle by fetching `M5.TTR.10.AUS.Q` for `2023-Q3..2025-Q2` and checking which 4-quarter FY mean equals `100.0`.
+
+##### 5. Config-ready summary table (for Coding Bot)
+
+| Dataflow | Version (CEASED?) | Dimension order (count) | Chosen core keys (validated) | `TSEST` in play & SA/Original split | Base semantics (verified 2026-12-04) | `DECIMALS` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `CPI_Q` | `1.0.0` (active; no `CEASED`) | `MEASURE.INDEX.TSEST.REGION.FREQ` (5) | `1.999902.20.50.Q` (Trimmed Mean, SA); `1.999901.20.50.Q` (All groups CPI, SA) | `20` only (SA only; no Original or Trend in flow) | `BASE_PERIOD` absent (`not_stated`); FY `2011-12` 4-quarter mean = `100.0` verified on both SA keys (`1982-Q1..2026-Q3` / `1986-Q4..2026-Q3`) | Present in DSD (`CL_DECIMALS 1.0.0`) & CSV, empty (`""`) on probed rows |
+| `LF` | `1.0.0` (active; no `CEASED`) | `MEASURE.SEX.AGE.TSEST.REGION.FREQ` (6) | `M13.3.1599.20.AUS.M` (Unemployment rate, Persons, SA); `M13.3.1599.10.AUS.M` (Unemployment rate, Persons, Original); also validated: `M3.3.1599.20.AUS.M` (Employed persons, SA, `UNIT_MULT=3`) | `10`, `20`, `30` (Original, SA, Trend); SA is headline, Original available for same identity | `BASE_PERIOD` absent (non-index flow: rates in `PCT`, counts in thousands; `1978-02..2026-10`) | Present in DSD (`CL_DECIMALS 1.0.0`) & CSV, populated (`1`) on probed rows |
+| `ANA_AGG` | `1.0.0` (active; no `CEASED`) | `MEASURE.DATA_ITEM.TSEST.REGION.FREQ` (5) | `M1.GPM.20.AUS.Q` (Real GDP CVM, SA); `M1.GPM.10.AUS.Q` (Real GDP CVM, Original); companion for CVM check: `M3.GPM.10.AUS.Q` (Nominal GDP, Original) | `10`, `20`, `30` (Original, SA, Trend); SA is headline GDP, Original `M1`+`M3` required for CVM reference-year check | `BASE_PERIOD` absent (`not_stated`); CVM dollar levels (`AUD`, `UNIT_MULT=6`, `1959-Q3..2026-Q3`); active CVM reference year verified **`2024-25`** (`sum(M1.GPM) == sum(M3.GPM) == 2,788,754`, rolled in place from `2023-24`) | Absent in DSD & CSV |
+| `WPI` | `1.2.0` (active; no `CEASED`) | `MEASURE.INDEX.SECTOR.INDUSTRY.TSEST.REGION.FREQ` (7) | `1.THRPEB.7.TOT.20.AUS.Q` (Total hourly rates ex bonuses, All sectors/industries, SA); `1.THRPEB.7.TOT.10.AUS.Q` (same, Original) | `10`, `20`, `30` (Original, SA, Trend); SA is headline, FY-mean = `100.0` holds on Original (`10`) only (SA FY `2008-09` mean = `100.125`) | `BASE_PERIOD` present in DSD (`CL_BASE_PERIOD 1.0.0`) & CSV, empty (`""`) on probed rows (`not_stated`); FY `2008-09` 4-quarter mean = `100.0` verified on `TSEST=10` (`1997-Q3..2026-Q3`) | Absent in DSD & CSV |
+
+#### Four Phase 1 dataflows: independent probes (2026-12-04 UTC)
+
+Task ABS-P1-4. Research Bot executed these requests directly; they are not relayed Coding Bot results. UTC times below are request-start times. The transport used system `curl` with TLS verification, no credentials, User-Agent `ABSdataAPI-Research/1.0`, a 30-second client timeout and complete body capture. Initial Python HTTPS attempts at 07:07:14Z failed local certificate-chain validation before any HTTP response; those are transport failures, not ABS failures. No TLS check was disabled. The successful requests below used system curl. All raw bodies, headers, request manifests, analysis scripts and a machine-readable handoff are retained in the evidence archive attached to the Orca research item "Probe four Phase 1 ABS dataflows". Archive: `abs-p1-four-dataflows-evidence.zip`, sha256 `1a4f43ccb92df1938b2f98cbe9c64b9ad17a8c5f6de103380d949034532f2fb7`. The attachment locator is in the delivery record. Raw responses are not committed.
+
+All request paths below are relative to `https://data.api.abs.gov.au/rest/`. Every listed response completed transport. HTTP success and latest-observation presence establish only the stated result, not full history, release timeliness, licence clearance or compatibility with an RBA table. Empty `OBS_STATUS` is preserved; `IN` below is an index unit code, not an observation status.
+
+##### Metadata and selected series
+
+| Probe and UTC time | GET path | HTTP and key output | Raw-body sha256 |
+| :--- | :--- | :--- | :--- |
+| `CPI_Q-versions`, `2026-12-04T07:07:35Z` | `dataflow/ABS/CPI_Q/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200; Versions returned: 1.0.0; none has CEASED text in returned metadata. | `176304ca4580ddcc0c39cc5dceb22a484846a0dab5e1845ce1e5b393d28198ac` |
+| `CPI_Q-structure`, `2026-12-04T07:07:33Z` | `dataflow/ABS/CPI_Q/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0` | 200; DSD ABS:CPI_Q(1.0.0); 5 dimensions: MEASURE.INDEX.TSEST.REGION.FREQ. | `579a0f61ede4a3ef120704f323159f6cb0066ec8874e74ad3ebbb95abe8d67fd` |
+| `CPI_Q-key1`, `2026-12-04T07:08:19Z` | `data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&lastNObservations=1` | 200; arity 5/5, codes resolve, 1 matching row: 2026-Q3=147.5875; UNIT_MEASURE=IN; OBS_STATUS blank; DECIMALS=''; BASE_PERIOD column absent. | `900cc2e114a9962e9d05a4a0c5f2dfb794cc0dad0bf5f2d4b1673050f9ed39b4` |
+| `CPI_Q-key2`, `2026-12-04T07:08:19Z` | `data/ABS,CPI_Q,1.0.0/3.999902.20.50.Q?format=csv&lastNObservations=1` | 200; arity 5/5, codes resolve, 1 matching row: 2026-Q3=3.7; UNIT_MEASURE=PCT; OBS_STATUS blank; DECIMALS=''; BASE_PERIOD column absent. | `5508860bca430f3a1f09550de4c26486705a881539b306919a1b240d47ef4267` |
+| `LF-versions`, `2026-12-04T07:07:35Z` | `dataflow/ABS/LF/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200; Versions returned: 1.0.0; none has CEASED text in returned metadata. | `1933147370158676b507f6a2a6755d83723d79a4382f7f0b73fae3d1d446bb52` |
+| `LF-structure`, `2026-12-04T07:07:33Z` | `dataflow/ABS/LF/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0` | 200; DSD ABS:LF(1.0.0); 6 dimensions: MEASURE.SEX.AGE.TSEST.REGION.FREQ. | `0f2a33a476e77383c8fb35e859077f19dc8ed13e5d04faa0f18baaf591eda824` |
+| `LF-key1`, `2026-12-04T07:08:19Z` | `data/ABS,LF,1.0.0/M13.3.1599.20.AUS.M?format=csv&lastNObservations=1` | 200; arity 6/6, codes resolve, 1 matching row: 2026-10=4.86483265; UNIT_MEASURE=PCT; UNIT_MULT=0; OBS_STATUS blank; DECIMALS='1'; BASE_PERIOD column absent. | `61a72e55f4d2a1ca65afd09a73d754cbc65422e39b166a187b680b6e7d01170b` |
+| `LF-key2`, `2026-12-04T07:08:19Z` | `data/ABS,LF,1.0.0/M3.3.1599.20.AUS.M?format=csv&lastNObservations=1` | 200; arity 6/6, codes resolve, 1 matching row: 2026-10=14738.6373622; UNIT_MEASURE=NUM; UNIT_MULT=3; OBS_STATUS blank; DECIMALS='1'; BASE_PERIOD column absent. | `770d6252ad32969a7291a0a9d37fdaa788b4cef67c470515c9a257fd89dc6aaf` |
+| `ANA_AGG-versions`, `2026-12-04T07:07:35Z` | `dataflow/ABS/ANA_AGG/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200; Versions returned: 1.0.0; none has CEASED text in returned metadata. | `7d66fa46026e9731320bea8fac2284ad5d426219e207752fb2cd48976bb5ea25` |
+| `ANA_AGG-structure`, `2026-12-04T07:07:33Z` | `dataflow/ABS/ANA_AGG/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0` | 200; DSD ABS:ANA_AGG(1.0.0); 5 dimensions: MEASURE.DATA_ITEM.TSEST.REGION.FREQ. | `128857fea47681a787bfd234440d9d534822af7b0901590b8eb8ffb25f48cb6c` |
+| `ANA_AGG-key1`, `2026-12-04T07:08:20Z` | `data/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q?format=csv&lastNObservations=1` | 200; arity 5/5, codes resolve, 1 matching row: 2026-Q3=720867; UNIT_MEASURE=AUD; UNIT_MULT=6; OBS_STATUS blank; DECIMALS column absent; BASE_PERIOD column absent. | `6eaedc2e5d42ebb4ebfd78239a42a2637ef39279cc659926f76efb9fc29c8b90` |
+| `ANA_AGG-key2`, `2026-12-04T07:08:21Z` | `data/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q?format=csv&lastNObservations=1` | 200; arity 5/5, codes resolve, 1 matching row: 2026-Q3=719612; UNIT_MEASURE=AUD; UNIT_MULT=6; OBS_STATUS blank; DECIMALS column absent; BASE_PERIOD column absent. | `5c1876e89579a289affadde80d1d4c980bc6e3f98e775df3b22cd59616bb8ca6` |
+| `WPI-versions`, `2026-12-04T07:07:35Z` | `dataflow/ABS/WPI/all?detail=allcompletestubs&format=json-structure-2.0.0` | 200; Versions returned: 1.2.0; none has CEASED text in returned metadata. | `937facefc9687f14d34c37d7cf573c602357fa10fe2437f7ca72eeaa466fb6b1` |
+| `WPI-structure`, `2026-12-04T07:07:33Z` | `dataflow/ABS/WPI/1.2.0?references=all&detail=referencepartial&format=json-structure-2.0.0` | 200; DSD ABS:WPI(1.2.0); 7 dimensions: MEASURE.INDEX.SECTOR.INDUSTRY.TSEST.REGION.FREQ. | `f8d13ca0bf073b89aaa037c323a2ec08b7108ee17f867feb15cf297918b679f4` |
+| `WPI-key1`, `2026-12-04T07:08:21Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&lastNObservations=1` | 200; arity 7/7, codes resolve, 1 matching row: 2026-Q3=163.9; UNIT_MEASURE=IN; OBS_STATUS blank; DECIMALS column absent; BASE_PERIOD=''. | `d4504ffa1fd2a8b790c68ec3bb1180b6b6bb04b7e26266aac0782ba93ff6f3aa` |
+| `WPI-key2`, `2026-12-04T07:08:21Z` | `data/ABS,WPI,1.2.0/3.THRPEB.7.TOT.20.AUS.Q?format=csv&lastNObservations=1` | 200; arity 7/7, codes resolve, 1 matching row: 2026-Q3=3.5; UNIT_MEASURE=PCT; OBS_STATUS blank; DECIMALS column absent; BASE_PERIOD=''. | `bf1c8fad8f2ca048b7d5611275c95a4b80ca62b625a213708362d06b89e46ee3` |
+
+Every chosen key was checked against ordered DSD dimensions, referenced codelist membership and returned dimension values. Presence was independently checked by the one-row `lastNObservations=1` response; these exploratory probes use the explicitly requested latest-observation shortcut, not the production bounded-fetch contract. Descriptions resolved from those same pinned codelists:
+
+- `CPI_Q 1.999902.20.50.Q`: MEASURE=1 (Index Numbers); INDEX=999902 (Trimmed Mean); TSEST=20 (Seasonally Adjusted); REGION=50 (Weighted average of eight capital cities); FREQ=Q (Quarterly).
+- `CPI_Q 3.999902.20.50.Q`: MEASURE=3 (Percentage Change from Corresponding Quarter of the Previous Year); INDEX=999902 (Trimmed Mean); TSEST=20 (Seasonally Adjusted); REGION=50 (Weighted average of eight capital cities); FREQ=Q (Quarterly).
+- `LF M13.3.1599.20.AUS.M`: MEASURE=M13 (Unemployment rate); SEX=3 (Persons); AGE=1599 (Total (age)); TSEST=20 (Seasonally Adjusted); REGION=AUS (Australia); FREQ=M (Monthly).
+- `LF M3.3.1599.20.AUS.M`: MEASURE=M3 (Employed persons); SEX=3 (Persons); AGE=1599 (Total (age)); TSEST=20 (Seasonally Adjusted); REGION=AUS (Australia); FREQ=M (Monthly).
+- `ANA_AGG M1.GPM.20.AUS.Q`: MEASURE=M1 (Chain volume measures); DATA_ITEM=GPM (Gross domestic product); TSEST=20 (Seasonally Adjusted); REGION=AUS (Australia); FREQ=Q (Quarterly).
+- `ANA_AGG M1.GPM.10.AUS.Q`: MEASURE=M1 (Chain volume measures); DATA_ITEM=GPM (Gross domestic product); TSEST=10 (Original); REGION=AUS (Australia); FREQ=Q (Quarterly).
+- `WPI 1.THRPEB.7.TOT.10.AUS.Q`: MEASURE=1 (Quarterly Index); INDEX=THRPEB (Total hourly rates of pay excluding bonuses); SECTOR=7 (Private and Public); INDUSTRY=TOT (All Industries); TSEST=10 (Original); REGION=AUS (Australia); FREQ=Q (Quarterly).
+- `WPI 3.THRPEB.7.TOT.20.AUS.Q`: MEASURE=3 (Percentage change from corresponding quarter of previous year); INDEX=THRPEB (Total hourly rates of pay excluding bonuses); SECTOR=7 (Private and Public); INDUSTRY=TOT (All Industries); TSEST=20 (Seasonally Adjusted); REGION=AUS (Australia); FREQ=Q (Quarterly).
+
+##### Rejected candidate and base-window probes
+
+| Probe and UTC time | GET path | HTTP and key output | Raw-body sha256 |
+| :--- | :--- | :--- | :--- |
+| `CPI_Q-original-candidate`, `2026-12-04T07:08:21Z` | `data/ABS,CPI_Q,1.0.0/1.999902.10.50.Q?format=csv&lastNObservations=1` | 404; NoRecordsFound. The five-position key has valid arity and a catalogue TSEST=10 code, but no observations were returned. Choose populated TSEST=20 keys above; do not infer that every Original series in every flow is absent. | `561bbca5e9218b3118675bf69a7d4916bac5a1b54b1d0abd268a7adca13fc0dc` |
+| `CPI_Q-base`, `2026-12-04T07:08:22Z` | `data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&startPeriod=2011-Q4&endPeriod=2011-Q4` | 200; 1 rows: 2011-Q4=99.8224. | `c9a69d6c6517209bd3b9e55a276f96c2ca8b5bda7589e8c7858158b65b298418` |
+| `CPI_Q-base-fy`, `2026-12-04T07:09:13Z` | `data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&startPeriod=2011-Q3&endPeriod=2012-Q2` | 200; 4 rows: 2011-Q3=99.1982, 2011-Q4=99.8224, 2012-Q1=100.2256, 2012-Q2=100.7538. | `33d6e5804f9c23ccba58a97de629e5de115be0fd785d58406230afbd42ca9496` |
+| `WPI-base`, `2026-12-04T07:08:22Z` | `data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&startPeriod=2008-Q3&endPeriod=2009-Q2` | 200; 4 rows: 2008-Q3=98.6, 2008-Q4=99.8, 2009-Q1=100.5, 2009-Q2=101.1. | `2d9ab25c63978a4fa2a1524a33cb5d28450fcde481294699a3b8887f52632756` |
+| `ANA_AGG-base`, `2026-12-04T07:08:22Z` | `data/ABS,ANA_AGG,1.0.0/M1+M3.GPM.10.AUS.Q?format=csv&startPeriod=2022-Q3&endPeriod=2026-Q2` | 200; 32 rows: 16 quarters for each of Original M1 (chain volume) and M3 (current prices), 2022-Q3..2026-Q2; no duplicate (measure, period). FY sums are below. | `bb31ff1857ff203f64dd02a1f9c0648e02072a10eac436c83f8f1d0a327d1fbf` |
+
+##### Precision, adjustment and base semantics
+
+- **TSEST:** all four pinned structures reference `ABS:CL_TSEST(1.0.0)`, whose labels include `10=Original`, `20=Seasonally Adjusted`, `30=Trend`, `40=Sensitivity Upper`, `50=Sensitivity Lower`. This is codelist membership, not proof that every combination is served. The chosen CPI_Q/LF keys use 20; GDP uses 20 and 10; WPI uses 10 for the index and 20 for annual growth. Original retains seasonal effects; SA removes estimated seasonal effects. Do not mix the two in comparisons. This entry validates selected keys only; it does not newly establish their entire seasonal-adjustment methodology.
+- **CPI_Q:** the DSD and sampled CSV omit BASE_PERIOD entirely; DECIMALS is a DSD attribute and a CSV column but is blank in both latest rows. The sampled index is delivered at four decimal places and YoY at one; this does not establish a flow-wide precision rule. The old-basis Trimmed Mean has FY 2011-12 mean `(99.1982+99.8224+100.2256+100.7538)/4 = 100.000000`. The single 2011-Q4 value is 99.8224, so this is a financial-year-average reference, not a point-in-time December-quarter=100 test. ABS explicitly says quarterly SA/Trimmed Mean series retain the 2011-12 reference period; their pre-October-2025 compilation basis differs from monthly CPI. Preserve the missing API base field and attach the external/source-derived reference separately, rather than inventing BASE_PERIOD.
+- **LF:** the DSD declares DECIMALS and both sampled CSV rows contain 1, while raw values have more fractional digits. Keep raw values; use documented display precision only for a comparison transform. BASE_PERIOD is absent in the DSD and rows. These selected measures are an unemployment percentage and an employment level (`NUM`, UNIT_MULT=3), not price indexes: no equals-100 base test applies.
+- **ANA_AGG:** neither DECIMALS nor BASE_PERIOD is declared by the DSD or present in sampled CSV. GDP M1 is chain volume, unit AUD with multiplier 6; M3 is current prices in the same units. On Original GDP, financial-year sums M1/M3 are 2,711,208/2,583,282 for FY2022-23; 2,745,387/2,683,267 for FY2023-24; 2,788,754/2,788,754 for FY2024-25; and 2,853,111/2,938,663 for FY2025-26. Equality uniquely identifies FY2024-25 within this four-year window. **Inferred current chain-volume reference year: 2024-25**, not an API-declared base and not a price index set to 100. This dated observation succeeds the FY2023-24 inference from the 2026-11-23 probe in continuity F8; it does not rewrite that historical observation. It supplies no pre/post-vintage ratio-tolerance calibration. Use Original, not SA, for this FY identity check.
+- **WPI:** the DSD declares optional BASE_PERIOD with `ABS:CL_BASE_PERIOD(1.0.0)`, but both sampled CSV values are blank. DECIMALS is absent from DSD and rows. The Original total-hourly-rates-excluding-bonuses index has FY2008-09 mean `(98.6+99.8+100.5+101.1)/4 = 100.000000`. ABS confirms a FY2008/09=100 reference and one-decimal publication of index movements. The reference is a financial-year average, not one quarter. The chosen annual-change measure is percent; do not apply an equals-100 invariant to it or to a seasonally adjusted quarter. A codelist containing possible base codes does not populate a missing BASE_PERIOD value.
+
+Official locators, read 2026-12-04: [ABS re-referencing paper](https://www.abs.gov.au/statistics/detailed-methodology-information/information-papers/re-referencing-quarterly-consumer-price-index), section "Seasonally adjusted estimates", released 2026-01-28; [quarterly Trimmed Mean explanatory note](https://www.abs.gov.au/statistics/detailed-methodology-information/information-papers/quarterly-trimmed-mean-pre-october-2025-compilation-basis-explanatory-note), Background / Seasonal adjustment, released 2026-01-21; [ABS WPI FAQ](https://www.abs.gov.au/articles/frequently-asked-questions-faqs-about-wage-price-index), "How to read or interpret a price index", released 2023-11-15. Numerical findings above are from the timestamped API probes, not copied from those pages.
+
+The base calculations were executed with `Rscript /tmp/abs-four-base-checks.R` on retained CSV files. It verifies four unique quarters in each index-base window and 32 unique (measure, period) rows in the GDP window, then computes the means/FY sums. The script and output are in the evidence archive. Reproduction logic:
+
+```r
+mean(as.numeric(index_rows$OBS_VALUE)) # four sorted quarters in the stated FY
+# On each FY, Original GDP only:
+sum(as.numeric(m1_rows$OBS_VALUE)) - sum(as.numeric(m3_rows$OBS_VALUE))
+# Observed GDP differences: 127926, 62120, 0, -85552.
+```
+
+##### Referenced codelists and structure object hashes
+
+Every enumeration below was resolved against its referenced agency, ID and exact version in the pinned structure response. All agencies are ABS. No extra BASE_PERIOD or DECIMALS codelist is invented for a DSD that does not reference it. OBS_COMMENT is a free-text attribute without an enumeration in all four structures. Hashes use our existing per-object sorted-key compact UTF-8 JSON rule from the preceding addendum, not an ABS guarantee. They identify this captured snapshot; they do not establish stability across future responses. The archive also contains a machine-readable handoff with the full URNs, chosen-key labels, raw request records and hashes.
+
+**CPI_Q 1.0.0**, DSD `ABS:CPI_Q(1.0.0)`, canonical DSD sha256 `5697c445b3f37ea4cbe9637e9a5d255e20a9686007e6d893e7f571843047d159`.
+
+| DSD field | Referenced ABS codelist (exact version) | Canonical object sha256 |
+| :--- | :--- | :--- |
+| dimension `MEASURE` | `CL_CPI_MEASURES(1.0.0)` | `a7ecf258df2d222baef67b9373f33384c343777e87135ec11da8cf50f91389ed` |
+| dimension `INDEX` | `CL_CPI_INDEX_17(1.1.0)` | `0a21dbe588e8e9a9ab849b318485b68304e0c1b26702566e923162a960f42205` |
+| dimension `TSEST` | `CL_TSEST(1.0.0)` | `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2` |
+| dimension `REGION` | `CL_CPI_REGION(1.0.0)` | `56332306b1ca9e436e8dc29d1a280d6adb949fc0efae409eb6e6ae39819c3c2a` |
+| dimension `FREQ` | `CL_FREQ(1.0.0)` | `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a` |
+| attribute `UNIT_MEASURE` | `CL_UNIT_MEASURE(1.0.0)` | `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958` |
+| attribute `OBS_STATUS` | `CL_OBS_STATUS(1.0.0)` | `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7` |
+| attribute `DECIMALS` | `CL_DECIMALS(1.0.0)` | `055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9` |
+
+**LF 1.0.0**, DSD `ABS:LF(1.0.0)`, canonical DSD sha256 `7e0e93554aa444dfcdda6fee2ba2f7d107969218e3ad8308e4bb7b3c83cc0049`.
+
+| DSD field | Referenced ABS codelist (exact version) | Canonical object sha256 |
+| :--- | :--- | :--- |
+| dimension `MEASURE` | `CL_LF_MEASURE(1.0.0)` | `791211d273a6a1dd21ac34a82d2a80fa74d74d70be79f3be101c69d4db19e539` |
+| dimension `SEX` | `CL_SEX(1.0.0)` | `79876516eaa15a785663ba434ff293305467ecf7bfd1517bd3bb5cbdeb518b9d` |
+| dimension `AGE` | `CL_LF_AGE(1.0.0)` | `9c55320f9d4e5440ef67dc766d4966397d3dbb271891fab7372984bf04389b8c` |
+| dimension `TSEST` | `CL_TSEST(1.0.0)` | `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2` |
+| dimension `REGION` | `CL_STATE(1.0.0)` | `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978` |
+| dimension `FREQ` | `CL_FREQ(1.0.0)` | `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a` |
+| attribute `UNIT_MEASURE` | `CL_UNIT_MEASURE(1.0.0)` | `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958` |
+| attribute `UNIT_MULT` | `CL_UNIT_MULT(1.0.0)` | `afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9` |
+| attribute `OBS_STATUS` | `CL_OBS_STATUS(1.0.0)` | `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7` |
+| attribute `DECIMALS` | `CL_DECIMALS(1.0.0)` | `055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9` |
+
+**ANA_AGG 1.0.0**, DSD `ABS:ANA_AGG(1.0.0)`, canonical DSD sha256 `322a248f20f9ffdd88ade3d67c95b2fbd8c0eb4211c649742cd35e02bd663f5a`.
+
+| DSD field | Referenced ABS codelist (exact version) | Canonical object sha256 |
+| :--- | :--- | :--- |
+| dimension `MEASURE` | `CL_ANA_AGG_MEASURE(1.0.0)` | `12464f822cb00e9f7801d104ac1269c8d6504c5fa5d85b9323bcc2a98fac3d3e` |
+| dimension `DATA_ITEM` | `CL_ANA_AGG_ITEM(1.0.0)` | `aa58f73395763d559493ddb95cc8d9191bb736cb74b7a8ce6ba753ebd734af98` |
+| dimension `TSEST` | `CL_TSEST(1.0.0)` | `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2` |
+| dimension `REGION` | `CL_STATE(1.0.0)` | `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978` |
+| dimension `FREQ` | `CL_FREQ(1.0.0)` | `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a` |
+| attribute `UNIT_MEASURE` | `CL_UNIT_MEASURE(1.0.0)` | `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958` |
+| attribute `UNIT_MULT` | `CL_UNIT_MULT(1.0.0)` | `afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9` |
+| attribute `OBS_STATUS` | `CL_OBS_STATUS(1.0.0)` | `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7` |
+
+**WPI 1.2.0**, DSD `ABS:WPI(1.2.0)`, canonical DSD sha256 `84af25c5af3ee1f4a1c1a71e5c41227fc5653436d673918b452ada242e462428`.
+
+| DSD field | Referenced ABS codelist (exact version) | Canonical object sha256 |
+| :--- | :--- | :--- |
+| dimension `MEASURE` | `CL_WPI_MEASURES(1.1.0)` | `5fc01a9826e34a5a4abe95f8a110e4d5a1ce2aff688bda03a4bafbe5de2b9850` |
+| dimension `INDEX` | `CL_WPI_PCI(1.0.0)` | `39ce17e0d469ac0be492a49a2abbff36ebe5f24f610b4afa62352c783e4fa897` |
+| dimension `SECTOR` | `CL_SECTOR(1.0.0)` | `18108fb7fab0a052775b368867e6d9adf2ec7cde714e0a0b7d1e3f3109454f66` |
+| dimension `INDUSTRY` | `CL_ANZSIC_2006(1.0.0)` | `3c11eaed2228eaee6676984f75242235c476e806ddc5a69b30492170a5c66f10` |
+| dimension `TSEST` | `CL_TSEST(1.0.0)` | `047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2` |
+| dimension `REGION` | `CL_STATE(1.0.0)` | `2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978` |
+| dimension `FREQ` | `CL_FREQ(1.0.0)` | `c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a` |
+| attribute `UNIT_MEASURE` | `CL_UNIT_MEASURE(1.0.0)` | `56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958` |
+| attribute `BASE_PERIOD` | `CL_BASE_PERIOD(1.0.0)` | `1e2192039071451f9ec84d5f4fd74f4da4f2e32de814c888623faa2ebaa85ffd` |
+| attribute `OBS_STATUS` | `CL_OBS_STATUS(1.0.0)` | `d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7` |
+
+##### Scope still unresolved
+
+- `lastNObservations=1` confirms a populated latest sample, not earliest coverage or an expected total count for a future ingestion window. Before asserting slice completeness, query `availableconstraint/ABS,{ID},{ver}/{full-key}/all/TIME_PERIOD` and validate a bounded CSV window; record both results. No served-date SLA or release-vintage equality is inferred.
+- The CPI_Q Original candidate returned no records, but no all-combinations search was run. These pins should use the chosen SA keys. A different requested Original series needs its own data probe; do not silently substitute a different statistic.
+- DSD/CSV absent or blank precision/base attributes stay absent or blank. CPI_Q publication precision beyond these samples needs the exact target workbook/series if a comparison requires it. GDP FY2024-25 is empirically inferred, not a new SDMX BASE_PERIOD value; official release-methodology confirmation would strengthen its attribution.
+- Metadata returns NonProductionDataflow=true on all four selected flows; this is not a ceased/currentness signal. No product-level data licence or whole-pipeline acceptance is issued. The snapshot hash pins are evidence for Coding Bot to review, not changes to config.
+
+##### Summary for config authoring
+
+| Dataflow | Version | DSD dimension order (count) | Chosen keys | Base semantics for selected measures | DECIMALS |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| CPI_Q | 1.0.0 | MEASURE.INDEX.TSEST.REGION.FREQ (5) | `1.999902.20.50.Q` index; `3.999902.20.50.Q` YoY | Index: FY2011-12 average=100, externally documented/numerically checked; API base absent. YoY: percent, no equals-100 test. | Declared/present, blank in samples |
+| LF | 1.0.0 | MEASURE.SEX.AGE.TSEST.REGION.FREQ (6) | `M13.3.1599.20.AUS.M` unemployment; `M3.3.1599.20.AUS.M` employment | SA percentage / persons level; no index base; BASE_PERIOD absent | Declared/present, 1 in both samples |
+| ANA_AGG | 1.0.0 | MEASURE.DATA_ITEM.TSEST.REGION.FREQ (5) | `M1.GPM.20.AUS.Q` SA GDP CVM; `M1.GPM.10.AUS.Q` Original GDP CVM | Chain-volume FY2024-25 reference empirically inferred from Original M1/M3 equality; BASE_PERIOD absent; not index=100 | Absent |
+| WPI | 1.2.0 | MEASURE.INDEX.SECTOR.INDUSTRY.TSEST.REGION.FREQ (7) | `1.THRPEB.7.TOT.10.AUS.Q` Original index; `3.THRPEB.7.TOT.20.AUS.Q` SA YoY | Index: FY2008-09 average=100 from official source and values; API base declared but blank. YoY: percent. | Absent |
+
 ---
 
 ## 12. Tooling Setup
