@@ -13,7 +13,7 @@ Read [README](README.md) before you create, move or rename any file. It owns lay
 | When your task touches | Read first (the owner of those facts) |
 | :--- | :--- |
 | Endpoints, query parameters, gateway limits, verified dataflows and versions | [abs-api-research.md](docs/research/abs-api-research.md) §5 and §8 |
-| Release timing and the polling window | [README Evidence rules](README.md#evidence-rules) |
+| Release timing and the polling window | [abs-api-research.md](docs/research/abs-api-research.md#6-release-schedule--timing) §6; summary in [README Evidence rules](README.md#evidence-rules) |
 | Dataflow versions, codelists, reference bases, ceased or frozen series, lineage | [abs-series-continuity.md](docs/research/abs-series-continuity.md#5-what-phase-1-should-do) §5 |
 | Parity with ABS workbooks and RBA tables, rounding, missing-value rows, canaries | [published-table-reconciliation.md](docs/research/published-table-reconciliation.md#6-decision-taxonomy-justified-transformations-vs-comparability-problems) §6 and §8 |
 | Why the pipeline makes a bounded, auditable pull | [central bank ingestion report](docs/research/central-bank-ingestion/report.md) |
