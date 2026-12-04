@@ -29,7 +29,7 @@ The downloader uses `utils::download.file`, binary mode, a package User-Agent, `
 
 The loader checks the file signature, repairs a mismatched Excel extension and chooses XLS/XLSX parsing accordingly. It reads all sheets except a named exclusion list, which includes Notes and Series breaks. This is useful format handling, but omitted note sheets can contain economically relevant context. [checked: S4]
 
-The normal parser finds Series ID or Mnemonic and Description rows rather than relying only on fixed column positions. It combines title, ID and description while pivoting wide data to long form, then exposes `date`, `series`, `series_id`, `description`, `frequency`, `series_type`, `units`, `source`, `pub_date`, `value` and `table_title`. Dates accept Excel serials, text dates and mixed formats. Source labels are normalized, including whitespace and government-name wording. The returned frame is not a verbatim source representation. [checked: S5]
+The normal parser finds Series ID or Mnemonic and Description rows rather than relying only on fixed column positions. It combines title, ID and description while pivoting wide data to long form, then exposes `date`, `series`, `series_id`, `description`, `frequency`, `series_type`, `units`, `source`, `pub_date`, `value` and `table_title`. Dates accept Excel serials, text dates and mixed formats. The `source` column is copied from the Source metadata row; government-name and whitespace normalization applies to `series` and `description`. The returned frame is not a verbatim source representation. [checked: S5]
 
 Known exceptions have explicit adapters for old F2/F16/F17 layouts and A5 intervention data. A missing Publication date label is repaired when a particular row looks like a date. The minimal format check requires Title, Description and Source labels; later parsing rejects a missing Series ID row. This is a collection of guarded layout fixes, not schema negotiation or a general detector of semantic changes. NEWS records releases prompted by workbook changes and incomplete columns. [checked: S5, S9; P1]
 
@@ -55,11 +55,11 @@ Tests combine pure conversion and bundled-data checks with live website integrat
 
 GitHub workflow files configure a five-entry OS/R-version check matrix on pushes/PRs, a daily macOS check, coverage reporting and pkgdown publication. Their current execution success was not checked. NEWS explains source-driven fixes and internal-metadata refreshes; the maintainer-run rebuild script makes release content inspectable. User errors usually name the bad table, URL or format, although the main argument errors still say `cat_no` rather than `table_no`. [checked: S2, S6, S9-S11]
 
-Provenance is useful to economists: units, adjustment/type, source, publication date and stable RBA series identifiers travel with values; forecasts retain both target and forecast dates. It lacks our per-run request/response hashes, retained metadata snapshots and processing commit. Its source descriptions are documentation, not proof that an RBA analytical series equals an ABS series. [checked: S5, S7; A1]
+Provenance is useful to economists: units, adjustment/type, source, publication date and RBA series identifiers travel with values; forecasts retain both target and forecast dates. It lacks our per-run request/response hashes, retained metadata snapshots and processing commit. Its source descriptions are documentation, not proof that an RBA analytical series equals an ABS series. [checked: S5, S7; A1]
 
 ## Mapping to our invariants
 
-The brief's eight concerns are shown below. They span the exact AGENTS rules Source to config, Structural checks, Bounded/versioned fetch, Codelist resolution, Completeness, Revisions/lineage and Reconciliation; base checks also appear in the Output contract. This is a comparison to the committed policy at `58ddf7b`, not an audit of the moving pipeline branch. [checked: A1]
+The brief's eight concerns are shown below. The table relates series identity and lineage to AGENTS' Revisions and lineage rule, and covers Structural checks, Bounded/versioned fetch, Codelist resolution and Completeness. Reconciliation is covered in our published-table reconciliation notes; base checks belong to the Output contract. This is a comparison to the committed policy at `58ddf7b`, not an audit of the moving pipeline branch. [checked: A1]
 
 | Concern | readrba behaviour | Transfer and difference |
 | :--- | :--- | :--- |
