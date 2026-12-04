@@ -104,7 +104,7 @@ dataflows:
         - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
         - {id: "BASE_PERIOD", codelist: "CL_BASE_PERIOD", codelist_version: "1.1.0"}
     key_validation:
-      evidence: "Live probes 2026-12-04 UTC, recorded here pending Research Bot entry in docs/research/abs-api-research.md Test Request Log"
+      evidence: "docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC); the probes listed below are the detailed source it cites, with second-resolution timestamps"
       verified_on: "2026-12-04"
       dsd_dimension_count: 5
       probes:
@@ -117,14 +117,14 @@ dataflows:
       - key: "1.10001.10.50.M"
         role: "original"
         description: "Index numbers, All groups CPI, Original, Australia, Monthly"
-        evidence: "docs/research/abs-series-continuity.md F6 and §5 item 8; docs/research/published-table-reconciliation.md §8 Tier 1 item 3"
+        evidence: "docs/research/abs-series-continuity.md F6 and §5 item 8; docs/research/published-table-reconciliation.md §8 Tier 1 item 3; key validation: docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC)"
         verified_on: "2026-12-04"
         start_period: "2024-04"
         end_period: "2026-10"
       - key: "1.999902.20.50.M"
         role: "seasonally_adjusted"
         description: "Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly"
-        evidence: "docs/research/abs-series-continuity.md F3, F6 and §5 item 7; docs/research/published-table-reconciliation.md §4 Discrepancy 5"
+        evidence: "docs/research/abs-series-continuity.md F3, F6 and §5 item 7; docs/research/published-table-reconciliation.md §4 Discrepancy 5; key validation: docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC)"
         verified_on: "2026-12-04"
         start_period: "2024-04"
         end_period: "2026-10"
