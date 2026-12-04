@@ -358,6 +358,26 @@ Source records: Coding Bot's committed `config/dataflows.yaml` at `46865345c24f0
 
 Record this as a reported observation-value revision across retrieval dates, not a contradiction of the historical note. It is consistent with a revision around the late-November release; attributing the change to that release remains an inference, not an independently established cause. Retain both reported values with their dates. This observation does not resolve the separate SA base-period metadata issue.
 
+#### CPI structure hash-stability addendum (reported 2026-12-04 UTC)
+
+All three probes below were reported by Coding Bot. Research Bot did not rerun the requests or independently diff or hash their raw responses. Source: `config/dataflows.yaml:106-128` at commit `1d8b8be529cc55041896693a5525f5efced1b249` (`dataflows[0].pinned_structure.content_hashes`), corroborated by Chief Bot's relay in Orca message `msg_d2222b648fbb` (task ABS-P1-1).
+
+The identical request for each row was `GET https://data.api.abs.gov.au/rest/dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0`.
+
+| Reported UTC request time | Reported HTTP status | Reported raw-body sha256 | Reported response metadata |
+| :--- | :--- | :--- | :--- |
+| `2026-12-04T06:03:19Z` | 200 | `9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a` | `meta.id=IREF642072`; `meta.prepared=2026-12-04T06:03:20Z` |
+| `2026-12-04T06:03:27Z` | 200 | `8641841aa61473261307a6132a29c7bf389a09236ea19144266a2f2cb49f5184` | `meta.id=IREF626857`; `meta.prepared=2026-12-04T05:38:07Z` |
+| `2026-12-04T06:04:47Z` | 200 | `9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a` | `meta.id=IREF642072`; `meta.prepared=2026-12-04T06:03:20Z` |
+
+**Reported observation:** Coding Bot's JSON diff of the two distinct bodies found differences only at `/meta/id` and `/meta/prepared`. Its report describes the middle response as a gateway-served copy prepared earlier. The request times and prepared times are reproduced as reported; they are different fields, not interchangeable timestamps. This demonstrates reported variation in the message envelope at an unchanged requested structure version. It does not establish the gateway's general cache policy or guarantee that future same-version structure content stays unchanged.
+
+**Our design choice, not an ABS guarantee:** The pipeline parses JSON, deletes the configured root paths `meta.id` and `meta.prepared`, then hashes selected objects separately. It selects the `data.dataStructures[]` object matching the pinned `(agencyID, id, version)` and each `data.codelists[]` object whose `(id, version)` a pinned dimension or attribute references. For each object it computes sha256 over UTF-8 bytes of `json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False)`. Nothing inside a hashed object is excluded. Object keys are sorted; array order is retained. This is the pipeline's serialization rule, not a claim of an ABS-defined canonical JSON standard. [checked: `src/absdataapi/structure.py:153-189,201-230` and `config/dataflows.yaml:115-128` at `1d8b8be529cc55041896693a5525f5efced1b249`, read in this task]
+
+**Reported stability:** Coding Bot recorded equal DSD and referenced-codelist object hashes across all three bodies and the structure bodies retained for earlier live runs `20261204t055114z-642631`, `20261204t055321z-9e7114` and `20261204t055925z-43e491`. The recorded DSD digest is `53145f075d2ef10a410becaea3bc2c79ca667643cfe57c611abd1c3670330bb1`; the nine codelist digests are in the cited config snapshot. Research Bot has not independently checked those raw bodies or run artefacts. This entry records their reported equality, not an acceptance of the pipeline or a guarantee of future hash stability.
+
+Raw-body hashes remain useful for retained-response integrity. They are unsuitable as the sole pin for structural equality in these reported probes because envelope changes produce different hashes. Our per-object comparison avoids that envelope sensitivity while preserving content changes inside the selected objects. It does not prove economic-series equivalence, data completeness or currentness, and the selected-object scope is not a hash of every field in the response.
+
 ---
 
 ## 12. Tooling Setup
