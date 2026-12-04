@@ -1,0 +1,118 @@
+# Source and fetch date for every committed fixture. Fixtures are small and trimmed.
+fixtures:
+  cpi-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T05:38:15Z"
+    http_status: 200
+    trimmed: "links, annotations, names and descriptions maps removed"
+  cpi-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T05:38:05Z"
+    http_status: 200
+    trimmed: "kept dataflows, dataStructures and codelists only; links, annotations, names and descriptions maps removed; each codelist cut to the codes the data fixtures use, plus OBS_STATUS m, BASE_PERIOD 12/17/25 and TSEST 10/20"
+  cpi-data-original.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI,2.0.0/1.10001.10.50.M?format=csv&startPeriod=2024-04&endPeriod=2025-10"
+    fetched_at_utc: "2026-12-04T05:47:48Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (19 rows)"
+  cpi-data-sa.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI,2.0.0/1.999902.20.50.M?format=csv&startPeriod=2024-04&endPeriod=2025-10"
+    fetched_at_utc: "2026-12-04T05:47:50Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (19 rows)"
+  # Four Phase 1 dataflows (task ABS-P1-4). Structure fixtures keep meta, dataflows and
+  # the pinned DSD object unmodified, and every codelist object up to 4000 bytes of JSON
+  # unmodified (so they hash to the config pins). Larger codelists are cut to the codes
+  # the data fixtures use (plus OBS_STATUS m) with links, annotations, names and
+  # descriptions maps removed; tests re-pin only those. Other top-level structure parts
+  # (categorisations, categorySchemes, conceptSchemes, dataConstraints) are dropped.
+  cpiq-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI_Q/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:41Z"
+    http_status: 200
+    trimmed: "trimmed codelists: CL_CPI_INDEX_17 (999901, 999902), CL_CPI_REGION (50), CL_FREQ (Q), CL_OBS_STATUS (m), CL_UNIT_MEASURE (IN)"
+  cpiq-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/CPI_Q/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:43Z"
+    http_status: 200
+    trimmed: "body unmodified"
+  lf-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/LF/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:43Z"
+    http_status: 200
+    trimmed: "trimmed codelists: CL_FREQ (M), CL_LF_AGE (1599), CL_LF_MEASURE (M13, M3), CL_OBS_STATUS (m), CL_STATE (AUS), CL_UNIT_MEASURE (NUM, PCT), CL_UNIT_MULT (0, 3)"
+  lf-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/LF/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:43Z"
+    http_status: 200
+    trimmed: "body unmodified"
+  ana-agg-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/ANA_AGG/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:43Z"
+    http_status: 200
+    trimmed: "trimmed codelists: CL_ANA_AGG_ITEM (GPM), CL_FREQ (Q), CL_OBS_STATUS (m), CL_STATE (AUS), CL_UNIT_MEASURE (AUD), CL_UNIT_MULT (6)"
+  ana-agg-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/ANA_AGG/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:44Z"
+    http_status: 200
+    trimmed: "body unmodified"
+  wpi-structure.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/WPI/1.2.0?references=all&detail=referencepartial&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:44Z"
+    http_status: 200
+    trimmed: "trimmed codelists: CL_ANZSIC_2006 (TOT), CL_BASE_PERIOD (no codes kept; the data fixtures carry no base code), CL_FREQ (Q), CL_OBS_STATUS (m), CL_STATE (AUS), CL_UNIT_MEASURE (IN)"
+  wpi-versions.json:
+    source_url: "https://data.api.abs.gov.au/rest/dataflow/ABS/WPI/all?detail=allcompletestubs&format=json-structure-2.0.0"
+    fetched_at_utc: "2026-12-04T07:19:46Z"
+    http_status: 200
+    trimmed: "body unmodified"
+  data-cpiq-tm-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&startPeriod=2011-Q3&endPeriod=2012-Q2"
+    fetched_at_utc: "2026-12-04T07:19:46Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-cpiq-ag-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,CPI_Q,1.0.0/1.999901.20.50.Q?format=csv&startPeriod=2011-Q3&endPeriod=2012-Q2"
+    fetched_at_utc: "2026-12-04T07:19:47Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-wpi-orig-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&startPeriod=2008-Q3&endPeriod=2009-Q2"
+    fetched_at_utc: "2026-12-04T07:19:48Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-wpi-sa-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q?format=csv&startPeriod=2008-Q3&endPeriod=2009-Q2"
+    fetched_at_utc: "2026-12-04T07:19:50Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-ana-m1-orig-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q?format=csv&startPeriod=2024-Q3&endPeriod=2025-Q2"
+    fetched_at_utc: "2026-12-04T07:19:52Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows, served out of period order)"
+  data-ana-m3-orig-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,ANA_AGG,1.0.0/M3.GPM.10.AUS.Q?format=csv&startPeriod=2024-Q3&endPeriod=2025-Q2"
+    fetched_at_utc: "2026-12-04T07:19:53Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows, served out of period order)"
+  data-ana-m1-sa-fy.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q?format=csv&startPeriod=2024-Q3&endPeriod=2025-Q2"
+    fetched_at_utc: "2026-12-04T07:19:54Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-lf-ur-sa.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,LF,1.0.0/M13.3.1599.20.AUS.M?format=csv&startPeriod=2026-07&endPeriod=2026-10"
+    fetched_at_utc: "2026-12-04T07:19:55Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-lf-ur-orig.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,LF,1.0.0/M13.3.1599.10.AUS.M?format=csv&startPeriod=2026-07&endPeriod=2026-10"
+    fetched_at_utc: "2026-12-04T07:19:57Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"
+  data-lf-emp-sa.csv:
+    source_url: "https://data.api.abs.gov.au/rest/data/ABS,LF,1.0.0/M3.3.1599.20.AUS.M?format=csv&startPeriod=2026-07&endPeriod=2026-10"
+    fetched_at_utc: "2026-12-04T07:19:58Z"
+    http_status: 200
+    trimmed: "bounded request; body unmodified (4 rows)"

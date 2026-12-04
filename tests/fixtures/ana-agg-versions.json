@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "id": "IREF680509",
+    "test": false,
+    "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+    "prepared": "2026-12-04T07:07:35Z",
+    "contentLanguages": [
+      "en"
+    ],
+    "sender": {
+      "id": "FusionRegistry"
+    }
+  },
+  "data": {
+    "dataflows": [
+      {
+        "links": [
+          {
+            "rel": "self",
+            "href": "http://data.api.abs.gov.au/rest/dataflow/ABS/ANA_AGG/1.0.0",
+            "type": "dataflow",
+            "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+            "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:ANA_AGG(1.0.0)"
+          }
+        ],
+        "id": "ANA_AGG",
+        "annotations": [
+          {
+            "type": "NonProductionDataflow",
+            "text": "true",
+            "texts": {
+              "en": "true"
+            }
+          },
+          {
+            "title": "TIME_PERIOD_START=2023-Q1",
+            "type": "DEFAULT"
+          },
+          {
+            "type": "EXT_RESOURCE",
+            "text": "Methodology|https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-national-income-expenditure-and-product/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+            "texts": {
+              "en": "Methodology|https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-national-income-expenditure-and-product/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+            }
+          }
+        ],
+        "name": "Australian National Accounts Key Aggregates",
+        "names": {
+          "en": "Australian National Accounts Key Aggregates"
+        },
+        "description": "Dataset: ANA_AGG. Headline statistics from the quarterly national accounts. Includes gross domestic product (GDP), GDP per capita, real income measures, and the household saving ratio",
+        "descriptions": {
+          "en": "Dataset: ANA_AGG. Headline statistics from the quarterly national accounts. Includes gross domestic product (GDP), GDP per capita, real income measures, and the household saving ratio"
+        },
+        "version": "1.0.0",
+        "agencyID": "ABS",
+        "isExternalReference": true
+      }
+    ]
+  }
+}

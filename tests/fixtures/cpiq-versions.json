@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "id": "IREF680563",
+    "test": false,
+    "schema": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+    "prepared": "2026-12-04T07:07:35Z",
+    "contentLanguages": [
+      "en"
+    ],
+    "sender": {
+      "id": "FusionRegistry"
+    }
+  },
+  "data": {
+    "dataflows": [
+      {
+        "links": [
+          {
+            "rel": "self",
+            "href": "http://data.api.abs.gov.au/rest/dataflow/ABS/CPI_Q/1.0.0",
+            "type": "dataflow",
+            "uri": "https://raw.githubusercontent.com/sdmx-twg/sdmx-json/develop/structure-message/tools/schemas/2.0.0/sdmx-json-structure-schema.json",
+            "urn": "urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ABS:CPI_Q(1.0.0)"
+          }
+        ],
+        "id": "CPI_Q",
+        "annotations": [
+          {
+            "type": "NonProductionDataflow",
+            "text": "true",
+            "texts": {
+              "en": "true"
+            }
+          },
+          {
+            "title": "TIME_PERIOD",
+            "type": "LAYOUT_COLUMN"
+          },
+          {
+            "title": "INDEX",
+            "type": "LAYOUT_ROW"
+          },
+          {
+            "title": "MEASURE,TSEST",
+            "type": "LAYOUT_ROW_SECTION"
+          },
+          {
+            "title": "FREQ=Q,LASTNPERIODS=4",
+            "type": "DEFAULT"
+          },
+          {
+            "type": "EXT_RESOURCE",
+            "text": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png",
+            "texts": {
+              "en": "Methodology|https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release#methodology|https://www.abs.gov.au/ausstats/wmdata.nsf/activeimages/methodology/$File/methodology.png"
+            }
+          }
+        ],
+        "name": "Consumer Price Index (CPI) Quarterly",
+        "names": {
+          "en": "Consumer Price Index (CPI) Quarterly"
+        },
+        "description": "Dataset: CPI_Q. The Consumer Price Index (CPI) measures quarterly changes in the price of a 'basket' of goods and services which account for a high proportion of expenditure by the CPI population group (i.e. metropolitan households). Unit of measure: Index Percent. Geographic coverage: Australia/State. Catalogue number: 6401.0",
+        "descriptions": {
+          "en": "Dataset: CPI_Q. The Consumer Price Index (CPI) measures quarterly changes in the price of a 'basket' of goods and services which account for a high proportion of expenditure by the CPI population group (i.e. metropolitan households). Unit of measure: Index Percent. Geographic coverage: Australia/State. Catalogue number: 6401.0"
+        },
+        "version": "1.0.0",
+        "agencyID": "ABS",
+        "isExternalReference": true
+      }
+    ]
+  }
+}

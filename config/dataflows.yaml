@@ -1,0 +1,660 @@
+# ABSdataAPI dataflow configuration (Phase 1 thin slice).
+#
+# Every operational value lives here, not in src/ (AGENTS.md invariant 2).
+# Each block cites the research note that recorded the value. Locators are
+# "path#anchor" or "path section". `verified_on` is the date of the probe or
+# source check behind the block.
+
+schema_version: 1
+
+api:
+  base_url: "https://data.api.abs.gov.au/rest/"
+  evidence: "README.md#evidence-rules (Verified); docs/research/abs-api-research.md §2 URL structure"
+  verified_on: "2026-11-23"
+  # SDMX 2.1 REST resource templates. Placeholders are filled from the dataflow entry.
+  endpoints:
+    data: "data/{agency},{dataflow},{version}/{key}"
+    dataflow_versions: "dataflow/{agency}/{dataflow}/all"
+    dataflow_structure: "dataflow/{agency}/{dataflow}/{version}"
+  structure_query:
+    format: "json-structure-2.0.0"
+    # detail=allcompletestubs returns every version with its description, so the
+    # CEASED prefix can be read (probe 2026-12-04, see key_validation below).
+    versions_detail: "allcompletestubs"
+    references: "all"
+    detail: "referencepartial"
+    evidence: "docs/research/published-table-reconciliation.md §8 Tier 1 item 2; docs/research/abs-series-continuity.md §5 item 4"
+  data_query:
+    format: "csv"
+    start_param: "startPeriod"
+    end_param: "endPeriod"
+    # Parameters the request builder refuses (README Evidence rules: Unreliable).
+    forbidden_params: ["updatedAfter"]
+    evidence: "docs/research/abs-api-research.md §2 Query parameters, §8 item 5"
+  request_limits:
+    timeout_seconds: 30
+    max_response_bytes: 10485760
+    evidence: "docs/research/abs-api-research.md §2 'ABS gateway limits' and §8 item 1 (ABS troubleshooting page: 30-second timeout, 10 MB response size)"
+    verified_on: "2026-11-23"
+    # Unverified: the notes do not record which HTTP statuses the gateway returns
+    # at its limits. These statuses, a client-side timeout, a body over the size
+    # limit, or a truncated transfer are treated as a limit hit and the slice is split.
+    gateway_limit_statuses: [413, 504]
+    min_slice_periods: 1
+  no_records_marker: "NoRecordsFound"
+  user_agent: "absdataapi-poc"
+
+# SDMX-CSV column and attribute names consumed by the parser.
+sdmx_csv:
+  dataflow_column: "DATAFLOW"
+  time_column: "TIME_PERIOD"
+  value_column: "OBS_VALUE"
+  status_attribute: "OBS_STATUS"
+  # OBS_STATUS=m rows are explicitly missing, counted separately, never zero.
+  missing_status_code: "m"
+  evidence: "docs/research/published-table-reconciliation.md §6 A3 and §8 Tier 1 item 1"
+
+schedule:
+  # The pipeline has no scheduler in Phase 1. These values are recorded in the
+  # manifest so a run can be checked against the documented polling window.
+  timezone: "Australia/Canberra"
+  poll_from_local: "12:00"
+  evidence: "README.md#evidence-rules (Not guaranteed: poll from 12:00pm Canberra time on release days); docs/research/abs-api-research.md §6"
+  verified_on: "2026-11-23"
+
+rights:
+  # Fields for the manifest's rights and attribution record. Not a clearance.
+  evidence: "docs/research/abs-data-licence.md (checked 2026-12-04)"
+  verified_on: "2026-12-04"
+  creator: "Australian Bureau of Statistics"
+  licence: "CC BY 4.0"
+  licence_url: "https://creativecommons.org/licenses/by/4.0/"
+  licence_scope_note: "ABS provides website material under CC BY 4.0 with exclusions (logos, branding, trademarks, microdata, third-party content). This is the default website licence, not blanket clearance of this API product; the product-level rights notice is not yet checked."
+  terms_url: "https://www.abs.gov.au/website-privacy-copyright-and-disclaimer#copyright-and-creative-commons"
+  citation_guide_url: "https://www.abs.gov.au/how-cite-abs-sources"
+  modification_notice: "Retrieved from the ABS Data API in SDMX-CSV and reshaped by ABSdataAPI: codes kept as delivered; labels added from the codelist versions the pinned DSD references; observation values unchanged; provenance and quality-status columns added, including inferred_base_* columns that record a reference period inferred from the observations by a configured check (never written into BASE_PERIOD). No derived observation values."
+
+dataflows:
+  - name: "cpi-monthly"
+    agency: "ABS"
+    id: "CPI"
+    version: "2.0.0"
+    frequency: "M"
+    scope: "monthly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (CPI 2.0.0) and §4"
+    verified_on: "2026-11-23"
+    # Pinned structure snapshot, compared before every fetch (invariant 3).
+    # Recorded from the probes in key_validation (2026-12-04 UTC).
+    pinned_structure:
+      evidence: "probe GET dataflow/ABS/CPI/all?detail=allcompletestubs and dataflow/ABS/CPI/2.0.0?references=all, 2026-12-04T05:38Z, HTTP 200; consistent with docs/research/abs-series-continuity.md F1 and F4"
+      verified_on: "2026-12-04"
+      available_versions: ["1.1.0", "2.0.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "CPI", version: "2.0.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_CPI_MEASURES", codelist_version: "1.1.0"}
+        - {id: "INDEX", codelist: "CL_CPI_INDEX", codelist_version: "1.0.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_CPI_REGION", codelist_version: "1.1.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "DECIMALS", codelist: "CL_DECIMALS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+        - {id: "BASE_PERIOD", codelist: "CL_BASE_PERIOD", codelist_version: "1.1.0"}
+      # sha256 of the DSD object and of each referenced codelist object, compared on
+      # every fetch: a body changed under an unchanged version string quarantines.
+      # Raw bodies are not stable: two fetches differed only in meta.id and
+      # meta.prepared (a gateway copy prepared earlier was served), so each object is
+      # hashed in canonical form instead of hashing the raw body.
+      content_hashes:
+        evidence: "probe GET dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200 at each time in probed_at_utc. Raw body sha256: 9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a at 06:03:19Z and 06:04:47Z (meta.id IREF642072, meta.prepared 2026-12-04T06:03:20Z); 8641841aa61473261307a6132a29c7bf389a09236ea19144266a2f2cb49f5184 at 06:03:27Z (meta.id IREF626857, meta.prepared 2026-12-04T05:38:07Z). JSON diff of the two bodies: only meta.id and meta.prepared differ. Per-object hashes below are equal for all three bodies and for the structure bodies of live runs 20261204t055114z-642631, 20261204t055321z-9e7114 and 20261204t055925z-43e491. Probe recorded in docs/research/abs-api-research.md §11 Test Request Log, CPI structure hash-stability addendum (reported 2026-12-04 UTC); the values above are the detailed source it cites."
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T06:03:19Z", "2026-12-04T06:03:27Z", "2026-12-04T06:04:47Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "53145f075d2ef10a410becaea3bc2c79ca667643cfe57c611abd1c3670330bb1"
+        codelists:
+          - {id: "CL_CPI_MEASURES", version: "1.1.0", sha256: "b7580dccd0fe6e76df4e49e9fa8c7073dbeea010ba2683692af3569157d6c0d6"}
+          - {id: "CL_CPI_INDEX", version: "1.0.0", sha256: "86c7e4f1f6437503748c3c8b112262d69d681f1a7ac485b8538f47821bb37555"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_CPI_REGION", version: "1.1.0", sha256: "1c56cd3ff38435c3b1cd36e8327beaae812092885d9e3ff9638fb80d49638072"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+          - {id: "CL_DECIMALS", version: "1.0.0", sha256: "055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9"}
+          - {id: "CL_BASE_PERIOD", version: "1.1.0", sha256: "e13483c275749134e64a98623286c82e4fd8d0d7db111ca4265bf995ba57452e"}
+    key_validation:
+      evidence: "docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC); the probes listed below are the detailed source it cites, with second-resolution timestamps"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 5
+      probes:
+        - "2026-12-04T05:38:05Z GET dataflow/ABS/CPI/2.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0 -> HTTP 200; DSD ABS:CPI(2.0.0) has 5 dimensions MEASURE.INDEX.TSEST.REGION.FREQ"
+        - "2026-12-04T05:38:24Z GET data/ABS,CPI,2.0.0/1.10001.10.50.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=104.91 BASE_PERIOD=25"
+        - "2026-12-04T05:38:45Z GET availableconstraint/ABS,CPI,2.0.0/1.10001.10.50.M/all/TIME_PERIOD -> HTTP 200; obs_count=31; TIME_PERIOD 2024-04-01..2026-10-31"
+        - "2026-12-04T05:38:26Z GET data/ABS,CPI,2.0.0/1.999902.20.50.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=108.917 BASE_PERIOD=25"
+        - "2026-12-04T05:38:28Z GET availableconstraint/ABS,CPI,2.0.0/1.999902.20.50.M/all/TIME_PERIOD -> HTTP 200; obs_count=31; TIME_PERIOD 2024-04-01..2026-10-31"
+    series:
+      - key: "1.10001.10.50.M"
+        role: "original"
+        description: "Index numbers, All groups CPI, Original, Australia, Monthly"
+        evidence: "docs/research/abs-series-continuity.md F6 and §5 item 8; docs/research/published-table-reconciliation.md §8 Tier 1 item 3; key validation: docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC)"
+        verified_on: "2026-12-04"
+        start_period: "2024-04"
+        end_period: "2026-10"
+      - key: "1.999902.20.50.M"
+        role: "seasonally_adjusted"
+        description: "Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly"
+        evidence: "docs/research/abs-series-continuity.md F3, F6 and §5 item 7; docs/research/published-table-reconciliation.md §4 Discrepancy 5; key validation: docs/research/abs-api-research.md §11 Test Request Log, CPI key-validation addendum (reported 2026-12-04 UTC)"
+        verified_on: "2026-12-04"
+        start_period: "2024-04"
+        end_period: "2026-10"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count=31 for 2024-04..2026-10 on both keys"
+      verified_on: "2026-12-04"
+    release_cadence:
+      rule: "last_wednesday_of_following_month"
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (CPI monthly); docs/research/abs-series-continuity.md §5 item 5"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "docs/research/abs-series-continuity.md §5 item 8; docs/research/published-table-reconciliation.md §6 B1 and §4 Discrepancy 5"
+      verified_on: "2026-11-23"
+      # declared_base: the API states a point-in-time base; assert it on assert_codes.
+      mode: "declared_base"
+      base_attribute: "BASE_PERIOD"
+      declared_base_code: "25"
+      declared_base_period: "2025-09"
+      base_value: "100"
+      assert_dimension: "TSEST"
+      assert_codes: ["10"]
+      # Keys whose BASE_PERIOD the notes record as wrong (18 monthly SA series equal
+      # 100 at 2024-04 while carrying BASE_PERIOD=25). Only configured keys are listed.
+      known_mislabelled:
+        - key: "1.999902.20.50.M"
+          evidence: "docs/research/abs-series-continuity.md F6; docs/research/published-table-reconciliation.md §4 Discrepancy 5"
+    revisions:
+      # >50% of stored periods changing at a near-constant ratio suggests a rebase.
+      rebase_min_share: 0.5
+      # Proposed design: the notes do not give a ratio tolerance.
+      rebase_ratio_tolerance: 0.0005
+      # "proposed" is the only mode the loader accepts: a detected bulk shift raises a
+      # rebase_suspected alert with basis "proposed", the rows stay ordinary revisions,
+      # and no row is relabelled revision_kind=rebase.
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+  # ---------------------------------------------------------------------------
+  # Four Phase 1 dataflows added for task ABS-P1-4 (item 67). Every value below is
+  # copied from docs/research/abs-api-research.md §11 Test Request Log, from two
+  # addenda merged at 18585f3: "Phase 1 four-dataflow probe addendum (executed live
+  # 2026-12-04 UTC)" (cited below as "§11 four-dataflow addendum") and "Four Phase 1
+  # dataflows: independent probes (2026-12-04 UTC)" (cited as "§11 independent probes").
+  # The two addenda are reconciled into one table at 6ebd363: "Reconciled summary for
+  # config authoring (single primary table)", which the dataflow-level evidence cites.
+  # Only keys with an availableconstraint obs_count and date range in §11 are pinned.
+  # The YoY keys 3.999902.20.50.Q and 3.THRPEB.7.TOT.20.AUS.Q are deliberately not pinned.
+  # ---------------------------------------------------------------------------
+  - name: "cpi-quarterly"
+    agency: "ABS"
+    id: "CPI_Q"
+    version: "1.0.0"
+    frequency: "Q"
+    scope: "quarterly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (CPI_Q 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
+    verified_on: "2026-12-04"
+    pinned_structure:
+      evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/CPI_Q/all?detail=allcompletestubs at 2026-12-04T07:08:04Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:CPI_Q(1.0.0), 5 dimensions, 4 attributes, BASE_PERIOD absent)"
+      verified_on: "2026-12-04"
+      available_versions: ["1.0.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "CPI_Q", version: "1.0.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_CPI_MEASURES", codelist_version: "1.0.0"}
+        - {id: "INDEX", codelist: "CL_CPI_INDEX_17", codelist_version: "1.1.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_CPI_REGION", codelist_version: "1.0.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "DECIMALS", codelist: "CL_DECIMALS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+      content_hashes:
+        evidence: "§11 four-dataflow addendum sub-section 2 (two fetches of dataflow/ABS/CPI_Q/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200, DSD and all 8 codelist hashes equal) and §11 independent probes 'Referenced codelists and structure object hashes' (same values)"
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T07:08:05Z", "2026-12-04T07:08:08Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "5697c445b3f37ea4cbe9637e9a5d255e20a9686007e6d893e7f571843047d159"
+        codelists:
+          - {id: "CL_CPI_MEASURES", version: "1.0.0", sha256: "a7ecf258df2d222baef67b9373f33384c343777e87135ec11da8cf50f91389ed"}
+          - {id: "CL_CPI_INDEX_17", version: "1.1.0", sha256: "0a21dbe588e8e9a9ab849b318485b68304e0c1b26702566e923162a960f42205"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_CPI_REGION", version: "1.0.0", sha256: "56332306b1ca9e436e8dc29d1a280d6adb949fc0efae409eb6e6ae39819c3c2a"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+          - {id: "CL_DECIMALS", version: "1.0.0", sha256: "055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9"}
+    key_validation:
+      evidence: "§11 four-dataflow addendum sub-section 3 (availableconstraint and lastNObservations=1 probes) and §11 independent probes 'Metadata and selected series'"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 5
+      probes:
+        - "2026-12-04T07:09:09Z GET availableconstraint/ABS,CPI_Q,1.0.0/all/all/TSEST -> HTTP 200; TSEST=['20'] only"
+        - "2026-12-04T07:09:35Z GET availableconstraint/ABS,CPI_Q,1.0.0/1.999902.20.50.Q/all/TIME_PERIOD -> HTTP 200; obs_count=179; 1982-Q1..2026-Q3"
+        - "2026-12-04T07:09:35Z GET data/ABS,CPI_Q,1.0.0/1.999902.20.50.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=147.5875 UNIT_MEASURE=IN DECIMALS=''"
+        - "2026-12-04T07:09:36Z GET availableconstraint/ABS,CPI_Q,1.0.0/1.999901.20.50.Q/all/TIME_PERIOD -> HTTP 200; obs_count=160; 1986-Q4..2026-Q3"
+        - "2026-12-04T07:09:37Z GET data/ABS,CPI_Q,1.0.0/1.999901.20.50.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=149.2 UNIT_MEASURE=IN DECIMALS=''"
+    # One bounded window per key, 2011-Q3..2026-Q3 (61 quarters, a few kB of CSV): it
+    # holds the FY 2011-12 reference quarters and every quarter since, up to the latest
+    # period availableconstraint recorded. One window is cheaper than two requests.
+    series:
+      - key: "1.999902.20.50.Q"
+        role: "seasonally_adjusted"
+        description: "Index Numbers, Trimmed Mean, Seasonally Adjusted, Weighted average of eight capital cities, Quarterly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=179, 1982-Q1..2026-Q3) and sub-section 4; docs/research/abs-series-continuity.md §5 item 7 (Trimmed mean, Q replacement)"
+        verified_on: "2026-12-04"
+        start_period: "2011-Q3"
+        end_period: "2026-Q3"
+      - key: "1.999901.20.50.Q"
+        role: "seasonally_adjusted"
+        description: "Index Numbers, All groups CPI, Seasonally Adjusted, Weighted average of eight capital cities, Quarterly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=160, 1986-Q4..2026-Q3) and sub-section 4"
+        verified_on: "2026-12-04"
+        start_period: "2011-Q3"
+        end_period: "2026-Q3"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count equals the number of quarters in each recorded range (179 for 1982-Q1..2026-Q3, 160 for 1986-Q4..2026-Q3), so no gap is recorded inside the bounds"
+      verified_on: "2026-12-04"
+    release_cadence:
+      # Approximate: §6 gives "~5 weeks after quarter end", not a release calendar.
+      rule: "approx_lag_after_period_end"
+      lag_days: 35
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (CPI quarterly: ~5 weeks after quarter end); docs/research/abs-series-continuity.md §5 item 5 (alert at > 1 release cycle)"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "docs/research/abs-series-continuity.md §5 item 8 (financial-year average bases: CPI_Q 2011-12); §11 four-dataflow addendum sub-section 4 (2026-12-04T07:10:10Z and 07:10:12Z: FY 2011-12 4-quarter mean = 100.0000 on 1.999902.20.50.Q and 100.0 on 1.999901.20.50.Q; BASE_PERIOD absent in DSD and CSV); §11 independent probes 'Precision, adjustment and base semantics'"
+      verified_on: "2026-12-04"
+      # fy_mean_100: the API states no base (BASE_PERIOD absent), so base_period_status is
+      # not_stated. The pipeline checks the mean over the reference quarters and writes the
+      # result to the inferred_base_* columns only.
+      mode: "fy_mean_100"
+      base_attribute: "BASE_PERIOD"
+      assert_dimension: "TSEST"
+      assert_codes: ["20"]
+      reference_start_period: "2011-Q3"
+      reference_end_period: "2012-Q2"
+      base_value: "100.0"
+      inferred_base_period: "FY 2011-12 = 100.0"
+      # exact: the notes record no tolerance; the recorded means are exactly 100.0 on the
+      # delivered values, so the check uses exact decimal equality.
+      comparison: "exact"
+      comparison_evidence: "No tolerance is recorded for this check in docs/research/abs-series-continuity.md §5 item 8 or §11; the recorded FY 2011-12 sums are exactly 400.0000 and 400.0 (means 100.0000 and 100.0), so exact decimal equality on the delivered strings is used and no tolerance is invented"
+    revisions:
+      rebase_min_share: 0.5
+      rebase_ratio_tolerance: 0.0005
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+  - name: "lf-monthly"
+    agency: "ABS"
+    id: "LF"
+    version: "1.0.0"
+    frequency: "M"
+    scope: "monthly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (LF 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
+    verified_on: "2026-12-04"
+    pinned_structure:
+      evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/LF/all?detail=allcompletestubs at 2026-12-04T07:08:10Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:LF(1.0.0), 6 dimensions, 5 attributes, BASE_PERIOD absent)"
+      verified_on: "2026-12-04"
+      available_versions: ["1.0.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "LF", version: "1.0.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_LF_MEASURE", codelist_version: "1.0.0"}
+        - {id: "SEX", codelist: "CL_SEX", codelist_version: "1.0.0"}
+        - {id: "AGE", codelist: "CL_LF_AGE", codelist_version: "1.0.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_STATE", codelist_version: "1.0.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "UNIT_MULT", codelist: "CL_UNIT_MULT", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+        - {id: "DECIMALS", codelist: "CL_DECIMALS", codelist_version: "1.0.0"}
+      content_hashes:
+        evidence: "§11 four-dataflow addendum sub-section 2 (two fetches of dataflow/ABS/LF/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200, DSD and all 10 codelist hashes equal) and §11 independent probes 'Referenced codelists and structure object hashes' (same values)"
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T07:08:10Z", "2026-12-04T07:08:14Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "7e0e93554aa444dfcdda6fee2ba2f7d107969218e3ad8308e4bb7b3c83cc0049"
+        codelists:
+          - {id: "CL_LF_MEASURE", version: "1.0.0", sha256: "791211d273a6a1dd21ac34a82d2a80fa74d74d70be79f3be101c69d4db19e539"}
+          - {id: "CL_SEX", version: "1.0.0", sha256: "79876516eaa15a785663ba434ff293305467ecf7bfd1517bd3bb5cbdeb518b9d"}
+          - {id: "CL_LF_AGE", version: "1.0.0", sha256: "9c55320f9d4e5440ef67dc766d4966397d3dbb271891fab7372984bf04389b8c"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_STATE", version: "1.0.0", sha256: "2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_UNIT_MULT", version: "1.0.0", sha256: "afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+          - {id: "CL_DECIMALS", version: "1.0.0", sha256: "055936a5bded99f08f548f40cbccaa3ca67d6fb94dd0b4dafcb5c5472167b3e9"}
+    key_validation:
+      evidence: "§11 four-dataflow addendum sub-section 3 (availableconstraint and lastNObservations=1 probes) and §11 independent probes 'Metadata and selected series'"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 6
+      probes:
+        - "2026-12-04T07:09:11Z GET availableconstraint/ABS,LF,1.0.0/all/all/TSEST -> HTTP 200; TSEST=['10', '20', '30']"
+        - "2026-12-04T07:09:38Z GET availableconstraint/ABS,LF,1.0.0/M13.3.1599.20.AUS.M/all/TIME_PERIOD -> HTTP 200; obs_count=585; 1978-02..2026-10"
+        - "2026-12-04T07:09:39Z GET data/ABS,LF,1.0.0/M13.3.1599.20.AUS.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=4.86483265 UNIT_MEASURE=PCT UNIT_MULT=0 DECIMALS=1"
+        - "2026-12-04T07:09:40Z GET availableconstraint/ABS,LF,1.0.0/M13.3.1599.10.AUS.M/all/TIME_PERIOD -> HTTP 200; obs_count=585; 1978-02..2026-10"
+        - "2026-12-04T07:09:41Z GET data/ABS,LF,1.0.0/M13.3.1599.10.AUS.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=4.71100257 UNIT_MEASURE=PCT UNIT_MULT=0 DECIMALS=1"
+        - "2026-12-04T07:09:42Z GET availableconstraint/ABS,LF,1.0.0/M3.3.1599.20.AUS.M/all/TIME_PERIOD -> HTTP 200; obs_count=585; 1978-02..2026-10"
+        - "2026-12-04T07:09:42Z GET data/ABS,LF,1.0.0/M3.3.1599.20.AUS.M?format=csv&lastNObservations=1 -> HTTP 200; 2026-10 OBS_VALUE=14738.6373622 UNIT_MEASURE=NUM UNIT_MULT=3 DECIMALS=1"
+    # One recent bounded window per key: 2024-11..2026-10 (24 months), ending at the
+    # latest period availableconstraint recorded. No base check needs history here.
+    series:
+      - key: "M13.3.1599.20.AUS.M"
+        role: "seasonally_adjusted"
+        description: "Unemployment rate, Persons, Total (age), Seasonally Adjusted, Australia, Monthly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=585, 1978-02..2026-10); docs/research/published-table-reconciliation.md §5 (LF)"
+        verified_on: "2026-12-04"
+        start_period: "2024-11"
+        end_period: "2026-10"
+      - key: "M13.3.1599.10.AUS.M"
+        role: "original"
+        description: "Unemployment rate, Persons, Total (age), Original, Australia, Monthly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=585, 1978-02..2026-10)"
+        verified_on: "2026-12-04"
+        start_period: "2024-11"
+        end_period: "2026-10"
+      - key: "M3.3.1599.20.AUS.M"
+        role: "seasonally_adjusted"
+        description: "Employed persons, Persons, Total (age), Seasonally Adjusted, Australia, Monthly (UNIT_MULT=3, thousands)"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=585, 1978-02..2026-10; UNIT_MULT=3)"
+        verified_on: "2026-12-04"
+        start_period: "2024-11"
+        end_period: "2026-10"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count=585 equals the number of months in 1978-02..2026-10 on all three keys, so no gap is recorded inside the bounds"
+      verified_on: "2026-12-04"
+    release_cadence:
+      # §6 gives "Monthly" with no release day or lag, so no staleness rule is configured.
+      rule: "not_documented"
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (Labour Force: Monthly; no release day or lag recorded)"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "§11 four-dataflow addendum sub-section 4 (LF: BASE_PERIOD absent; not an index flow: rates in PCT with UNIT_MULT=0, headcounts in NUM with UNIT_MULT=3); §11 independent probes 'Precision, adjustment and base semantics' (no equals-100 base test applies)"
+      verified_on: "2026-12-04"
+      # non_index: no index base is asserted; base_period_status is not_stated.
+      mode: "non_index"
+      base_attribute: "BASE_PERIOD"
+    revisions:
+      rebase_min_share: 0.5
+      rebase_ratio_tolerance: 0.0005
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+  - name: "ana-agg-quarterly"
+    agency: "ABS"
+    id: "ANA_AGG"
+    version: "1.0.0"
+    frequency: "Q"
+    scope: "quarterly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (ANA_AGG 1.0.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
+    verified_on: "2026-12-04"
+    pinned_structure:
+      evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/ANA_AGG/all?detail=allcompletestubs at 2026-12-04T07:08:16Z, HTTP 200, one version 1.0.0, no CEASED marker) and sub-section 2 (DSD ABS:ANA_AGG(1.0.0), 5 dimensions, 4 attributes, DECIMALS and BASE_PERIOD absent)"
+      verified_on: "2026-12-04"
+      available_versions: ["1.0.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "ANA_AGG", version: "1.0.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_ANA_AGG_MEASURE", codelist_version: "1.0.0"}
+        - {id: "DATA_ITEM", codelist: "CL_ANA_AGG_ITEM", codelist_version: "1.0.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_STATE", codelist_version: "1.0.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "UNIT_MULT", codelist: "CL_UNIT_MULT", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+      content_hashes:
+        evidence: "§11 four-dataflow addendum sub-section 2 (two fetches of dataflow/ABS/ANA_AGG/1.0.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200, DSD and all 8 codelist hashes equal) and §11 independent probes 'Referenced codelists and structure object hashes' (same values)"
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T07:08:16Z", "2026-12-04T07:08:19Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "322a248f20f9ffdd88ade3d67c95b2fbd8c0eb4211c649742cd35e02bd663f5a"
+        codelists:
+          - {id: "CL_ANA_AGG_MEASURE", version: "1.0.0", sha256: "12464f822cb00e9f7801d104ac1269c8d6504c5fa5d85b9323bcc2a98fac3d3e"}
+          - {id: "CL_ANA_AGG_ITEM", version: "1.0.0", sha256: "aa58f73395763d559493ddb95cc8d9191bb736cb74b7a8ce6ba753ebd734af98"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_STATE", version: "1.0.0", sha256: "2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_UNIT_MULT", version: "1.0.0", sha256: "afdf13e0801b712a92264e1d3b86168cb631c391e61cb42b4a66f9cc864962e9"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+    key_validation:
+      evidence: "§11 four-dataflow addendum sub-section 3 (availableconstraint and lastNObservations=1 probes) and §11 independent probes 'Metadata and selected series'"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 5
+      probes:
+        - "2026-12-04T07:09:11Z GET availableconstraint/ABS,ANA_AGG,1.0.0/all/all/TSEST -> HTTP 200; TSEST=['10', '20', '30']"
+        - "2026-12-04T07:09:44Z GET availableconstraint/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q/all/TIME_PERIOD -> HTTP 200; obs_count=269; 1959-Q3..2026-Q3"
+        - "2026-12-04T07:09:44Z GET data/ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=720867 UNIT_MEASURE=AUD UNIT_MULT=6"
+        - "2026-12-04T07:09:45Z GET availableconstraint/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q/all/TIME_PERIOD -> HTTP 200; obs_count=269; 1959-Q3..2026-Q3"
+        - "2026-12-04T07:09:46Z GET data/ABS,ANA_AGG,1.0.0/M1.GPM.10.AUS.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=719612 UNIT_MEASURE=AUD UNIT_MULT=6"
+        - "2026-12-04T07:09:47Z GET availableconstraint/ABS,ANA_AGG,1.0.0/M3.GPM.10.AUS.Q/all/TIME_PERIOD -> HTTP 200; obs_count=269; 1959-Q3..2026-Q3"
+        - "2026-12-04T07:09:48Z GET data/ABS,ANA_AGG,1.0.0/M3.GPM.10.AUS.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=757689 UNIT_MEASURE=AUD UNIT_MULT=6"
+    # One bounded window per key, 2024-Q3..2026-Q3 (9 quarters): it holds the FY 2024-25
+    # reference quarters (2024-Q3..2025-Q2) for the M1/M3 Original check and every
+    # quarter since, up to the latest period availableconstraint recorded.
+    series:
+      - key: "M1.GPM.20.AUS.Q"
+        role: "seasonally_adjusted"
+        description: "Chain volume measures, Gross domestic product, Seasonally Adjusted, Australia, Quarterly (AUD, UNIT_MULT=6, millions)"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=269, 1959-Q3..2026-Q3)"
+        verified_on: "2026-12-04"
+        start_period: "2024-Q3"
+        end_period: "2026-Q3"
+      - key: "M1.GPM.10.AUS.Q"
+        role: "original"
+        description: "Chain volume measures, Gross domestic product, Original, Australia, Quarterly (AUD, UNIT_MULT=6, millions)"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=269, 1959-Q3..2026-Q3) and sub-section 4"
+        verified_on: "2026-12-04"
+        start_period: "2024-Q3"
+        end_period: "2026-Q3"
+      - key: "M3.GPM.10.AUS.Q"
+        role: "original"
+        description: "Current prices, Gross domestic product, Original, Australia, Quarterly (AUD, UNIT_MULT=6, millions); companion for the CVM reference-year check"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=269, 1959-Q3..2026-Q3) and sub-section 4"
+        verified_on: "2026-12-04"
+        start_period: "2024-Q3"
+        end_period: "2026-Q3"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count=269 equals the number of quarters in 1959-Q3..2026-Q3 on all three keys, so no gap is recorded inside the bounds"
+      verified_on: "2026-12-04"
+    release_cadence:
+      # Approximate: §6 gives "~9 weeks after quarter end", not a release calendar.
+      rule: "approx_lag_after_period_end"
+      lag_days: 63
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (National Accounts: quarterly, ~9 weeks after quarter end); docs/research/abs-series-continuity.md §5 item 5 (alert at > 1 release cycle)"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "docs/research/abs-series-continuity.md §5 item 8 (chain-volume dollar levels: infer the CVM reference year from Original sum(M1.GPM) vs sum(M3.GPM) by FY); docs/research/published-table-reconciliation.md §6 B5 and §3 Discrepancy 2 (the identity holds strictly on Original); §11 four-dataflow addendum sub-section 4 (2026-12-04T07:10:13Z: FY 2024-25 sum(M1.GPM) = sum(M3.GPM) = 2,788,754 on Original; rolled in place from 2023-24 under unchanged 1.0.0; BASE_PERIOD absent)"
+      verified_on: "2026-12-04"
+      # cvm_reference_year: the API states no base, so base_period_status is not_stated.
+      # For each pair, sum(key) is compared with sum(companion_key) over the reference
+      # quarters, and the result goes to the inferred_base_* columns of `key` only.
+      mode: "cvm_reference_year"
+      base_attribute: "BASE_PERIOD"
+      reference_start_period: "2024-Q3"
+      reference_end_period: "2025-Q2"
+      inferred_base_period: "FY 2024-25"
+      pairs:
+        - {key: "M1.GPM.10.AUS.Q", companion_key: "M3.GPM.10.AUS.Q"}
+      # exact: the notes record no tolerance for this identity. The recorded FY 2024-25
+      # sums are equal integers (2,788,754), so exact equality on the delivered values.
+      comparison: "exact"
+      comparison_evidence: "No tolerance is recorded for the M1/M3 identity in docs/research/abs-series-continuity.md §5 item 8, published-table-reconciliation.md §3 Discrepancy 2 and §6 B5, or §11 (the 1e-6 tolerance in reconciliation §6 A2 is for API-versus-workbook canaries, not this identity). The recorded FY 2024-25 Original sums are equal integers (2,788,754 and 2,788,754), so exact equality on the delivered values is used and no tolerance is invented"
+    revisions:
+      rebase_min_share: 0.5
+      rebase_ratio_tolerance: 0.0005
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+  - name: "wpi-quarterly"
+    agency: "ABS"
+    id: "WPI"
+    version: "1.2.0"
+    frequency: "Q"
+    scope: "quarterly"
+    evidence: "docs/research/abs-api-research.md §5 Verified table (WPI 1.2.0); §11 four-dataflow addendum, sub-sections 1 to 4; keys and base semantics per §11 'Reconciled summary for config authoring (single primary table)'"
+    verified_on: "2026-12-04"
+    pinned_structure:
+      evidence: "§11 four-dataflow addendum sub-section 1 (GET dataflow/ABS/WPI/all?detail=allcompletestubs at 2026-12-04T07:08:22Z, HTTP 200, one version 1.2.0, no CEASED marker) and sub-section 2 (DSD ABS:WPI(1.2.0), 7 dimensions, 4 attributes, DECIMALS absent, BASE_PERIOD present with CL_BASE_PERIOD 1.0.0)"
+      verified_on: "2026-12-04"
+      available_versions: ["1.2.0"]
+      ceased_marker: "CEASED"
+      dsd: {agency: "ABS", id: "WPI", version: "1.2.0"}
+      dimensions:
+        - {id: "MEASURE", codelist: "CL_WPI_MEASURES", codelist_version: "1.1.0"}
+        - {id: "INDEX", codelist: "CL_WPI_PCI", codelist_version: "1.0.0"}
+        - {id: "SECTOR", codelist: "CL_SECTOR", codelist_version: "1.0.0"}
+        - {id: "INDUSTRY", codelist: "CL_ANZSIC_2006", codelist_version: "1.0.0"}
+        - {id: "TSEST", codelist: "CL_TSEST", codelist_version: "1.0.0"}
+        - {id: "REGION", codelist: "CL_STATE", codelist_version: "1.0.0"}
+        - {id: "FREQ", codelist: "CL_FREQ", codelist_version: "1.0.0"}
+      attributes:
+        - {id: "UNIT_MEASURE", codelist: "CL_UNIT_MEASURE", codelist_version: "1.0.0"}
+        - {id: "BASE_PERIOD", codelist: "CL_BASE_PERIOD", codelist_version: "1.0.0"}
+        - {id: "OBS_STATUS", codelist: "CL_OBS_STATUS", codelist_version: "1.0.0"}
+        - {id: "OBS_COMMENT", codelist: null, codelist_version: null}
+      content_hashes:
+        evidence: "§11 four-dataflow addendum sub-section 2 (two fetches of dataflow/ABS/WPI/1.2.0?references=all&detail=referencepartial&format=json-structure-2.0.0, HTTP 200, identical raw body, DSD and all 10 codelist hashes equal) and §11 independent probes 'Referenced codelists and structure object hashes' (same values)"
+        verified_on: "2026-12-04"
+        probed_at_utc: ["2026-12-04T07:08:22Z", "2026-12-04T07:08:26Z"]
+        hashed_objects: "the data.dataStructures[] entry whose (agencyID, id, version) is the pinned DSD, and each data.codelists[] entry whose (id, version) a pinned dimension or attribute references; one hash per object"
+        canonical_form: "parse the body as JSON, delete volatile_fields (dotted paths from the message root), then sha256 of json.dumps(object, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded UTF-8; nothing inside a hashed object is excluded"
+        volatile_fields: ["meta.id", "meta.prepared"]
+        dsd_sha256: "84af25c5af3ee1f4a1c1a71e5c41227fc5653436d673918b452ada242e462428"
+        codelists:
+          - {id: "CL_WPI_MEASURES", version: "1.1.0", sha256: "5fc01a9826e34a5a4abe95f8a110e4d5a1ce2aff688bda03a4bafbe5de2b9850"}
+          - {id: "CL_WPI_PCI", version: "1.0.0", sha256: "39ce17e0d469ac0be492a49a2abbff36ebe5f24f610b4afa62352c783e4fa897"}
+          - {id: "CL_SECTOR", version: "1.0.0", sha256: "18108fb7fab0a052775b368867e6d9adf2ec7cde714e0a0b7d1e3f3109454f66"}
+          - {id: "CL_ANZSIC_2006", version: "1.0.0", sha256: "3c11eaed2228eaee6676984f75242235c476e806ddc5a69b30492170a5c66f10"}
+          - {id: "CL_TSEST", version: "1.0.0", sha256: "047b0d53bd6dc1581764ca51cca30b890a94985fdb458b06aa5bd840a61a37b2"}
+          - {id: "CL_STATE", version: "1.0.0", sha256: "2853df93267d21d7665e5243a0611d307adb88c139a7abdd088cf562ff331978"}
+          - {id: "CL_FREQ", version: "1.0.0", sha256: "c7575625bc6133f1fa1fc293779594e07b12750fcfc518081a74dc42a1441f3a"}
+          - {id: "CL_UNIT_MEASURE", version: "1.0.0", sha256: "56826841e8182acacd58df561eb251e1b67b5c1d94b71c12812ad5ea139c5958"}
+          - {id: "CL_BASE_PERIOD", version: "1.0.0", sha256: "1e2192039071451f9ec84d5f4fd74f4da4f2e32de814c888623faa2ebaa85ffd"}
+          - {id: "CL_OBS_STATUS", version: "1.0.0", sha256: "d26fcb20f02aba33ce50e6aec5950c3c3f1a73338e347e6eac83e81c5edab5b7"}
+    key_validation:
+      evidence: "§11 four-dataflow addendum sub-section 3 (availableconstraint and lastNObservations=1 probes) and §11 independent probes 'Metadata and selected series'"
+      verified_on: "2026-12-04"
+      dsd_dimension_count: 7
+      probes:
+        - "2026-12-04T07:09:12Z GET availableconstraint/ABS,WPI,1.2.0/all/all/TSEST -> HTTP 200; TSEST=['10', '20', '30']"
+        - "2026-12-04T07:09:49Z GET availableconstraint/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q/all/TIME_PERIOD -> HTTP 200; obs_count=117; 1997-Q3..2026-Q3"
+        - "2026-12-04T07:09:49Z GET data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.20.AUS.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=163.4 UNIT_MEASURE=IN BASE_PERIOD=''"
+        - "2026-12-04T07:09:51Z GET availableconstraint/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q/all/TIME_PERIOD -> HTTP 200; obs_count=117; 1997-Q3..2026-Q3"
+        - "2026-12-04T07:09:51Z GET data/ABS,WPI,1.2.0/1.THRPEB.7.TOT.10.AUS.Q?format=csv&lastNObservations=1 -> HTTP 200; 2026-Q3 OBS_VALUE=163.9 UNIT_MEASURE=IN BASE_PERIOD=''"
+    # One bounded window per key, 2008-Q3..2026-Q3 (73 quarters, a few kB of CSV): it
+    # holds the FY 2008-09 reference quarters and every quarter since, up to the latest
+    # period availableconstraint recorded. One window is cheaper than two requests.
+    series:
+      - key: "1.THRPEB.7.TOT.10.AUS.Q"
+        role: "original"
+        description: "Quarterly Index, Total hourly rates of pay excluding bonuses, Private and Public, All Industries, Original, Australia, Quarterly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=117, 1997-Q3..2026-Q3) and sub-section 4"
+        verified_on: "2026-12-04"
+        start_period: "2008-Q3"
+        end_period: "2026-Q3"
+      - key: "1.THRPEB.7.TOT.20.AUS.Q"
+        role: "seasonally_adjusted"
+        description: "Quarterly Index, Total hourly rates of pay excluding bonuses, Private and Public, All Industries, Seasonally Adjusted, Australia, Quarterly"
+        evidence: "§11 four-dataflow addendum sub-section 3 (obs_count=117, 1997-Q3..2026-Q3) and sub-section 4 (SA FY 2008-09 mean = 100.125, so no FY-mean assertion)"
+        verified_on: "2026-12-04"
+        start_period: "2008-Q3"
+        end_period: "2026-Q3"
+    expected_coverage:
+      basis: "every_period_in_bounds"
+      evidence: "availableconstraint probes in key_validation: obs_count=117 equals the number of quarters in 1997-Q3..2026-Q3 on both keys, so no gap is recorded inside the bounds"
+      verified_on: "2026-12-04"
+    release_cadence:
+      # §6 gives "Quarterly" with no lag, so no staleness rule is configured.
+      rule: "not_documented"
+      staleness_cycles: 1
+      evidence: "docs/research/abs-api-research.md §6 (WPI: Quarterly; no release lag recorded)"
+      verified_on: "2026-11-23"
+    base_invariant:
+      evidence: "docs/research/abs-series-continuity.md §5 item 8 (financial-year average bases: WPI 2008-09); §11 four-dataflow addendum sub-section 4 (2026-12-04T07:10:16Z: Original FY 2008-09 4-quarter mean = 100.0; 07:10:15Z: SA mean = 100.125, so the check applies to TSEST=10 only; BASE_PERIOD present in DSD and CSV but empty on probed rows); §11 independent probes 'Precision, adjustment and base semantics'"
+      verified_on: "2026-12-04"
+      # fy_mean_100 on Original (TSEST=10) only. SA is not_stated with no assertion.
+      mode: "fy_mean_100"
+      base_attribute: "BASE_PERIOD"
+      assert_dimension: "TSEST"
+      assert_codes: ["10"]
+      reference_start_period: "2008-Q3"
+      reference_end_period: "2009-Q2"
+      base_value: "100.0"
+      inferred_base_period: "FY 2008-09 = 100.0"
+      comparison: "exact"
+      comparison_evidence: "No tolerance is recorded for this check in docs/research/abs-series-continuity.md §5 item 8 or §11; the recorded FY 2008-09 Original values sum to exactly 400.0 (mean 100.0), so exact decimal equality on the delivered strings is used and no tolerance is invented"
+    revisions:
+      rebase_min_share: 0.5
+      rebase_ratio_tolerance: 0.0005
+      rebase_detection: "proposed"
+      rebase_detection_evidence: "docs/research/abs-series-continuity.md §5 item 6 gives the >50% share and a 'near-constant ratio' but records no ratio tolerance, so rebase_ratio_tolerance is proposed design and cannot relabel rows"
+      evidence: "docs/research/abs-series-continuity.md §5 item 6"
+      verified_on: "2026-11-23"
+
+reconciliation:
+  # Classes from published-table-reconciliation.md §6. A finding without one of
+  # these classes blocks publication (invariant 8).
+  taxonomy: ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "B1", "B2", "B3", "B4", "B5", "B6"]
+  evidence: "docs/research/published-table-reconciliation.md §6"
+  verified_on: "2026-11-23"
+
+revision_store:
+  # Delivered SDMX attributes that can change while OBS_VALUE and OBS_STATUS stay the
+  # same. Each is stored (lower-cased, as in the output rows) with every revision-store
+  # row; a change in any of them with an equal value and status is written as
+  # revision_kind "metadata". An attribute a dataflow's DSD lacks is stored empty.
+  # Derived columns (labels, base_period_status/note, vintage, lineage, run fields) are
+  # not tracked: they change with our code or config, not with the source.
+  # Changing this list changes the store header; the run then refuses until
+  # `python -m absdataapi migrate-store` moves the old file aside as a legacy segment.
+  tracked_metadata_attributes: ["UNIT_MEASURE", "UNIT_MULT", "DECIMALS", "OBS_COMMENT", "BASE_PERIOD"]
+  evidence: "cpi-monthly pinned_structure.attributes (DSD ABS:CPI(2.0.0) attributes UNIT_MEASURE, OBS_STATUS, DECIMALS, OBS_COMMENT, BASE_PERIOD); docs/research/abs-series-continuity.md F5/F6 (BASE_PERIOD meaning differs by codelist version); docs/research/published-table-reconciliation.md §1 and §5 (DECIMALS populated only in LF) and §2 (ANA_AGG references CL_UNIT_MULT)"
+  verified_on: "2026-12-04"
+
+regeneration:
+  # Row fields that differ between a live run and a rebuild from its raw snapshot.
+  # They are left out of the content hash.
+  non_deterministic_fields: ["run_id"]

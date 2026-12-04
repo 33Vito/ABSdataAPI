@@ -1,6 +1,6 @@
 # ABS Series Continuity Across Metadata Changes — Research Draft
 
-> Status: **second-pass draft (cross-review strengthened).** Not yet reconciled with [abs-api-research.md](abs-api-research.md).
+> Status: **second-pass research record (cross-review strengthened).** Its §7 follow-ups were reconciled on 2026-12-04. See the [claim register](reconciliation-status.md) for dispositions and unresolved scope. The original probes remain dated 2026-11-23; this edit does not refresh them.
 > Probes: run live on 2026-11-23 UTC against `https://data.api.abs.gov.au/rest/` (first pass from 11:06 UTC; second-pass cross-checks from 11:25 UTC).
 > Primary case: the November 2025 CPI transition (`CPI` 1.1.0 → 2.0.0, `CPI_M` ceased, `CPI_Q` reinstated), plus non-CPI counterexamples (`ANA_AGG`, `WPI`, `LF`/`LF_EDU`, `HSI_M`/`RT`).
 
@@ -425,7 +425,7 @@ GET /codelist/ABS/CL_BASE_PERIOD/2.0.0?references=parents&detail=allstubs       
 
 ## 7. Notes for reconciling with `abs-api-research.md`
 
-The README says a new probe that changes a fact should be applied to the research notes first. This draft was scoped to one file, so these are listed here for the cross-review and **have not been applied**:
+The table preserves the original change requests as a historical record. All eight rows are now covered by corrections in `abs-api-research.md` and register C1-C8. The former claims in the middle column are superseded by those dispositions. This is documentary reconciliation of recorded probes, not a new API verification.
 
 | Section | Current text | Evidence from this draft |
 | :--- | :--- | :--- |
