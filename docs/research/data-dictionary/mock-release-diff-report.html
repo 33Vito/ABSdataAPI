@@ -990,7 +990,7 @@
         tone: "neutral",
         badge: "NO CHANGES — IDENTICAL SNAPSHOT",
         dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
-        comparing: "20261204t055114z-642631 -> 20261204t055321z-9e7114 (re-poll / offline regen)",
+        comparing: "20261204t055114z-642631 -> 20261204t055321z-9e7114 (live re-poll with identical raw bytes)",
         matchedRows: 62,
         provenance: [
           { col: "fetched_at_utc", oldVal: "2026-12-04T05:51:14Z", newVal: "2026-12-04T05:53:21Z", changed: true },
@@ -999,19 +999,19 @@
           { col: "run_id", oldVal: "20261204t055114z-642631", newVal: "20261204t055321z-9e7114", changed: true }
         ],
         metrics: [
-          { label: "Content Hash", value: "IDENTICAL" },
+          { label: "Replay Key", value: "raw_sha256 MATCH" },
           { label: "Added Rows", value: "0" },
           { label: "Edited Cells", value: "0" },
           { label: "Store Appends", value: "0 (62 replayed)" },
           { label: "Noise Hidden", value: "124 cells" }
         ],
-        whatHappened: "Today's poll (or offline regeneration) matched the prior snapshot byte-for-byte after ignoring run_id and fetch timestamps.",
+        whatHappened: "Today's live re-poll returned identical raw API bytes (raw_sha256 unchanged), so RevisionStore recorded 62 replays and 0 additions. Because content_hash excludes only run_id (not fetched_at_utc), live re-polls gate NO CHANGES on RevisionStore rather than content_hash.",
         whatItMeans: "No new ABS period or revision landed; RevisionStore recorded 62 replays and appended 0 rows.",
         nextSteps: [
           "No review or action required."
         ],
         structure: [
-          ["content_hash match", "TRUE (identical sha256)"],
+          ["raw_sha256 replay key", "MATCH (62/62 replayed; content_hash excludes run_id only)"],
           ["RevisionStore", "0 added, 62 replayed"],
           ["data-diff (projected)", "0 operations (empty diff)"]
         ],

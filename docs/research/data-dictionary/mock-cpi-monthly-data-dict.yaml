@@ -16,9 +16,10 @@ origin: src/absdataapi/pipeline.py
 description: >
   Bounded monthly Consumer Price Index observations ingested from the Australian
   Bureau of Statistics (ABS) SDMX 2.1 Data API (`ABS:CPI(2.0.0)`), paired with
-  the curated series catalog and append-only revision history. Codes are stored
-  as delivered; official labels are resolved from the exact codelist versions
-  referenced by the pinned Data Structure Definition (DSD).
+  its append-only revision history. Codes are stored as delivered; official
+  labels are resolved from the exact codelist versions referenced by the pinned
+  Data Structure Definition (DSD). Operational slice bounds, base-invariant
+  rules, and lineage links live in `config/dataflows.yaml` and `config/lineage.yaml`.
 
 details: >
   Operational API pins, request bounds, and probe locators live in
@@ -36,24 +37,26 @@ details: >
 todo: |
   - Confirm repository path and granularity convention with Tony (one file per dataflow under `config/dicts/` vs consolidated catalog).
   - Decide whether Phase 2/3 emits typed Parquet (`obs_value_num: Decimal128`, `fetched_at_utc: Timestamp`, Arrow `null` for absent attributes) alongside Phase 1 all-string Parquet.
+  - Add cross-table `relationships:` once Phase 2 emits `series_registry` / `recon_results` Parquet tables (`docs/spec/ingestion-pipeline.md#42-supporting-records-p`).
 
 tables:
   - name: cpi_monthly_observations
     label: CPI Monthly Observations (Published Run Snapshot)
     description: >
       Grain: one row per `(series_key, time_period)` within a single pinned
-      `ABS:CPI(2.0.0)` run snapshot. Population: currently configured headline
-      Original (`1.10001.10.50.M`) and Seasonally Adjusted Trimmed Mean
-      (`1.999902.20.50.M`) slices over `2024-04`..`2026-10` (31 months each in
-      live runs; 38 rows across `2024-04..2025-10` in offline fixtures).
+      `ABS:CPI(2.0.0)` run snapshot. Population: series configured under
+      `cpi-monthly` in `config/dataflows.yaml` (see `config/dataflows.yaml` for
+      active keys and fetch bounds, and `config/lineage.yaml` for non-spliced
+      lineage links).
     details: >
       Matches the exact 37-column schema emitted by `store.row_columns()` in
       `src/absdataapi/store.py`. Every column in Phase 1 Parquet is written as
       Arrow `Utf8` (`pa.string()`) with absent optional fields stored as empty
       string `""` rather than `null`, so numeric and date columns below carry
       `type: string` until a typed curated view exists. Run-instance provenance
-      (`fetched_at_utc`, `raw_record_seq`, `raw_sha256`, `run_id`) must be
-      projected out before comparing releases with `data-diff`.
+      (`fetched_at_utc`, `raw_record_seq`, `raw_sha256`, `run_id`) is projected
+      out for `data-diff` visual diffs only; `content_hash` excludes only `run_id`
+      and `RevisionStore.apply()` uses `raw_sha256` as the replay key.
     origin: src/absdataapi/store.py
     # Note: outputs/ is gitignored; glob resolves after running `absdataapi run cpi-monthly`.
     source:
@@ -130,7 +133,7 @@ tables:
       - name: series_key
         label: SDMX Series Key
         type: string
-        constraints: [primary_key, foreign_key]
+        constraints: [primary_key]
         description: >
           Dot-joined 5-dimension SDMX series key (`MEASURE.INDEX.TSEST.REGION.FREQ`).
           Because the ABS Data API omits ABS Series IDs, this key plus
@@ -412,8 +415,9 @@ tables:
         type: string
         constraints: [required]
         description: >
-          SHA-256 hex digest of the raw HTTP response body for replay detection
-          and offline regeneration.
+          SHA-256 hex digest of the raw HTTP response body. Used as the replay
+          key by `RevisionStore.apply()` and retained for offline regeneration;
+          projected out only for `data-diff` visual comparison.
         examples: ["9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a"]
 
       - name: run_id
@@ -422,83 +426,10 @@ tables:
         constraints: [required]
         description: >
           Unique identifier (`YYYYMMDDtHHMMSSz-hex6`) resolving to
-          `outputs/data/{stem}.manifest.json`. Excluded from deterministic content hash.
+          `outputs/data/{stem}.manifest.json`. The sole field excluded from
+          deterministic `content_hash` (`regeneration.non_deterministic_fields`
+          in `config/dataflows.yaml`).
         examples: ["20261204t055114z-642631"]
-
-  - name: cpi_series_catalog
-    label: CPI Series Catalog (Proposed Metadata View)
-    description: >
-      Grain: one row per configured `CPI(2.0.0)` series key. Population: all
-      configured series in `config/dataflows.yaml` (`cpi-monthly`). Proposed
-      curated export joining config bounds, base-invariant mode, and `config/lineage.yaml`
-      warnings so consumers can filter and inspect series before joining observations.
-    origin: config/dataflows.yaml
-
-    columns:
-      - name: series_key
-        label: SDMX Series Key
-        type: string
-        constraints: [primary_key]
-        description: Canonical 5-dimension SDMX series key within `ABS:CPI(2.0.0)`.
-        examples: ["1.10001.10.50.M", "1.999902.20.50.M"]
-
-      - name: role
-        label: Seasonal Adjustment Role
-        type: enum
-        values:
-          original: Unadjusted original series
-          seasonally_adjusted: Seasonally adjusted series
-        constraints: [required]
-        description: Analytical role declared in `config/dataflows.yaml`.
-
-      - name: description
-        label: Series Description
-        type: string
-        constraints: [required]
-        description: Human-readable series title summarizing dimension meanings.
-        examples:
-          - "Index numbers, All groups CPI, Original, Australia, Monthly"
-          - "Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly"
-
-      - name: start_period
-        label: Configured Start Period
-        type: string
-        constraints: [required]
-        description: Lower `startPeriod` bound configured for bounded fetches (`YYYY-MM`).
-        examples: ["2024-04"]
-
-      - name: end_period
-        label: Configured End Period
-        type: string
-        constraints: [required]
-        description: Upper `endPeriod` bound configured for bounded fetches (`YYYY-MM`).
-        examples: ["2026-10"]
-
-      - name: base_invariant_mode
-        label: Base Invariant Mode
-        type: enum
-        values:
-          declared_base: API states point-in-time base asserted on Original series
-          fy_mean_100: Financial-year 4-quarter mean equals 100
-          cvm_reference_year: Chain-volume sum equals current-price sum over reference FY
-          non_index: Non-index flow; no base assertion applies
-        constraints: [required]
-        description: Base-period verification rule configured for this dataflow.
-
-      - name: known_base_defect
-        label: Known Base Label Defect
-        type: boolean
-        description: >
-          True when research notes document a verified ABS `BASE_PERIOD` labelling
-          error on this key (`1.999902.20.50.M`).
-
-      - name: lineage_note
-        label: Lineage Note
-        type: string
-        description: >
-          Summary of any predecessor/successor link in `config/lineage.yaml`
-          (read-only warning; series are never spliced).
-        examples: ["", "Starts 2024-04; data equal 100 at 2024-04"]
 
   - name: cpi_revision_history
     label: CPI Append-Only Revision Store
@@ -513,6 +444,9 @@ tables:
       (`src/absdataapi/revisions.py`) using `tracked_metadata_attributes`
       `[UNIT_MEASURE, UNIT_MULT, DECIMALS, OBS_COMMENT, BASE_PERIOD]`. Values are
       never overwritten in place; re-running an unchanged snapshot adds zero rows.
+      Logically joins to `cpi_monthly_observations` on the 5-column key
+      `(agency_id, dataflow_id, dataflow_version, series_key, time_period)`
+      (one latest observation to many append-only revision rows).
     origin: src/absdataapi/revisions.py
 
     columns:
@@ -541,8 +475,8 @@ tables:
       - name: series_key
         label: SDMX Series Key
         type: string
-        constraints: [primary_key, foreign_key]
-        description: Full SDMX series key; links to `cpi_series_catalog.series_key` for CPI rows.
+        constraints: [primary_key]
+        description: Full SDMX series key component of series identity.
         examples: ["1.10001.10.50.M", "1.999902.20.50.M"]
 
       - name: time_period
@@ -636,19 +570,6 @@ tables:
         description: >
           Classification emitted by `RevisionStore.apply()`. Rebase detection inspects
           `revision` rows only (`>50%` of stored periods shifting at near-constant ratio).
-
-relationships:
-  - join: cpi_monthly_observations.series_key = cpi_series_catalog.series_key
-    cardinality: many-to-one
-    description: >
-      Attaches series-level role, configured fetch bounds, base-invariant mode,
-      and non-spliced lineage notes to each monthly CPI observation.
-
-  - join: cpi_revision_history.series_key = cpi_series_catalog.series_key
-    cardinality: many-to-one
-    description: >
-      Links append-only CPI revision events to their configured series catalog entry
-      (scoped to `dataflow_id = 'CPI'` when reading the multi-flow store).
 
 glossary:
   series identity: >
