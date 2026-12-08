@@ -95,12 +95,33 @@ This closes the §3.4 failures: M01 on `obs_value` (now `decimal128(38, 12)` aga
 
 Offline: `.venv/bin/python -m pytest -q` → `253 passed, 1 deselected`; `.venv/bin/ruff check` → `All checks passed!`; `.venv/bin/mypy` → `Success: no issues found in 28 source files` [@ 1f5a7a8].
 
+### 0.2.1 Typed view as a published output (task item 90)
+
+Decision (Tony, 2026-12-09, verbatim): "Add it to published outputs". Code commit `1be79ec` (`code_commit.dirty=false` in both manifests). The C2 output above predates it: the snapshot line is now `snapshot_typed_view=... source=published`, and `run` prints the published `typed_view=` path and sha256.
+
+```sh
+python -m absdataapi --outputs $S/out90 run --dataflow cpi-monthly --snapshot   # T1, then again: T2
+python -m absdataapi --outputs $S/out90 regenerate --dataflow cpi-monthly --run-id 20261208t175318z-f39053
+```
+
+| Run | Run id | Requests (HTTP) | Rows | Typed file sha256 (manifest `outputs.files.typed_parquet`) | `outputs.typed_view` | Check | Diff | Exit |
+| :--- | :--- | :--- | ---: | :--- | :--- | :--- | :--- | :--- |
+| T1 | 20261208t175318z-f39053 | 4 × 200 | 62 | 8a30d1264a53… | written, `obs_value: decimal128(38, 12)` | pass on `data.typed.parquet` | (first snapshot) | 0 |
+| T2 | 20261208t175319z-f3c8cc | 4 × 200 | 62 | 0846bab98330… | written, same | pass on `data.typed.parquet` | `revision_store_added=0 replayed=62`, `diff_verdict=no changes` | 0 |
+
+Both runs published with `alerts: []`. Each snapshot's `data.typed.parquet` is byte-identical to the run's published `*.typed.parquet` (`cmp`). Regeneration of T1 (offline, exit 0): `hashes_equal=True`, `index_sha256_equal=True config_sha256_equal=True`, `typed_view_equal=True`. The rebuilt typed file's sha256 (`ce1c07f0f6a6…`) differs from T1's because `run_id` is a row column and a rebuild has its own run id; the comparison leaves `run_id` out, as `content_hash` does. With the same run id the bytes match (`test_regeneration_with_the_same_run_id_reproduces_the_typed_file_bytes`).
+
+String outputs unchanged: a fixture run with a fixed clock and run id gave the same CSV sha256 (`133211632ea4…`), Parquet sha256 (`4d38dbd67c84…`) and `content_hash` (`f2e9221ea73a…`) at `882c40f` (before) and with this change.
+
+Offline: `.venv/bin/python -m pytest -q` → `262 passed, 1 deselected`; `ruff check .` → `All checks passed!`; `mypy` → `Success: no issues found in 29 source files` [@ 1be79ec]. New tests: `tests/test_typed_view.py`.
+
 ### 0.3 Open items
 
 - The curated dicts were seeded on 2026-12-08 UTC with no ABS release since, so a real revision between two checked runs has only been simulated (`test_second_snapshot_diffs_a_revision_against_the_same_curated_dict`).
 - CPI's `CL_DECIMALS(1.0.0)` came with codes in the live structure response but no `DECIMALS` value on any row; the curated `decimals_label` examples are codelist labels and say so.
 - A curated dict goes stale when the DSD or a referenced codelist version changes. The structure check (invariant 3) quarantines that run before the snapshot step, so the check never runs against a stale dict silently; re-seeding with `--force` and carrying the hand edits over is manual.
 - Final location of this write-up (§6 Q4) and the spec placement (§6 Q6) are still open.
+- The typed view is published, but no consumer outside the data-dict check reads it yet, and the spec (`docs/spec/`) does not list it as an output; whether downstream users should read it in place of the string Parquet is not decided.
 - Only `cpi-monthly` and `lf-monthly` have curated dicts. Other dataflows record `check=skipped` until seeded.
 
 ## First prototype findings (2026-12-08 run, superseded where §0 says so)
