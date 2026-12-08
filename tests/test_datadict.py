@@ -117,13 +117,17 @@ def test_seed_uses_only_spec_keys_describes_the_dsd_and_holds_no_per_pull_text(
     cols = {c["name"]: c for c in table["columns"]}
     for c in cols.values():
         assert set(c) <= SPEC_COLUMN_KEYS, c["name"]
+        assert "" not in (c.get("examples") or []), c["name"]
     assert datadict.primary_key(doc) == ["series_key", "time_period"]
+    # The fixture's CL_DECIMALS has no codes and the run has no DECIMALS value: the seed
+    # leaves a todo for the curator instead of inventing an example.
+    assert cols["decimals"]["todo"] and cols["decimals_label"]["todo"]
+    assert "type" not in cols["decimals"] and "type" not in cols["decimals_label"]
     assert cols["tsest"]["type"] == "enum"
     assert set(cols["tsest"]["values"]) == {"10", "20"}
     assert "CL_TSEST(1.0.0)" in cols["tsest"]["details"]
     assert cols["obs_value"]["type"] == "number(quantity)"
     assert cols["obs_value"]["range"] == [float("-inf"), float("inf")]
-    assert cols["decimals"].get("type") != "enum"
     assert cols["dataflow_version"]["values"] == ["2.0.0"]
 
 

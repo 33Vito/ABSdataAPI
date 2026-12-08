@@ -121,24 +121,53 @@ def _coded_column(
         col["values"] = dict(sorted(codes.items()))
     else:
         details += " The structure response carried no codes for this codelist."
-        col["type"] = "string"
-        col["examples"] = _examples(values) or [""]
+        seen = _examples(values)
+        if seen:
+            col["type"] = "string"
+            col["examples"] = seen
+        else:
+            col["todo"] = [
+                "No codes in the structure response and no value in the seeding run: "
+                "set the type when a value is seen."
+            ]
     col["details"] = details
     if required:
         col["constraints"] = ["required"]
     return col
 
 
-def _label_column(comp: Component, values: list[str], required: bool) -> dict[str, Any]:
+def _label_column(comp: Component, dsd: Dsd, values: list[str], required: bool) -> dict[str, Any]:
     col: dict[str, Any] = {
         "name": f"{comp.id.lower()}_label",
         "type": "string",
         "description": (
             f"Verbatim ABS label for `{comp.id.lower()}`, resolved against "
-            f"`{_codelist_ref(comp)}` (the DSD-pinned version)."
+            f"`{_codelist_ref(comp)}` (the DSD-pinned version). Null when "
+            f"`{comp.id.lower()}` is absent."
         ),
-        "examples": _examples(values) or [""],
     }
+    seen = _examples(values)
+    if seen:
+        col["examples"] = seen
+    else:
+        codes = (
+            dsd.codelists.get((comp.codelist.id, comp.codelist.version), {})
+            if comp.codelist
+            else {}
+        )
+        labels = _examples(list(codes.values()))
+        if labels:
+            col["examples"] = labels
+            col["details"] = (
+                "The seeding run had no value in this column; the examples are labels from "
+                "the codelist, not observed values."
+            )
+        else:
+            del col["type"]
+            col["todo"] = [
+                "No codelist labels and no value in the seeding run: set the type when a "
+                "value is seen."
+            ]
     if required:
         col["constraints"] = ["required"]
     return col
@@ -212,7 +241,7 @@ def seed(
         if pos is not None:
             col["details"] += f" Position {pos} in the series key."
         by_name[name] = col
-        by_name[f"{name}_label"] = _label_column(dim, values_of(f"{name}_label"), True)
+        by_name[f"{name}_label"] = _label_column(dim, dsd, values_of(f"{name}_label"), True)
     by_name["time_period"] = {
         "name": "time_period",
         "type": "string",
@@ -255,7 +284,7 @@ def seed(
             )
             col["details"] += f" Usage: {usage}."
             by_name[name] = col
-            by_name[f"{name}_label"] = _label_column(attr, values_of(f"{name}_label"), False)
+            by_name[f"{name}_label"] = _label_column(attr, dsd, values_of(f"{name}_label"), False)
         else:
             col = {
                 "name": name,

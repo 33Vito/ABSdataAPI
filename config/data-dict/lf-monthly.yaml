@@ -1,0 +1,531 @@
+$version: 0.1.0
+$learn_more: https://data-dict.tidyverse.org/
+name: abs-lf-1.0.0
+label: Labour Force [ABS:LF(1.0.0)], monthly
+description: 'Dataset: LF. Headline estimates of employment, unemployment, underemployment, participation
+  and hours worked from the monthly Labour Force Survey. Unit of measure: Persons/rate/ratio/percent.
+  Geographic coverage: Australia/State. Catalogue number: 6202.0'
+details: |
+  - Source: ABS Data API, dataflow `ABS:LF(1.0.0)`, DSD `ABS:LF(1.0.0)`.
+  - Requests, bounds, retrieval times and hashes: each run's manifest. Series keys and bounds: `config/dataflows.yaml`.
+  - Codelists: `CL_DECIMALS(1.0.0)`, `CL_FREQ(1.0.0)`, `CL_LF_AGE(1.0.0)`, `CL_LF_MEASURE(1.0.0)`, `CL_OBS_STATUS(1.0.0)`, `CL_SEX(1.0.0)`, `CL_STATE(1.0.0)`, `CL_TSEST(1.0.0)`, `CL_UNIT_MEASURE(1.0.0)`, `CL_UNIT_MULT(1.0.0)`
+  - Grain: one row per (series_key, time_period).
+  - Licence: CC BY 4.0; creator: Australian Bureau of Statistics.
+  - Curated file. Seeded once on 2026-12-09 by `absdataapi seed` from run `20261208t173523z-f9a093`, then edited by hand. Runs never rewrite it: `absdataapi run --snapshot` only checks each run's typed view against it and reports the result; the check never changes publication status.
+  - Re-seed (`absdataapi seed --force`) only when the DSD or a referenced codelist version changes, and carry the hand edits over.
+origin: src/absdataapi/pipeline.py
+tables:
+- name: observations
+  source:
+    parquet: data.typed.parquet
+  columns:
+  - name: agency_id
+    type: enum
+    values:
+    - ABS
+    constraints:
+    - required
+    description: Pinned identity of the source dataflow (part of series identity).
+  - name: dataflow_id
+    type: enum
+    values:
+    - LF
+    constraints:
+    - required
+    description: Pinned identity of the source dataflow (part of series identity).
+  - name: dataflow_version
+    type: enum
+    values:
+    - 1.0.0
+    constraints:
+    - required
+    description: Pinned identity of the source dataflow (part of series identity).
+  - name: dataflow_name
+    description: Official dataflow name from the structure response.
+    type: string
+    examples:
+    - Labour Force
+  - name: series_key
+    type: string
+    constraints:
+    - primary_key
+    description: 'Full SDMX series key: dimension codes joined by `.` in DSD order.'
+    details: 'Dimensions in order: `MEASURE`, `SEX`, `AGE`, `TSEST`, `REGION`, `FREQ`.'
+    examples:
+    - M13.3.1599.10.AUS.M
+    - M13.3.1599.20.AUS.M
+    - M3.3.1599.20.AUS.M
+  - name: measure
+    label: Measure
+    description: Code as delivered (dimension `MEASURE`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      M1: Employed - full-time
+      M10: Not in the Labour Force
+      M11: Civilian population
+      M12: Participation rate
+      M13: Unemployment rate
+      M14: Unemployment rate - looking for full-time work
+      M15: Unemployment rate - looking for part-time work
+      M16: Employment to population ratio
+      M17: Unemployment to population ratio - looking for full time work
+      M18: Employed Persons - Monthly hours worked in all jobs
+      M19: Full-time Employed - Monthly hours worked in all jobs
+      M2: Employed - part-time
+      M20: Part-time Employed - Monthly hours worked in all jobs
+      M21: Underemployed total
+      M22: Underemployment ratio (proportion of employed)
+      M23: Underemployment rate (proportion of labour force)
+      M24: Underutilisation rate
+      M25: Underemployed full-time (worked part-time for economic reasons)
+      M26: Underemployed part-time (prefer more hours)
+      M27: Underemployed full-time (expanded analytical series)
+      M28: Underemployed part-time (expanded analytical series)
+      M29: Underemployed total (expanded analytical series)
+      M3: Employed persons
+      M30: Underemployed full-time (prefer more hours)
+      M31: Underemployed part-time (worked less than usual hours for economic reasons)
+      M4: Unemployed - looking for full-time work
+      M5: Unemployed - looking for part-time work
+      M6: Unemployed persons
+      M7: Labour Force - Full-time
+      M8: Labour Force - Part-time
+      M9: Labour Force
+    details: SDMX dimension `MEASURE`, codelist `ABS:CL_LF_MEASURE(1.0.0)`. Position 1 in the series key.
+    constraints:
+    - required
+  - name: measure_label
+    type: string
+    description: Verbatim ABS label for `measure`, resolved against `ABS:CL_LF_MEASURE(1.0.0)` (the DSD-pinned
+      version). Null when `measure` is absent.
+    examples:
+    - Employed persons
+    - Unemployment rate
+    constraints:
+    - required
+  - name: sex
+    label: Sex
+    description: Code as delivered (dimension `SEX`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '1': Males
+      '2': Females
+      '3': Persons
+    details: SDMX dimension `SEX`, codelist `ABS:CL_SEX(1.0.0)`. Position 2 in the series key.
+    constraints:
+    - required
+  - name: sex_label
+    type: string
+    description: Verbatim ABS label for `sex`, resolved against `ABS:CL_SEX(1.0.0)` (the DSD-pinned version).
+      Null when `sex` is absent.
+    examples:
+    - Persons
+    constraints:
+    - required
+  - name: age
+    label: Age
+    description: Code as delivered (dimension `AGE`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '15': '15'
+      '1519': 15 - 19 years
+      '1524': 15 - 24 years
+      '1564': 15 - 64 years
+      '1599': Total (age)
+      '16': '16'
+      '17': '17'
+      '18': '18'
+      '19': '19'
+      '20': '20'
+      '2024': 20 - 24 years
+      '21': '21'
+      '22': '22'
+      '23': '23'
+      '24': '24'
+      '2529': 25 - 29 years
+      '2534': 25 - 34 years
+      '3034': 30 - 34 years
+      '3539': 35 - 39 years
+      '3544': 35 - 44 years
+      '4044': 40 - 44 years
+      '4549': 45 - 49 years
+      '4554': 45 - 54 years
+      '5054': 50 - 54 years
+      '5559': 55 - 59 years
+      '5564': 55 - 64 years
+      '5599': 55 years and over
+      '6064': 60 - 64 years
+      '6569': 65 - 69 years
+      '6599': 65 years and over
+      '7099': 70 years and over
+    details: SDMX dimension `AGE`, codelist `ABS:CL_LF_AGE(1.0.0)`. Position 3 in the series key.
+    constraints:
+    - required
+  - name: age_label
+    type: string
+    description: Verbatim ABS label for `age`, resolved against `ABS:CL_LF_AGE(1.0.0)` (the DSD-pinned
+      version). Null when `age` is absent.
+    examples:
+    - Total (age)
+    constraints:
+    - required
+  - name: tsest
+    label: Adjustment Type
+    description: Code as delivered (dimension `TSEST`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '10': Original
+      '20': Seasonally Adjusted
+      '30': Trend
+      '40': Sensitivity Upper
+      '50': Sensitivity Lower
+    details: SDMX dimension `TSEST`, codelist `ABS:CL_TSEST(1.0.0)`. Position 4 in the series key.
+    constraints:
+    - required
+  - name: tsest_label
+    type: string
+    description: Verbatim ABS label for `tsest`, resolved against `ABS:CL_TSEST(1.0.0)` (the DSD-pinned
+      version). Null when `tsest` is absent.
+    examples:
+    - Original
+    - Seasonally Adjusted
+    constraints:
+    - required
+  - name: region
+    label: Region
+    description: Code as delivered (dimension `REGION`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '1': New South Wales
+      '2': Victoria
+      '3': Queensland
+      '4': South Australia
+      '5': Western Australia
+      '6': Tasmania
+      '7': Northern Territory
+      '8': Australian Capital Territory
+      '9': Other Territories
+      AUS: Australia
+    details: SDMX dimension `REGION`, codelist `ABS:CL_STATE(1.0.0)`. Position 5 in the series key.
+    constraints:
+    - required
+  - name: region_label
+    type: string
+    description: Verbatim ABS label for `region`, resolved against `ABS:CL_STATE(1.0.0)` (the DSD-pinned
+      version). Null when `region` is absent.
+    examples:
+    - Australia
+    constraints:
+    - required
+  - name: freq
+    label: Frequency
+    description: Code as delivered (dimension `FREQ`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      A: Annual
+      B: Daily or businessweek
+      D: Daily
+      H: Hourly
+      M: Monthly
+      N: Minutely
+      Q: Quarterly
+      S: Half-yearly, semester
+      W: Weekly
+    details: SDMX dimension `FREQ`, codelist `ABS:CL_FREQ(1.0.0)`. Position 6 in the series key.
+    constraints:
+    - required
+  - name: freq_label
+    type: string
+    description: Verbatim ABS label for `freq`, resolved against `ABS:CL_FREQ(1.0.0)` (the DSD-pinned
+      version). Null when `freq` is absent.
+    examples:
+    - Monthly
+    constraints:
+    - required
+  - name: time_period
+    type: string
+    constraints:
+    - primary_key
+    description: SDMX TIME_PERIOD as delivered (`YYYY-MM` monthly, `YYYY-Qn` quarterly).
+    examples:
+    - 2024-11
+    - 2025-05
+    - 2025-11
+    - 2026-04
+    - 2026-10
+  - name: obs_value
+    label: Observation Value
+    type: number(quantity)
+    description: 'Observation value as delivered, never rounded: a decimal string in the published Parquet,
+      an exact decimal in the typed view. Null (empty in the published Parquet) when the observation status
+      marks the value missing; never zero-filled. The range is left open: levels and rates move with each
+      release.'
+    details: 'SDMX measure `OBS_VALUE`, declared text type `Double`. Read with `unit_measure` and `unit_mult`.
+      Units differ by series: Number; Percent.
+
+      `units` is left unset because one column mixes rates (Percent) and counts (Number, scaled by
+      `unit_mult`); filter on `unit_measure` before aggregating.'
+    range:
+    - -.inf
+    - .inf
+  - name: unit_measure
+    label: Unit of Measure
+    description: Code as delivered (attribute `UNIT_MEASURE`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      A: Ampere
+      AUD: Australian Dollars
+      AUD_PER_1000CBM: Australian Dollars per thousand cubic metres
+      AUD_PER_CT: Australian Dollars per Carat
+      AUD_PER_EMP: Australian Dollars per Employee
+      AUD_PER_KG: Australian Dollars per Kilogram
+      AUD_PER_KL: Australian Dollars per Kilolitre
+      AUD_PER_PSN: Australian Dollars per Person
+      AUD_PER_SQM: Australian Dollars per Square Metre
+      AUD_PER_T: Australian Dollars per Tonne
+      B: Bytes
+      BUNDLE: Bundles
+      C: Coulumb
+      CARTON: Cartons
+      CBM: Cubic Metres
+      CD: Candela
+      CENT: Cents
+      CT: Carat (metric)
+      DAY: Days
+      DEG: Degrees
+      DEG_CEL: Degrees Celsius
+      DOZ: Dozen
+      FAM: Families
+      G: Grams
+      GB: Gigabytes
+      GBP: Pound Sterling
+      GJ: Gigajoules
+      GL: Gigalitres
+      GT: Gigatonnes
+      GWH: Gigawatt Hours
+      HA: Hectares
+      HH: Households
+      HR: Hours
+      IN: Index Numbers
+      IP: Index Points
+      J: Joules
+      JOB: Jobs
+      K: Kelvin
+      KB: Kilobytes
+      KG: Kilograms
+      KG_PER_TREE: Kilograms per Tree
+      KJ: Kilojoules
+      KL: Kilolitres
+      KM: Kilometres
+      KVA: Kilovolt Amperes
+      KW: Kilowatts
+      KWH: Kilowatt Hours
+      L: Litres
+      L_PER_100KM: Litres per 100 Kilometres
+      L_PER_KM: Litres per Kilometre
+      M: Metres
+      MB: Megabytes
+      MCT: Megacarat (metric)
+      MIN: Minutes
+      MJ: Megajoules
+      ML: Megalitres
+      ML_PER_HA: Megalitres per Hectare
+      MT: Megatonnes
+      MTH: Months
+      M_G: Milligrams
+      M_M: Millimetres
+      NA: Not Applicable
+      NUM: Number
+      PCT: Percent
+      PCT_PTS: Percentage Points
+      PJ: Petajoules
+      PR: Pairs
+      PROP: Proportion
+      PSNS: Persons
+      PSNS_PER_SQKM: Persons per Square Kilometre
+      PSN_YR: Person Years
+      RAD: Radians
+      RATE: Rate
+      ROOM: Rooms
+      S: Seconds
+      SITE: Sites
+      SQKM: Square Kilometres
+      SQM: Square Metres
+      T: Tonnes
+      TB: Terabytes
+      TJ: Terajoules
+      TKM: Tonnes-kilometres
+      T_PER_HA: Tonnes per Hectare
+      UNK: Unknown
+      VAR: Variance
+      W: Watts
+      WK: Weeks
+      YR: Years
+    details: 'SDMX attribute `UNIT_MEASURE`, codelist `ABS:CL_UNIT_MEASURE(1.0.0)`. Usage: mandatory.'
+  - name: unit_measure_label
+    type: string
+    description: Verbatim ABS label for `unit_measure`, resolved against `ABS:CL_UNIT_MEASURE(1.0.0)`
+      (the DSD-pinned version). Null when `unit_measure` is absent.
+    examples:
+    - Number
+    - Percent
+  - name: unit_mult
+    label: Unit of Multiplier
+    description: Code as delivered (attribute `UNIT_MULT`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '-1': Tenths
+      '-10': Ten-billionths
+      '-11': Hundred-billionths
+      '-12': Trillionths
+      '-13': Ten-trillionths
+      '-14': Hundred-trillionths
+      '-15': Quadrillionths
+      '-2': Hundredths
+      '-3': Thousandths
+      '-4': Ten-thousandths
+      '-5': Hundred-thousandths
+      '-6': Millionths
+      '-7': Ten-millionths
+      '-8': Hundred-millionths
+      '-9': Billionths
+      '0': Units
+      '1': Tens
+      '10': Tens of billions
+      '11': Hundreds of billions
+      '12': Trillions
+      '13': Tens of trillions
+      '14': Hundred of trillions
+      '15': Quadrillions
+      '2': Hundreds
+      '3': Thousands
+      '4': Tens of thousands
+      '5': Hundreds of thousands
+      '6': Millions
+      '7': Tens of millions
+      '8': Hundreds of millions
+      '9': Billions
+    details: 'SDMX attribute `UNIT_MULT`, codelist `ABS:CL_UNIT_MULT(1.0.0)`. Usage: optional.'
+  - name: unit_mult_label
+    type: string
+    description: Verbatim ABS label for `unit_mult`, resolved against `ABS:CL_UNIT_MULT(1.0.0)` (the DSD-pinned
+      version). Null when `unit_mult` is absent.
+    examples:
+    - Thousands
+    - Units
+  - name: obs_status
+    label: Observation Status
+    description: Code as delivered (attribute `OBS_STATUS`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      k: estimate
+      l: not elsewhere included
+      m: not recorded
+      n: not available for publication but included in totals where applicable, unless otherwise indicated
+      o: nil or rounded to zero, including null cells
+      p: preliminary figure or series subject to revision
+      q: not available
+      r: revised
+      s: not currently available due to break in time series
+      t: not yet available
+      u: not applicable
+      v: not available for publication but included in totals where applicable, unless otherwise indicated
+      w: estimate is subject to sampling variability too high for most practical purposes
+      x: estimate has a relative standard error of 10% to less than 25% and should be used with caution
+      y: estimate has a relative standard error between 25% and 50% and should be used with caution
+      z: estimate has a relative standard error greater than 50% and is considered too unreliable for
+        general use
+    details: 'SDMX attribute `OBS_STATUS`, codelist `ABS:CL_OBS_STATUS(1.0.0)`. Usage: optional.'
+  - name: obs_status_label
+    type: string
+    description: Verbatim ABS label for `obs_status`, resolved against `ABS:CL_OBS_STATUS(1.0.0)` (the
+      DSD-pinned version). Null when `obs_status` is absent.
+    examples:
+    - estimate
+    - estimate is subject to sampling variability too high for most practical purposes
+    - not available
+    - not elsewhere included
+    - revised
+    details: The seeding run had no value in this column; the examples are labels from the codelist, not
+      observed values.
+  - name: obs_comment
+    description: 'Uncoded SDMX attribute `OBS_COMMENT` as delivered. Usage: optional.'
+  - name: decimals
+    label: Decimals
+    description: Code as delivered (attribute `DECIMALS`). Join and diff key; labels are derived.
+    type: enum
+    values:
+      '0': Zero
+      '1': One
+      '2': Two
+      '3': Three
+      '4': Four
+      '5': Five
+      '6': Six
+      '7': Seven
+      '8': Eight
+    details: 'SDMX attribute `DECIMALS`, codelist `ABS:CL_DECIMALS(1.0.0)`. Usage: optional.'
+  - name: decimals_label
+    type: string
+    description: Verbatim ABS label for `decimals`, resolved against `ABS:CL_DECIMALS(1.0.0)` (the DSD-pinned
+      version). Null when `decimals` is absent.
+    examples:
+    - One
+  - name: base_period_status
+    type: enum
+    values:
+    - verified
+    - declared_only
+    - quarantined
+    - not_stated
+    constraints:
+    - required
+    description: Status of the base period the API states (AGENTS.md output contract).
+  - name: base_period_note
+    description: Why base_period_status has its value.
+    type: string
+    examples:
+    - not stated in API
+  - name: inferred_base_period
+    description: Reference period inferred by a configured check; empty if none.
+  - name: inferred_base_method
+    description: Method of the inferred-base check; empty if none.
+  - name: inferred_base_check
+    description: Result of the inferred-base check; empty if none.
+  - name: vintage
+    description: Source release vintage; `unknown` unless the source states it.
+    type: string
+    examples:
+    - unknown
+  - name: lineage_relation
+    description: Lineage note from config/lineage.yaml; read only to warn and label.
+  - name: fetched_at_utc
+    description: UTC time the response holding this row was fetched. Differs on every pull, so the diff leaves it out of value comparison.
+      The examples come from the seeding run.
+    type: string
+    examples:
+    - '2026-12-08T17:35:25.576833Z'
+    - '2026-12-08T17:35:25.662433Z'
+    - '2026-12-08T17:35:26.841322Z'
+  - name: raw_record_seq
+    description: Sequence number of the raw response in the run's raw snapshot. Differs on every pull, so the diff leaves it out of value comparison.
+      The examples come from the seeding run.
+    type: string
+    examples:
+    - '3'
+    - '4'
+    - '5'
+  - name: raw_sha256
+    description: sha256 of the raw response body holding this row. Differs on every pull, so the diff leaves it out of value comparison.
+      The examples come from the seeding run.
+    type: string
+    examples:
+    - 29a54b0396a8c0f88328373fe2e542c650d57574c65cade741f0cd9ee46c2a60
+    - 8a0eb5cdc0c310e8be87ef9b54335a9d4a65f9e1867d92d7c363c46f4be08b7d
+    - 8e0f36768a5226f28f6433d0363cc7c8f574a7890af8caa23e96f03e1eaceec6
+  - name: run_id
+    description: Run that produced this row; resolves to its manifest. Differs on every pull, so the diff leaves it out of value comparison.
+      The examples come from the seeding run.
+    type: string
+    examples:
+    - 20261208t173523z-f9a093
