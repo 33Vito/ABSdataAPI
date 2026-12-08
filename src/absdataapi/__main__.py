@@ -1,4 +1,4 @@
-"""Command line: `python -m absdataapi run|regenerate|migrate-store`."""
+"""Command line: `python -m absdataapi run|regenerate|migrate-store|snapshot|validate|diff`."""
 
 from __future__ import annotations
 
@@ -6,10 +6,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from absdataapi.config import load_config
+from absdataapi import datadict
+from absdataapi.config import Config, load_config
 from absdataapi.fetch import HttpxTransport
 from absdataapi.pipeline import PUBLISHED, regenerate, run_live
 from absdataapi.revisions import StoreSchemaError, migrate_store
+from absdataapi.snapshots import diff_snapshots, read_parquet, snapshot_run
 
 EXIT = {PUBLISHED: 0, "unresolved": 3, "quarantined": 2}
 
@@ -22,6 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="live bounded run for one configured dataflow")
     run.add_argument("--dataflow", required=True, help="dataflow entry name in config")
+    run.add_argument(
+        "--snapshot",
+        action="store_true",
+        help="prototype: after a published run, store a data-dict snapshot and diff it "
+        "with the previous snapshot",
+    )
+    run.add_argument("--data-dir", type=Path, default=None, help="snapshot dir")
     regen = sub.add_parser("regenerate", help="rebuild a run from its raw snapshot, no network")
     regen.add_argument("--dataflow", required=True)
     regen.add_argument("--run-id", required=True)
@@ -30,9 +39,34 @@ def main(argv: list[str] | None = None) -> int:
         help="move a revision store written under another header aside, bytes unchanged, "
         "as a read-only legacy segment",
     )
+    snap = sub.add_parser("snapshot", help="prototype: data-dict snapshot of a published run")
+    snap.add_argument("--dataflow", required=True)
+    snap.add_argument("--run-id", required=True)
+    snap.add_argument("--data-dir", type=Path, default=None, help="default: OUTPUTS/snapshots")
+    val = sub.add_parser("validate", help="prototype: validate a Parquet file against a dict")
+    val.add_argument("--dict", type=Path, required=True, dest="dict_path")
+    val.add_argument("--data", type=Path, required=True)
+    dif = sub.add_parser("diff", help="prototype: diff two snapshot directories")
+    dif.add_argument("old", type=Path)
+    dif.add_argument("new", type=Path)
+    dif.add_argument("--report", type=Path, default=None, help="write the markdown report here")
     args = parser.parse_args(argv)
 
+    if args.command == "validate":
+        columns, rows, _types = read_parquet(args.data)
+        problems = datadict.validate(datadict.load(args.dict_path), rows, columns)
+        for p in problems:
+            print(p.line())
+        verdict = datadict.summary(problems)
+        print(
+            f"result={verdict['result']} errors={verdict['errors']} warnings={verdict['warnings']}"
+        )
+        return 0 if verdict["result"] == "pass" else 6
     config = load_config(args.config)
+    if args.command == "diff":
+        return _diff(config, args.old, args.new, args.report)
+    if args.command == "snapshot":
+        return _snapshot(config, args.dataflow, args.outputs, args.run_id, args.data_dir)
     if args.command == "migrate-store":
         store_file = args.outputs / "store" / "observations.csv"
         try:
@@ -57,6 +91,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"run_id={result.run_id} status={result.status}")
         print(f"manifest={result.manifest_path}")
         print(f"content_hash={result.content_hash}")
+        if args.snapshot and result.status == PUBLISHED:
+            code = _snapshot(config, args.dataflow, args.outputs, result.run_id, args.data_dir)
+            if code:
+                return code
         return EXIT.get(result.status, 1)
 
     rebuilt = regenerate(config, args.dataflow, args.outputs, args.run_id, args.repo)
@@ -88,6 +126,44 @@ def main(argv: list[str] | None = None) -> int:
         print(f"regeneration mismatch: {', '.join(mismatched)}", file=sys.stderr)
         return 4
     return 0
+
+
+def _snapshot(
+    config: Config, dataflow: str, outputs: Path, run_id: str, data_dir: Path | None
+) -> int:
+    snap = snapshot_run(config, dataflow, outputs, run_id, data_dir or outputs / "snapshots")
+    own = snap.meta["validation"]["against_own_dict"]
+    print(f"snapshot={snap.path}")
+    print(f"dict_sha256={snap.meta['dict']['sha256']} rows={snap.meta['data']['rows']}")
+    print(f"validate_own_dict={own['result']} errors={own['errors']} warnings={own['warnings']}")
+    if snap.previous is None:
+        print("previous_snapshot=none")
+        return 0
+    prev = snap.meta["validation"]["against_previous_dict"]
+    print(f"previous_snapshot={snap.previous}")
+    print(
+        f"validate_previous_dict={prev['result']} errors={prev['errors']} "
+        f"warnings={prev['warnings']}"
+    )
+    return _diff(config, snap.previous, snap.path, snap.path / "diff-from-previous.md")
+
+
+def _diff(config: Config, old: Path, new: Path, report: Path | None) -> int:
+    result = diff_snapshots(old, new, config.non_deterministic_fields + VOLATILE_PER_PULL)
+    for line in result.table.lines() + result.dicts.lines():
+        print(f"> {line}")
+    for problem in result.validation:
+        print(f"> validate(new vs old dict): {problem.line()}")
+    if report is not None:
+        report.write_text(result.report, encoding="utf-8")
+        print(f"report={report}")
+    return 0
+
+
+# Provenance columns that differ on every pull by construction (fetch time, raw response
+# identity); excluded from value comparison in a diff, together with config's
+# non-deterministic fields.
+VOLATILE_PER_PULL = ("fetched_at_utc", "raw_record_seq", "raw_sha256")
 
 
 if __name__ == "__main__":
