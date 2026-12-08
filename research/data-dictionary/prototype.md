@@ -121,7 +121,7 @@ Offline: `.venv/bin/python -m pytest -q` → `262 passed, 1 deselected`; `ruff c
 - CPI's `CL_DECIMALS(1.0.0)` came with codes in the live structure response but no `DECIMALS` value on any row; the curated `decimals_label` examples are codelist labels and say so.
 - A curated dict goes stale when the DSD or a referenced codelist version changes. The structure check (invariant 3) quarantines that run before the snapshot step, so the check never runs against a stale dict silently; re-seeding with `--force` and carrying the hand edits over is manual.
 - Final location of this write-up (§6 Q4) and the spec placement (§6 Q6) are still open.
-- The typed view is published, but no consumer outside the data-dict check reads it yet, and the spec (`docs/spec/`) does not list it as an output; whether downstream users should read it in place of the string Parquet is not decided.
+- The typed view is published, but no consumer outside the data-dict check reads it yet (the spec's storage layout, `docs/spec/ingestion-pipeline.md` §4.3, now lists it); whether downstream users should read it in place of the string Parquet is not decided.
 - Only `cpi-monthly` and `lf-monthly` have curated dicts. Other dataflows record `check=skipped` until seeded.
 
 ## First prototype findings (2026-12-08 run, superseded where §0 says so)

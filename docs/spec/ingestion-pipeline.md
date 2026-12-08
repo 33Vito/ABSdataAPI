@@ -107,6 +107,8 @@ Built layout [V: `pipeline.py`, `revisions.py`]:
 outputs/                          (gitignored)
   raw/{run_id}/                   raw snapshot: response bodies + index (sha256 per request)
   data/{stem}.csv|.parquet        per-run published output
+  data/{stem}.typed.parquet       typed view of the Parquet: decimal obs_value, real nulls;
+                                  outside content_hash, never blocks publication
   data/{stem}.manifest.json       provenance manifest
   store/observations.csv          append-only revision store (C1), plus legacy segments
   regen/{run_id}/                 offline regeneration output
