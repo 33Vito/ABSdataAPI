@@ -33,6 +33,8 @@ When a new probe changes one of these facts, record it in the relevant research 
 
 The [reconciliation status](docs/research/reconciliation-status.md) records the disposition of the specialist notes' superseding claims. For ABS reuse and attribution, see the [licence evidence](docs/research/abs-data-licence.md). Product-specific exceptions still require a source-level check.
 
+The [data dictionary and diff research](docs/research/data-dictionary-research.md) evaluates proposed metadata generation, validation and change monitoring against pinned upstream sources and the existing pipeline.
+
 ## Repository layout
 
 ```
