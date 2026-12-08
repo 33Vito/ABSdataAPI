@@ -729,9 +729,17 @@ def regenerate(
             source_run_id=source_run_id,
         )
     live_typed, regen_typed = _typed_file(original), _typed_file(result.manifest)
+    # The manifest's path string was recorded relative to the publishing process's cwd
+    # (or absolute in another tree). The live typed file is the one in the outputs dir
+    # given here, under the name process_snapshot publishes it with.
+    live_typed_path = (
+        outputs / "data" / f"{stem_for(flow, source_run_id)}.typed.parquet"
+        if live_typed[0] is not None
+        else None
+    )
     typed_equal = _typed_view_outcome(
         (original.get("outputs") or {}).get("typed_view"),
-        live_typed[0],
+        live_typed_path,
         regen_typed[0],
         config.non_deterministic_fields,
     )

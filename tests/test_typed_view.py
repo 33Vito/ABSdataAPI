@@ -9,6 +9,7 @@ an alert; regeneration rebuilds the same typed view; a snapshot copies the publi
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from decimal import Decimal
@@ -258,6 +259,36 @@ def test_typed_view_refuses_out_of_range_values_before_arrow(value: str) -> None
 def test_typed_view_keeps_values_that_fit_exactly(value: str) -> None:
     table = typed_table(pa.table({"obs_value": [value]}))
     assert table.column("obs_value").to_pylist() == [Decimal(value)]
+
+
+def test_regeneration_from_another_cwd_of_a_run_published_with_relative_outputs(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The recorded typed path is relative to the publishing cwd; regenerate uses outputs."""
+    monkeypatch.chdir(tmp_path)
+    live = run_live(config, "cpi-monthly", Path("out"), FakeTransport(), tmp_path)
+    assert not Path(live.manifest["outputs"]["files"]["typed_parquet"]["path"]).is_absolute()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path / "out", live.run_id, tmp_path)
+    assert rebuilt.typed_view_equal is True and rebuilt.identical
+
+
+def test_regeneration_of_a_copied_tree_reads_the_copy_not_the_recorded_path(
+    config: Config, tmp_path: Path
+) -> None:
+    """A corrupted typed file in the copy is a mismatch although the original still exists."""
+    original = tmp_path / "a" / "out"
+    live = run_live(config, "cpi-monthly", original, FakeTransport(), tmp_path)
+    recorded = Path(live.manifest["outputs"]["files"]["typed_parquet"]["path"])
+    copy = tmp_path / "b" / "out"
+    shutil.copytree(original, copy)
+    (copy / "data" / recorded.name).write_bytes(b"not parquet")
+    assert recorded.exists()
+    rebuilt = regenerate(config, "cpi-monthly", copy, live.run_id, tmp_path)
+    assert rebuilt.content_hash_equal
+    assert rebuilt.typed_view_equal is False and not rebuilt.identical
 
 
 def _older_run(config: Config, root: Path, monkeypatch: pytest.MonkeyPatch) -> RunResult:
