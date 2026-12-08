@@ -611,6 +611,12 @@
       gap: 8px;
     }
 
+    .table-note {
+      margin: 8px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
     .hidden { display: none !important; }
 
     @media (max-width: 768px) {
@@ -633,7 +639,7 @@
         <button id="prov-toggle" class="btn active" type="button" aria-pressed="true">
           Hide run provenance (4 cols)
         </button>
-        <button id="theme-toggle" class="btn" type="button">
+        <button id="theme-toggle" class="btn" type="button" aria-pressed="false">
           Theme: Light
         </button>
       </div>
@@ -658,17 +664,17 @@
       <div class="card-header toolbar">
         <div id="band3-tabs" class="tabs" role="tablist"></div>
         <div class="seg-controls">
-          <div id="side-seg" class="seg" role="group" aria-label="Displayed side">
-            <button type="button" data-side="old">old</button>
-            <button type="button" data-side="new" class="active">new</button>
+          <div id="side-seg" class="seg hidden" role="group" aria-label="Displayed side">
+            <button type="button" data-side="old" aria-pressed="false">old</button>
+            <button type="button" data-side="new" class="active" aria-pressed="true">new</button>
           </div>
           <div id="filter-seg" class="seg" role="group" aria-label="Row filter">
-            <button type="button" data-filter="changed" class="active">changed only</button>
-            <button type="button" data-filter="all">+ context / unchanged</button>
+            <button type="button" data-filter="changed" class="active" aria-pressed="true">changed only</button>
+            <button type="button" data-filter="all" aria-pressed="false">+ context / unchanged</button>
           </div>
         </div>
       </div>
-      <div id="band3-body" class="card-body"></div>
+      <div id="band3-body" class="card-body" role="tabpanel"></div>
     </section>
 
     <footer class="footer">
@@ -678,13 +684,6 @@
   </div>
 
   <script>
-    const PROVENANCE_COLS = [
-      { col: "fetched_at_utc", oldVal: "2026-12-04T05:51:14Z", newVal: "2026-12-24T01:15:00Z" },
-      { col: "raw_record_seq", oldVal: "3", newVal: "3" },
-      { col: "raw_sha256", oldVal: "9c35c29d...fc71a", newVal: "41ab88e2...9d02f" },
-      { col: "run_id", oldVal: "20261204t055114z-642631", newVal: "20261224t011500z-a19c04" }
-    ];
-
     const SCENARIOS = [
       {
         id: "routine",
@@ -695,6 +694,12 @@
         dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
         comparing: "20261204t055114z-642631 -> 20261224t011500z-a19c04 [mocked 2026-11 release]",
         matchedRows: 62,
+        provenance: [
+          { col: "fetched_at_utc", oldVal: "2026-12-04T05:51:14Z", newVal: "2026-12-24T01:15:00Z", changed: true },
+          { col: "raw_record_seq", oldVal: "3", newVal: "3", changed: false },
+          { col: "raw_sha256", oldVal: "9c35c29d...fc71a", newVal: "41ab88e2...9d02f", changed: true },
+          { col: "run_id", oldVal: "20261204t055114z-642631", newVal: "20261224t011500z-a19c04", changed: true }
+        ],
         metrics: [
           { label: "New Rows", value: "+2" },
           { label: "Value Revisions", value: "3" },
@@ -737,10 +742,13 @@
           { key: "1.999902.20.50.M | 2026-11", col: "obs_value", oldV: "— (added)", newV: "109.1840", delta: "+new", kind: "add" },
           { key: "1.999902.20.50.M | 2026-08", col: "obs_value", oldV: "108.1102", newV: "108.1410", delta: "+0.0308 (+0.03%)", kind: "edit" },
           { key: "1.999902.20.50.M | 2026-08", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-08", col: "obs_status_label", oldV: "\"\"", newV: "\"revised\"", delta: "label updated", kind: "edit" },
           { key: "1.999902.20.50.M | 2026-09", col: "obs_value", oldV: "108.5419", newV: "108.5504", delta: "+0.0085 (+0.01%)", kind: "edit" },
           { key: "1.999902.20.50.M | 2026-09", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-09", col: "obs_status_label", oldV: "\"\"", newV: "\"revised\"", delta: "label updated", kind: "edit" },
           { key: "1.999902.20.50.M | 2026-10", col: "obs_value", oldV: "108.917", newV: "108.9285", delta: "+0.0115 (+0.01%)", kind: "edit" },
-          { key: "1.999902.20.50.M | 2026-10", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" }
+          { key: "1.999902.20.50.M | 2026-10", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-10", col: "obs_status_label", oldV: "\"\"", newV: "\"revised\"", delta: "label updated", kind: "edit" }
         ],
         contextCells: [
           { key: "1.10001.10.50.M | 2025-09", col: "obs_value", oldV: "100", newV: "100", delta: "unchanged (base)", kind: "muted" },
@@ -778,6 +786,12 @@
         dataset: "Australian National Accounts Key Aggregates [ABS:ANA_AGG(1.0.0)], quarterly",
         comparing: "20261201t070000z-11aa22 (FY 2023-24 CVM) -> 20261204t070948z-88bb33 (FY 2024-25 CVM) [mocked prior vs 2026-12-04 pin]",
         matchedRows: 27,
+        provenance: [
+          { col: "fetched_at_utc", oldVal: "2026-12-01T07:00:00Z", newVal: "2026-12-04T07:09:48Z", changed: true },
+          { col: "raw_record_seq", oldVal: "3", newVal: "3", changed: false },
+          { col: "raw_sha256", oldVal: "322a248f...63f5a", newVal: "7b91e04c...2a81d", changed: true },
+          { col: "run_id", oldVal: "20261201t070000z-11aa22", newVal: "20261204t070948z-88bb33", changed: true }
+        ],
         metrics: [
           { label: "Version Bump", value: "0 (1.0.0)" },
           { label: "M1.GPM Revised", value: "100% (18/18)" },
@@ -800,20 +814,26 @@
           ["invariants.check_base", "FAIL on FY 2023-24 -> unclassified finding"],
           ["Publication gate", "QUARANTINED (blocked)"]
         ],
-        rebaseBox: "In-place rebase detected: 18 / 18 M1.GPM quarters shifted at near-constant ratio (~1.0235x). Collapsed from 18 cell diffs into 1 structural decision card. Explicit --key prevented data-diff from collapsing into table_regenerate().",
+        revisionsSummary: "19 of 27 rows revised: 18/18 M1.GPM quarters (9 Original + 9 SA) shifted by ~1.0235x (rebase_suspected: true), plus 1 ordinary latest-quarter revision on M3.GPM.10.AUS.Q (2026-Q3). All 9 M1.GPM.10.AUS.Q rows flipped inferred_base_check from pass to fail.",
+        rebaseBox: "In-place rebase detected: 18 / 18 M1.GPM quarters (9 Original + 9 SA) shifted at near-constant ratio (~1.0235x), plus 1 ordinary 2026-Q3 revision on M3.GPM.10.AUS.Q and 9 inferred_base_check flips (pass -> fail) on M1.GPM.10.AUS.Q (28 total cell diffs across 19 rows). Explicit --key prevented data-diff from collapsing into table_regenerate().",
         schema: [
           { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
           { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
           { col: "obs_value", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (19 cells)", basis: "name" },
-          { col: "inferred_base_check", key: false, oldT: "Utf8", newT: "Utf8", status: "pass -> fail", basis: "name" }
+          { col: "inferred_base_check", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (9 cells: pass -> fail)", basis: "name" }
         ],
         cells: [
           { key: "M1.GPM.10.AUS.Q | 2024-Q3", col: "obs_value", oldV: "675498", newV: "691379", delta: "+15881 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2024-Q3", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" },
           { key: "M1.GPM.10.AUS.Q | 2024-Q4", col: "obs_value", oldV: "700894", newV: "717374", delta: "+16480 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2024-Q4", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" },
           { key: "M1.GPM.10.AUS.Q | 2025-Q1", col: "obs_value", oldV: "657749", newV: "673214", delta: "+15465 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2025-Q1", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" },
           { key: "M1.GPM.10.AUS.Q | 2025-Q2", col: "obs_value", oldV: "690551", newV: "706787", delta: "+16236 (x1.0235)", kind: "edit" },
-          { key: "M1.GPM.10.AUS.Q | 2024-Q3", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" }
+          { key: "M1.GPM.10.AUS.Q | 2025-Q2", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" },
+          { key: "M3.GPM.10.AUS.Q | 2026-Q3", col: "obs_value", oldV: "757410", newV: "757689", delta: "+279 (+0.04%)", kind: "edit" }
         ],
+        cellsNote: "Showing 9 representative cell diffs of 28 total (19 obs_value + 9 inferred_base_check across 19 edited rows).",
         contextCells: [
           { key: "M3.GPM.10.AUS.Q | 2024-Q3", col: "obs_value", oldV: "691379", newV: "691379", delta: "unchanged (CP)", kind: "muted" }
         ],
@@ -821,18 +841,22 @@
           { key: "M1.GPM.10.AUS.Q | 2024-Q3", oldVal: "675498", newVal: "691379", oldStatus: "pass", newStatus: "fail", kind: "edit" },
           { key: "M1.GPM.10.AUS.Q | 2024-Q4", oldVal: "700894", newVal: "717374", oldStatus: "pass", newStatus: "fail", kind: "edit" },
           { key: "M1.GPM.10.AUS.Q | 2025-Q1", oldVal: "657749", newVal: "673214", oldStatus: "pass", newStatus: "fail", kind: "edit" },
-          { key: "M1.GPM.10.AUS.Q | 2025-Q2", oldVal: "690551", newVal: "706787", oldStatus: "pass", newStatus: "fail", kind: "edit" }
+          { key: "M1.GPM.10.AUS.Q | 2025-Q2", oldVal: "690551", newVal: "706787", oldStatus: "pass", newStatus: "fail", kind: "edit" },
+          { key: "M3.GPM.10.AUS.Q | 2026-Q3", oldVal: "757410", newVal: "757689", oldStatus: "\"\"", newStatus: "\"\"", kind: "edit" }
         ],
+        rowsNote: "Showing 5 representative edited rows of 19 total.",
         cliProjected: [
           "$ data-diff prev.proj.parquet curr.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
           "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
-          "> row_edit(rows: 19, changes: 23, columns: [obs_value, inferred_base_check])"
+          "> row_edit(rows: 9, changes: 18, columns: [obs_value, inferred_base_check])",
+          "> row_edit(rows: 10, changes: 10, columns: [obs_value])"
         ],
         cliUnfiltered: [
           "$ data-diff prev.parquet curr.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
           "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
           "> col_edit(fetched_at_utc, raw_sha256, run_id, rows: 27, changes: 81)   # <-- 100% NOISE",
-          "> row_edit(rows: 19, changes: 23, columns: [obs_value, inferred_base_check])"
+          "> row_edit(rows: 9, changes: 18, columns: [obs_value, inferred_base_check])",
+          "> row_edit(rows: 10, changes: 10, columns: [obs_value])"
         ],
         dictStatus: "data-dict validate-data passes structure, while absdataapi invariants.py blocks publication on failed inferred_base."
       },
@@ -846,8 +870,14 @@
         dataset: "Labour Force [ABS:LF(1.0.0)], monthly (72 rows, 2024-11..2026-10)",
         comparing: "Phase 1 pa.string() Parquet -> Phase 2/3 Typed Curated Parquet [mocked migration]",
         matchedRows: 72,
+        provenance: [
+          { col: "fetched_at_utc", oldVal: "2026-12-04T07:09:39Z", newVal: "2026-12-04T07:09:39Z", changed: false, oldT: "Utf8", newT: "Timestamp(us, UTC)" },
+          { col: "raw_record_seq", oldVal: "3", newVal: "3", changed: false },
+          { col: "raw_sha256", oldVal: "7e0e9355...0049", newVal: "7e0e9355...0049", changed: false },
+          { col: "run_id", oldVal: "20261204t070939z-lf01a2", newVal: "20261204t071205z-lf02b9", changed: true }
+        ],
         metrics: [
-          { label: "Columns Retyped", value: "2" },
+          { label: "Columns Retyped", value: "1 data (+1 prov)" },
           { label: "Numeric Diffs", value: "0 / 72" },
           { label: "Blank -> Null", value: "216 cells" },
           { label: "Precision Kept", value: "8 d.p." },
@@ -861,23 +891,25 @@
         ],
         structure: [
           ["obs_value type", "Utf8 -> Decimal128(18, 8) (0 value diffs)"],
-          ["fetched_at_utc type", "Utf8 -> Timestamp(Microsecond, UTC)"],
-          ["obs_status nulls", "\"\" -> Arrow null (enum check D04 enabled)"],
+          ["fetched_at_utc type", "Utf8 -> Timestamp(Microsecond, UTC) (provenance)"],
+          ["obs_status / label / comment", "\"\" -> Arrow null across 72 rows (216 cells)"],
           ["data-dict range check", "range: [4.1, 14850.0] active"]
         ],
-        revisionsSummary: "Three-way verification passed: 0 numeric value diffs across 72 rows; 216 empty strings normalized cleanly to null.",
+        revisionsSummary: "Three-way verification passed: 0 numeric value diffs across 72 rows; 216 empty strings across obs_status, obs_status_label, and obs_comment normalized cleanly to null.",
         schema: [
           { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
           { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
           { col: "obs_value", key: false, oldT: "Utf8", newT: "Decimal128(18, 8)", status: "type-only (0 diffs)", basis: "name" },
           { col: "obs_status", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" },
-          { col: "obs_comment", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" },
-          { col: "fetched_at_utc", key: false, oldT: "Utf8", newT: "Timestamp(us, UTC)", status: "type-only", basis: "name" }
+          { col: "obs_status_label", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" },
+          { col: "obs_comment", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" }
         ],
         cells: [
           { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_status", oldV: "\"\" (empty str)", newV: "null", delta: "empty -> null", kind: "edit" },
+          { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_status_label", oldV: "\"\" (empty str)", newV: "null", delta: "empty -> null", kind: "edit" },
           { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_comment", oldV: "\"\" (empty str)", newV: "null", delta: "empty -> null", kind: "edit" }
         ],
+        cellsNote: "Showing 3 sample cells of 216 total (72 rows x 3 cols: obs_status, obs_status_label, obs_comment).",
         contextCells: [
           { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_value", oldV: "\"4.86483265\"", newV: "4.86483265", delta: "type-only (equal)", kind: "retype" },
           { key: "M3.3.1599.20.AUS.M | 2026-10", col: "obs_value", oldV: "\"14738.6373622\"", newV: "14738.6373622", delta: "type-only (equal)", kind: "retype" }
@@ -886,6 +918,7 @@
           { key: "M13.3.1599.20.AUS.M | 2026-10", oldVal: "\"4.86483265\"", newVal: "4.86483265", oldStatus: "\"\"", newStatus: "null", kind: "retype" },
           { key: "M3.3.1599.20.AUS.M | 2026-10", oldVal: "\"14738.6373622\"", newVal: "14738.6373622", oldStatus: "\"\"", newStatus: "null", kind: "retype" }
         ],
+        rowsNote: "Showing 2 sample rows of 72 migrated rows.",
         cliProjected: [
           "$ data-diff lf-old.proj.parquet lf-new.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
           "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
@@ -897,6 +930,7 @@
           "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
           "> col_edit(obs_value, type: Utf8 -> \"Decimal128(18, 8)\")",
           "> col_edit(fetched_at_utc, type: Utf8 -> \"Timestamp(Microsecond, Some(\\\"UTC\\\"))\")",
+          "> col_edit(run_id, rows: 72, changes: 72)   # <-- PROVENANCE CHURN",
           "> col_edit(obs_status, obs_status_label, obs_comment, rows: 72, changes: 216)"
         ],
         dictStatus: "data-dict validate-data PASS (0 errors, numeric range & enum checks verified)."
@@ -911,6 +945,8 @@
         dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
         comparing: "Release-day poll 2026-12-24 12:05 AEDT (HTTP 404 NoRecordsFound) [mocked]",
         matchedRows: 0,
+        noMatchNote: "No candidate snapshot (404)",
+        provenance: [],
         metrics: [
           { label: "HTTP Outcome", value: "404" },
           { label: "Marker", value: "NoRecordsFound" },
@@ -956,12 +992,18 @@
         dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
         comparing: "20261204t055114z-642631 -> 20261204t055321z-9e7114 (re-poll / offline regen)",
         matchedRows: 62,
+        provenance: [
+          { col: "fetched_at_utc", oldVal: "2026-12-04T05:51:14Z", newVal: "2026-12-04T05:53:21Z", changed: true },
+          { col: "raw_record_seq", oldVal: "3", newVal: "3", changed: false },
+          { col: "raw_sha256", oldVal: "9c35c29d...fc71a", newVal: "9c35c29d...fc71a", changed: false },
+          { col: "run_id", oldVal: "20261204t055114z-642631", newVal: "20261204t055321z-9e7114", changed: true }
+        ],
         metrics: [
           { label: "Content Hash", value: "IDENTICAL" },
           { label: "Added Rows", value: "0" },
           { label: "Edited Cells", value: "0" },
           { label: "Store Appends", value: "0 (62 replayed)" },
-          { label: "Noise Hidden", value: "248 cells" }
+          { label: "Noise Hidden", value: "124 cells" }
         ],
         whatHappened: "Today's poll (or offline regeneration) matched the prior snapshot byte-for-byte after ignoring run_id and fetch timestamps.",
         whatItMeans: "No new ABS period or revision landed; RevisionStore recorded 62 replays and appended 0 rows.",
@@ -973,7 +1015,7 @@
           ["RevisionStore", "0 added, 62 replayed"],
           ["data-diff (projected)", "0 operations (empty diff)"]
         ],
-        revisionsSummary: "Zero semantic differences. Turn off 'Hide run provenance' above to see the 4 run-stamp columns that still change per run.",
+        revisionsSummary: "Zero semantic differences. 2 of 4 projected provenance columns (fetched_at_utc, run_id) change per replay (124 cells); turn off 'Hide run provenance' above to inspect them.",
         schema: [
           { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
           { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
@@ -995,7 +1037,7 @@
         cliUnfiltered: [
           "$ data-diff prev.parquet curr.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
           "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
-          "> col_edit(fetched_at_utc, raw_sha256, run_id, rows: 62, changes: 186)   # <-- 100% NOISE"
+          "> col_edit(fetched_at_utc, run_id, rows: 62, changes: 124)   # <-- 100% NOISE"
         ],
         dictStatus: "No dictionary drift."
       },
@@ -1008,7 +1050,9 @@
         badge: "RESTRICTED — KEY REQUIRED / VALUES MASKED",
         dataset: "Indicator API Channel C4 [ABS:CPI_H] (spec §3, Q1) [mocked]",
         comparing: "Channel C4 pre-check + display: restricted policy demonstration",
-        matchedRows: 12,
+        matchedRows: 0,
+        noMatchNote: "Fetch skipped (key absent)",
+        provenance: [],
         metrics: [
           { label: "API Key (C4)", value: "ABSENT" },
           { label: "Restricted Cols", value: "1 masked" },
@@ -1059,6 +1103,7 @@
     };
 
     function esc(v) {
+      if (v === null || v === undefined) return "";
       return String(v)
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
@@ -1067,10 +1112,19 @@
         .replaceAll("'", "&#39;");
     }
 
+    function provStats(sc) {
+      const list = sc.provenance || [];
+      const changed = list.filter((p) => p.changed);
+      const typeOnly = list.filter((p) => !p.changed && p.oldT && p.newT && p.oldT !== p.newT);
+      const cells = sc.matchedRows * changed.length;
+      return { list, changed, typeOnly, cells };
+    }
+
     function applyTheme() {
       document.documentElement.setAttribute("data-theme", state.theme);
       const btn = document.getElementById("theme-toggle");
       btn.textContent = state.theme === "dark" ? "Theme: Dark" : "Theme: Light";
+      btn.setAttribute("aria-pressed", String(state.theme === "dark"));
     }
 
     function getScenario() {
@@ -1079,12 +1133,15 @@
 
     function renderScenarioBar() {
       const bar = document.getElementById("scenario-bar");
-      bar.innerHTML = SCENARIOS.map((s) => `
-        <button type="button" class="scenario-btn ${s.id === state.scenarioId ? "active" : ""}" data-sid="${esc(s.id)}">
-          <span class="dot ${esc(s.dot)}"></span>
-          <span>${esc(s.label)}</span>
-        </button>
-      `).join("");
+      bar.innerHTML = SCENARIOS.map((s) => {
+        const active = s.id === state.scenarioId;
+        return `
+          <button type="button" class="scenario-btn ${active ? "active" : ""}" data-sid="${esc(s.id)}" aria-pressed="${active}">
+            <span class="dot ${esc(s.dot)}"></span>
+            <span>${esc(s.label)}</span>
+          </button>
+        `;
+      }).join("");
       bar.querySelectorAll("button").forEach((b) => {
         b.addEventListener("click", () => {
           state.scenarioId = b.dataset.sid;
@@ -1103,11 +1160,17 @@
           <div class="metric-value">${esc(m.value)}</div>
         </div>
       `).join("");
-      const provNote = sc.matchedRows > 0
-        ? (state.hideProvenance
-            ? `${sc.matchedRows * 4} provenance cells suppressed`
-            : `Showing 4 run-stamp cols (${sc.matchedRows * 4} cells)`)
-        : "No matched rows";
+
+      const ps = provStats(sc);
+      let provNote;
+      if (sc.matchedRows > 0) {
+        const typeSuffix = ps.typeOnly.length > 0 ? `, +${ps.typeOnly.length} type-only` : "";
+        provNote = state.hideProvenance
+          ? `${ps.changed.length} changed provenance cols suppressed (${ps.cells} cells${typeSuffix})`
+          : `Showing ${ps.changed.length} changed / ${ps.list.length} provenance cols (${ps.cells} cells${typeSuffix})`;
+      } else {
+        provNote = sc.noMatchNote || "No matched rows";
+      }
 
       el.innerHTML = `
         <div class="card-body">
@@ -1141,17 +1204,24 @@
     }
 
     function renderBand2(sc) {
-      document.getElementById("band2-meta").textContent = sc.dictStatus;
+      document.getElementById("band2-meta").textContent = sc.dictStatus || "";
       const body = document.getElementById("band2-body");
       const structRows = sc.structure.map(([k, v]) => `
         <li><span class="kv-key">${esc(k)}</span><span class="kv-val">${esc(v)}</span></li>
       `).join("");
 
+      const revHtml = sc.revisionsSummary ? `
+        <div class="subcard">
+          <div class="subcard-head"><h3>Revisions &amp; Release Assessment</h3></div>
+          <p style="margin:0;font-size:13px;">${esc(sc.revisionsSummary)}</p>
+        </div>
+      ` : "";
+
       const standingHtml = sc.standingDefect ? `
         <div class="subcard full-span">
           <div class="subcard-head">
             <h3>Standing Known Defects &amp; Phase 2 Reconciliation</h3>
-            <button id="standing-btn" class="collapse-toggle" type="button">
+            <button id="standing-btn" class="collapse-toggle" type="button" aria-expanded="${state.showStanding}">
               ${state.showStanding ? "Hide standing defect" : "Show standing defect (1 collapsed)"}
             </button>
           </div>
@@ -1183,10 +1253,7 @@
             <div class="subcard-head"><h3>Structure, Pins &amp; Contract</h3></div>
             <ul class="kv-list">${structRows}</ul>
           </div>
-          <div class="subcard">
-            <div class="subcard-head"><h3>Revisions &amp; Release Assessment</h3></div>
-            <p style="margin:0;font-size:13px;">${esc(sc.revisionsSummary)}</p>
-          </div>
+          ${revHtml}
           ${rebaseHtml}
           ${standingHtml}
         </div>
@@ -1209,9 +1276,10 @@
         { id: "cli", label: "CLI & Dict Trace" }
       ];
       const tabBar = document.getElementById("band3-tabs");
-      tabBar.innerHTML = tabs.map((t) => `
-        <button type="button" class="tab-btn ${state.tab === t.id ? "active" : ""}" data-tab="${esc(t.id)}">${esc(t.label)}</button>
-      `).join("");
+      tabBar.innerHTML = tabs.map((t) => {
+        const selected = state.tab === t.id;
+        return `<button type="button" id="tab-${esc(t.id)}" role="tab" aria-selected="${selected}" aria-controls="band3-body" class="tab-btn ${selected ? "active" : ""}" data-tab="${esc(t.id)}">${esc(t.label)}</button>`;
+      }).join("");
       tabBar.querySelectorAll("button").forEach((b) => {
         b.addEventListener("click", () => {
           state.tab = b.dataset.tab;
@@ -1219,19 +1287,31 @@
         });
       });
 
-      document.querySelectorAll("#side-seg button").forEach((b) => {
-        b.classList.toggle("active", b.dataset.side === state.side);
+      const sideSeg = document.getElementById("side-seg");
+      const filterSeg = document.getElementById("filter-seg");
+      sideSeg.classList.toggle("hidden", state.tab !== "rows");
+      filterSeg.classList.toggle("hidden", state.tab !== "cells" && state.tab !== "schema");
+
+      sideSeg.querySelectorAll("button").forEach((b) => {
+        const active = b.dataset.side === state.side;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
       });
-      document.querySelectorAll("#filter-seg button").forEach((b) => {
-        b.classList.toggle("active", b.dataset.filter === state.filter);
+      filterSeg.querySelectorAll("button").forEach((b) => {
+        const active = b.dataset.filter === state.filter;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
       });
 
       const body = document.getElementById("band3-body");
+      body.setAttribute("aria-labelledby", `tab-${state.tab}`);
+
+      const ps = provStats(sc);
       const provBanner = sc.matchedRows > 0 ? `
         <div class="info-bar">
           <span>${state.hideProvenance
-            ? "Run-instance provenance columns (<code>fetched_at_utc</code>, <code>raw_record_seq</code>, <code>raw_sha256</code>, <code>run_id</code>) are projected out by default."
-            : "<strong>Unfiltered mode:</strong> showing 4 per-run provenance columns that change on every live fetch."}</span>
+            ? `Projected out ${ps.list.length} run-instance provenance cols (${ps.changed.length} value-changed across ${sc.matchedRows} rows = ${ps.cells} cells hidden).`
+            : `<strong>Unfiltered mode:</strong> showing ${ps.changed.length} value-changed and ${ps.list.length - ps.changed.length} unchanged/type-only provenance cols across ${sc.matchedRows} matched rows.`}</span>
           <span class="mono">key: (agency_id, dataflow_id, dataflow_version, series_key, time_period)</span>
         </div>
       ` : "";
@@ -1239,14 +1319,28 @@
       if (state.tab === "cells") {
         let rows = [...sc.cells];
         if (!state.hideProvenance && sc.matchedRows > 0) {
-          rows = rows.concat(PROVENANCE_COLS.map((p) => ({
-            key: `ALL ${sc.matchedRows} MATCHED ROWS`,
-            col: p.col,
-            oldV: p.oldVal,
-            newV: p.newVal,
-            delta: "run-instance provenance churn",
-            kind: "edit"
-          })));
+          for (const p of ps.list) {
+            if (p.changed) {
+              rows.push({
+                key: `ALL ${sc.matchedRows} MATCHED ROWS`,
+                col: p.col,
+                oldV: p.oldVal,
+                newV: p.newVal,
+                delta: `run-instance provenance churn (${sc.matchedRows} rows)`,
+                kind: "edit"
+              });
+            } else if (state.filter === "all") {
+              const isRetype = Boolean(p.oldT && p.newT && p.oldT !== p.newT);
+              rows.push({
+                key: `ALL ${sc.matchedRows} MATCHED ROWS`,
+                col: p.col,
+                oldV: p.oldVal,
+                newV: p.newVal,
+                delta: isRetype ? `provenance type-only (${p.oldT} -> ${p.newT})` : "unchanged (projected provenance)",
+                kind: isRetype ? "retype" : "muted"
+              });
+            }
+          }
         }
         if (state.filter === "all") {
           rows = rows.concat(sc.contextCells);
@@ -1255,6 +1349,7 @@
           body.innerHTML = `${provBanner}<p style="margin:0;color:var(--text-muted);">No changed cells to display under current filter.</p>`;
           return;
         }
+        const noteHtml = sc.cellsNote ? `<p class="table-note">${esc(sc.cellsNote)}</p>` : "";
         body.innerHTML = `${provBanner}
           <div class="table-wrap">
             <table>
@@ -1279,18 +1374,25 @@
                 `).join("")}
               </tbody>
             </table>
-          </div>`;
+          </div>${noteHtml}`;
       } else if (state.tab === "schema") {
         let sRows = [...sc.schema];
         if (!state.hideProvenance && sc.matchedRows > 0) {
-          sRows = sRows.concat(PROVENANCE_COLS.map((p) => ({
-            col: p.col,
-            key: false,
-            oldT: "Utf8",
-            newT: "Utf8",
-            status: `churn (${sc.matchedRows} rows)`,
-            basis: "provenance"
-          })));
+          sRows = sRows.concat(ps.list.map((p) => {
+            const oldT = p.oldT || "Utf8";
+            const newT = p.newT || "Utf8";
+            const status = p.changed
+              ? `churn (${sc.matchedRows} rows)`
+              : (oldT !== newT ? "type-only (provenance)" : "unchanged (projected)");
+            return { col: p.col, key: false, oldT, newT, status, basis: "provenance" };
+          }));
+        }
+        if (state.filter === "changed") {
+          sRows = sRows.filter((r) => !String(r.status).startsWith("unchanged"));
+        }
+        if (sRows.length === 0) {
+          body.innerHTML = `${provBanner}<p style="margin:0;color:var(--text-muted);">No schema changes under current filter. Switch to "+ context / unchanged" to inspect all aligned columns.</p>`;
+          return;
         }
         body.innerHTML = `${provBanner}
           <div class="table-wrap">
@@ -1325,6 +1427,7 @@
           return;
         }
         const showingOld = state.side === "old";
+        const noteHtml = sc.rowsNote ? `<p class="table-note">${esc(sc.rowsNote)}</p>` : "";
         body.innerHTML = `${provBanner}
           <div class="table-wrap">
             <table>
@@ -1347,7 +1450,7 @@
                 `).join("")}
               </tbody>
             </table>
-          </div>`;
+          </div>${noteHtml}`;
       } else {
         const cliLines = state.hideProvenance ? sc.cliProjected : sc.cliUnfiltered;
         body.innerHTML = `${provBanner}
