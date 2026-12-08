@@ -19,6 +19,7 @@ from absdataapi.snapshots import (
     DICT_FILE,
     diff_snapshots,
     list_snapshots,
+    per_pull_columns,
     read_parquet,
     snapshot_run,
 )
@@ -199,9 +200,22 @@ def test_second_snapshot_validates_against_previous_dict_and_diffs_a_revision(
     (edit,) = d.table.row_edits
     assert edit.keys == [(ORIGINAL_KEY, REVISED_PERIOD)]
     assert set(edit.columns) == {"obs_value"}
-    # Retrieval time and run id live in `details`; the content hash in `version`.
+    # Retrieval time and run id live in `details`; the data hash in `version` moves
+    # because a value was revised.
     assert {k for k, _, _ in d.dicts.dataset} == {"details", "version"}
     assert "## Changed values: obs_value (1 rows)" in d.report
+
+
+def test_identical_data_keeps_the_dict_version(config: Config, tmp_path: Path) -> None:
+    out, snaps = tmp_path / "out", tmp_path / "snaps"
+    for _ in range(2):
+        run_id = _published(config, out, tmp_path, FakeTransport())
+        last = snapshot_run(config, "cpi-monthly", out, run_id, snaps)
+    old, new = list_snapshots(snaps, config.dataflow("cpi-monthly"))
+    d = diff_snapshots(old, new, per_pull_columns(config))
+    assert d.table.unchanged
+    assert [k for k, _, _ in d.dicts.dataset] == ["details"]
+    assert last.meta["data"]["data_hash_excludes"] == list(IGNORE)
 
 
 def test_cli_run_with_snapshot_then_validate_and_diff(

@@ -11,7 +11,7 @@ from absdataapi.config import Config, load_config
 from absdataapi.fetch import HttpxTransport
 from absdataapi.pipeline import PUBLISHED, regenerate, run_live
 from absdataapi.revisions import StoreSchemaError, migrate_store
-from absdataapi.snapshots import diff_snapshots, read_parquet, snapshot_run
+from absdataapi.snapshots import diff_snapshots, per_pull_columns, read_parquet, snapshot_run
 
 EXIT = {PUBLISHED: 0, "unresolved": 3, "quarantined": 2}
 
@@ -149,7 +149,7 @@ def _snapshot(
 
 
 def _diff(config: Config, old: Path, new: Path, report: Path | None) -> int:
-    result = diff_snapshots(old, new, config.non_deterministic_fields + VOLATILE_PER_PULL)
+    result = diff_snapshots(old, new, per_pull_columns(config))
     for line in result.table.lines() + result.dicts.lines():
         print(f"> {line}")
     for problem in result.validation:
@@ -158,12 +158,6 @@ def _diff(config: Config, old: Path, new: Path, report: Path | None) -> int:
         report.write_text(result.report, encoding="utf-8")
         print(f"report={report}")
     return 0
-
-
-# Provenance columns that differ on every pull by construction (fetch time, raw response
-# identity); excluded from value comparison in a diff, together with config's
-# non-deterministic fields.
-VOLATILE_PER_PULL = ("fetched_at_utc", "raw_record_seq", "raw_sha256")
 
 
 if __name__ == "__main__":

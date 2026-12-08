@@ -27,12 +27,21 @@ from absdataapi import datadict, datadiff
 from absdataapi.config import Config, DataflowConfig
 from absdataapi.fetch import RawSnapshot
 from absdataapi.pipeline import PUBLISHED, stem_for
+from absdataapi.store import content_hash
 from absdataapi.structure import parse_dsd
 
 DATA_FILE = "data.parquet"
 DICT_FILE = "data-dict.yaml"
 META_FILE = "meta.json"
 SNAPSHOT_VERSION = 1
+# Provenance columns that differ on every pull by construction (fetch time, raw response
+# identity). With config's non-deterministic fields they are left out of the dictionary's
+# data `version` hash and out of value comparison in a diff.
+VOLATILE_PER_PULL = ("fetched_at_utc", "raw_record_seq", "raw_sha256")
+
+
+def per_pull_columns(config: Config) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(config.non_deterministic_fields + VOLATILE_PER_PULL))
 
 
 def _sha256(path: Path) -> str:
@@ -87,7 +96,14 @@ def snapshot_run(
     parquet = Path(manifest["outputs"]["files"]["parquet"]["path"])
     columns, rows, types = read_parquet(parquet)
 
-    doc = datadict.generate(body, dsd, rows, columns, manifest, source_parquet=DATA_FILE)
+    data_hash = content_hash(
+        [{c: "" if v is None else str(v) for c, v in r.items()} for r in rows],
+        columns,
+        per_pull_columns(config),
+    )
+    doc = datadict.generate(
+        body, dsd, rows, columns, manifest, source_parquet=DATA_FILE, data_hash=data_hash
+    )
     previous = list_snapshots(data_dir, flow)
     prev = previous[-1] if previous else None
     target = flow_dir(data_dir, flow) / run_id
@@ -125,6 +141,8 @@ def snapshot_run(
             "columns": columns,
             "parquet_types": types,
             "content_hash": (manifest.get("outputs") or {}).get("content_hash"),
+            "data_hash": data_hash,
+            "data_hash_excludes": list(per_pull_columns(config)),
         },
         "dict": {"file": DICT_FILE, "sha256": _sha256(target / DICT_FILE)},
         "validation": {

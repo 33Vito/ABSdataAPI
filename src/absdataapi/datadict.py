@@ -10,7 +10,8 @@ Validation reuses data-dict's check codes for the checks implemented here:
 M01 type mismatch, M02 missing column, M03 undocumented column (warning),
 D01 nulls in a required column, D02 duplicate primary key, D04 value outside enum.
 Types are checked on the delivered strings (the pipeline stores every column as a
-string), not on the Parquet physical type.
+string), not on the Parquet physical type. An empty string counts as null here, because
+the pipeline writes "" for an absent value; the data-dict CLI treats "" as a value.
 """
 
 from __future__ import annotations
@@ -160,8 +161,13 @@ def generate(
     manifest: dict[str, Any],
     *,
     source_parquet: str = "data.parquet",
+    data_hash: str | None = None,
 ) -> dict[str, Any]:
-    """A data-dict.yaml document (as a mapping) for one published run."""
+    """A data-dict.yaml document (as a mapping) for one published run.
+
+    `data_hash` becomes the dictionary's `version.hash`; callers pass a hash that leaves
+    out per-pull provenance, so two pulls of identical data carry the same version.
+    """
     body = json.loads(structure_body).get("data") or {}
     concepts = _concepts(body)
     raw_comps = _components(body, dsd)
@@ -302,8 +308,8 @@ def generate(
         "details": "\n".join(details_lines) + "\n",
         "origin": "src/absdataapi/pipeline.py",
     }
-    if outputs.get("content_hash"):
-        doc["version"] = {"hash": str(outputs["content_hash"])[:12]}
+    if data_hash:
+        doc["version"] = {"hash": data_hash[:12]}
     doc["tables"] = [
         {"name": TABLE_NAME, "source": {"parquet": source_parquet}, "columns": ordered}
     ]
