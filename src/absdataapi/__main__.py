@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"regen_typed_sha256={rebuilt.regen_typed_sha256}")
     print(
         f"typed_view_equal={rebuilt.typed_view_equal} "
-        "(tables without the non-deterministic fields; None: a run has no typed file)"
+        "(tables without the non-deterministic fields; None: the live run has no typed file)"
     )
     print(f"live_config_sha256={rebuilt.live_config_sha256}")
     print(f"regen_config_sha256={rebuilt.regen_config_sha256}")

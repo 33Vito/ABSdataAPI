@@ -156,6 +156,29 @@ def test_regeneration_of_a_run_without_a_typed_view_still_compares(
     assert rebuilt.identical
 
 
+def test_regeneration_fails_when_the_live_typed_file_is_not_rebuilt(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    assert "typed_parquet" in live.manifest["outputs"]["files"]
+    monkeypatch.setattr(
+        pipeline, "publish_typed_view", lambda *_: {"status": "not_written", "error": "off"}
+    )
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
+    assert rebuilt.result.status == pipeline.PUBLISHED
+    assert rebuilt.content_hash_equal
+    assert rebuilt.typed_view_equal is False and not rebuilt.identical
+
+
+def test_regeneration_fails_when_the_live_typed_file_is_missing(
+    config: Config, tmp_path: Path
+) -> None:
+    live = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    Path(live.manifest["outputs"]["files"]["typed_parquet"]["path"]).unlink()
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
+    assert rebuilt.typed_view_equal is False and not rebuilt.identical
+
+
 def _older_run(config: Config, root: Path, monkeypatch: pytest.MonkeyPatch) -> RunResult:
     """A run as published before the typed view was an output: no typed file, no record."""
     result = run_live(config, "cpi-monthly", root, FakeTransport(), root)

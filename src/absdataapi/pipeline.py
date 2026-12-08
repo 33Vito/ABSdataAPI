@@ -610,7 +610,7 @@ class Regeneration:
     live_config_sha256: str | None
     live_typed_sha256: str | None = None
     # Typed views equal (schema and values) with the non-deterministic fields left out,
-    # as content_hash leaves them out; None when either run has no typed file.
+    # as content_hash leaves them out; None only when the live run has no typed file.
     typed_view_equal: bool | None = None
 
     @property
@@ -705,11 +705,17 @@ def regenerate(
             source_run_id=source_run_id,
         )
     live_typed, regen_typed = _typed_file(original), _typed_file(result.manifest)
+    # None only for a live run published before the typed view existed. A live run that
+    # recorded a typed file is compared: a missing live file or a rebuild that did not
+    # write one is a mismatch (False), not a skip.
     typed_equal: bool | None = None
-    if live_typed[0] is not None and regen_typed[0] is not None and live_typed[0].exists():
-        typed_equal = typed_views_equal(
-            live_typed[0], regen_typed[0], config.non_deterministic_fields
-        )
+    if live_typed[0] is not None:
+        if regen_typed[0] is None or not live_typed[0].exists():
+            typed_equal = False
+        else:
+            typed_equal = typed_views_equal(
+                live_typed[0], regen_typed[0], config.non_deterministic_fields
+            )
     return Regeneration(
         result=result,
         live_manifest_found=bool(original),
