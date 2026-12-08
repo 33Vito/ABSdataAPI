@@ -1,0 +1,694 @@
+# Mocked data-dict.yaml (v0.1.0) for ABSdataAPI — Consumer Price Index (Monthly)
+# Status: Proposed design prototype (not yet wired into runtime pipeline).
+# Schemas verified against src/absdataapi/store.py (row_columns, 37 cols),
+# src/absdataapi/revisions.py (store_columns, 16 cols), config/dataflows.yaml,
+# and tests/fixtures/cpi-structure.json on branch spec/multi-channel-ingestion @ 58f250b.
+
+$version: "0.1.0"
+$learn_more: https://data-dict.tidyverse.org/
+
+name: abs-cpi-monthly
+label: Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly
+version:
+  date: "2026-12-04"
+origin: src/absdataapi/pipeline.py
+
+description: >
+  Bounded monthly Consumer Price Index observations ingested from the Australian
+  Bureau of Statistics (ABS) SDMX 2.1 Data API (`ABS:CPI(2.0.0)`), paired with
+  the curated series catalog and append-only revision history. Codes are stored
+  as delivered; official labels are resolved from the exact codelist versions
+  referenced by the pinned Data Structure Definition (DSD).
+
+details: >
+  Operational API pins, request bounds, and probe locators live in
+  `config/dataflows.yaml` (`cpi-monthly`) and `config/lineage.yaml`, not here.
+
+  Source & Licence (checked 2026-12-04, `docs/research/abs-data-licence.md`):
+  Creator: Australian Bureau of Statistics. Licence: CC BY 4.0
+  (<https://creativecommons.org/licenses/by/4.0/>), subject to ABS website
+  copyright exclusions; product-level API clearance not yet verified.
+
+  Modification notice: Retrieved from the ABS Data API in SDMX-CSV and reshaped
+  by ABSdataAPI: codes kept as delivered, labels resolved from pinned codelists,
+  observation values unchanged, and provenance/base-status columns appended.
+
+todo: |
+  - Confirm repository path and granularity convention with Tony (one file per dataflow under `config/dicts/` vs consolidated catalog).
+  - Decide whether Phase 2/3 emits typed Parquet (`obs_value_num: Decimal128`, `fetched_at_utc: Timestamp`, Arrow `null` for absent attributes) alongside Phase 1 all-string Parquet.
+
+tables:
+  - name: cpi_monthly_observations
+    label: CPI Monthly Observations (Published Run Snapshot)
+    description: >
+      Grain: one row per `(series_key, time_period)` within a single pinned
+      `ABS:CPI(2.0.0)` run snapshot. Population: currently configured headline
+      Original (`1.10001.10.50.M`) and Seasonally Adjusted Trimmed Mean
+      (`1.999902.20.50.M`) slices over `2024-04`..`2026-10` (31 months each in
+      live runs; 38 rows across `2024-04..2025-10` in offline fixtures).
+    details: >
+      Matches the exact 37-column schema emitted by `store.row_columns()` in
+      `src/absdataapi/store.py`. Every column in Phase 1 Parquet is written as
+      Arrow `Utf8` (`pa.string()`) with absent optional fields stored as empty
+      string `""` rather than `null`, so numeric and date columns below carry
+      `type: string` until a typed curated view exists. Run-instance provenance
+      (`fetched_at_utc`, `raw_record_seq`, `raw_sha256`, `run_id`) must be
+      projected out before comparing releases with `data-diff`.
+    origin: src/absdataapi/store.py
+    # Note: outputs/ is gitignored; glob resolves after running `absdataapi run cpi-monthly`.
+    source:
+      parquet: ../../../outputs/data/abs-cpi-2.0.0-m-*.parquet
+
+    constraints:
+      - assert: obs_value != '' OR obs_status = 'm'
+        description: >
+          Explicitly missing observations (`obs_status = 'm'`) may have blank
+          `obs_value`, never zero; populated rows require a non-empty value.
+      - assert: NOT (tsest = '10' AND time_period = '2025-09') OR obs_value = '100'
+        description: >
+          For Original (`TSEST=10`) series under `declared_base` (`BASE_PERIOD=25`),
+          the index must equal `100` in `2025-09`.
+      - assert: NOT (base_period_status = 'verified') OR base_period = '25'
+        description: >
+          A row marked `verified` must carry the declared base code `25`.
+
+    definitions:
+      - name: is_populated
+        label: Populated Observation
+        description: Excludes explicitly missing SDMX rows (`obs_status = 'm'`) and blank values.
+        expr: obs_value != '' AND obs_status != 'm'
+      - name: is_usable_for_base_comparison
+        label: Usable for Cross-Series Level Comparison
+        description: >
+          Excludes rows whose declared base period was contradicted and quarantined
+          (for example, the 18 monthly SA series anchored at `2024-04 = 100` while
+          carrying `BASE_PERIOD=25`).
+        expr: obs_value != '' AND base_period_status != 'quarantined'
+      - name: is_headline_original
+        label: All Groups CPI (Original)
+        description: Headline All groups CPI, Australia, Original (`1.10001.10.50.M`).
+        expr: index = '10001' AND tsest = '10'
+      - name: is_revised_by_abs
+        label: Flagged Revised by ABS
+        description: Rows carrying `OBS_STATUS=r` from the ABS API response.
+        expr: obs_status = 'r'
+
+    columns:
+      - name: agency_id
+        label: Agency ID
+        type: enum
+        values:
+          "ABS": Australian Bureau of Statistics
+        constraints: [primary_key]
+        description: SDMX maintenance agency identifier.
+
+      - name: dataflow_id
+        label: Dataflow ID
+        type: enum
+        values:
+          "CPI": Consumer Price Index
+        constraints: [primary_key]
+        description: SDMX dataflow identifier.
+
+      - name: dataflow_version
+        label: Dataflow Version
+        type: string
+        constraints: [primary_key]
+        description: >
+          Exact opaque dataflow version string pinned in `config/dataflows.yaml`.
+          Never parsed as semantic version and never auto-switched when ABS
+          publishes a newer version.
+        examples: ["2.0.0"]
+
+      - name: dataflow_name
+        label: Official Dataflow Name
+        type: string
+        constraints: [required]
+        description: Official dataflow name delivered by the pinned SDMX DSD response.
+        examples: ["Consumer Price Index (CPI)"]
+
+      - name: series_key
+        label: SDMX Series Key
+        type: string
+        constraints: [primary_key, foreign_key]
+        description: >
+          Dot-joined 5-dimension SDMX series key (`MEASURE.INDEX.TSEST.REGION.FREQ`).
+          Because the ABS Data API omits ABS Series IDs, this key plus
+          `(agency_id, dataflow_id, dataflow_version)` is the canonical series identity.
+        examples: ["1.10001.10.50.M", "1.999902.20.50.M"]
+
+      - name: measure
+        label: Measure Code
+        type: enum
+        values:
+          "1": Index numbers
+        constraints: [required]
+        description: SDMX dimension `MEASURE` code (`CL_CPI_MEASURES` v1.1.0).
+
+      - name: measure_label
+        label: Measure Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_CPI_MEASURES(1.1.0)`.
+        examples: ["Index numbers"]
+
+      - name: index
+        label: Index Code
+        type: enum
+        values:
+          "10001": All groups CPI
+          "999902": Trimmed Mean
+        constraints: [required]
+        description: SDMX dimension `INDEX` code (`CL_CPI_INDEX` v1.0.0, configured subset).
+
+      - name: index_label
+        label: Index Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_CPI_INDEX(1.0.0)`.
+        examples: ["All groups CPI", "Trimmed Mean"]
+
+      - name: tsest
+        label: Seasonal Adjustment Code
+        type: enum
+        values:
+          "10": Original
+          "20": Seasonally Adjusted
+        constraints: [required]
+        description: >
+          SDMX dimension `TSEST` code (`CL_TSEST` v1.0.0). Base-period equality at
+          `2025-09 = 100` holds only for `10` (Original); `20` (Seasonally Adjusted)
+          need not equal `100` in the base month.
+
+      - name: tsest_label
+        label: Seasonal Adjustment Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_TSEST(1.0.0)`.
+        examples: ["Original", "Seasonally Adjusted"]
+
+      - name: region
+        label: Region Code
+        type: enum
+        values:
+          "50": Australia
+        constraints: [required]
+        description: SDMX dimension `REGION` code (`CL_CPI_REGION` v1.1.0).
+
+      - name: region_label
+        label: Region Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_CPI_REGION(1.1.0)`.
+        examples: ["Australia"]
+
+      - name: freq
+        label: Frequency Code
+        type: enum
+        values:
+          "M": Monthly
+        constraints: [required]
+        description: SDMX dimension `FREQ` code (`CL_FREQ` v1.0.0).
+
+      - name: freq_label
+        label: Frequency Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_FREQ(1.0.0)`.
+        examples: ["Monthly"]
+
+      - name: time_period
+        label: Observation Period
+        type: string
+        constraints:
+          - primary_key
+          - assert: time_period SIMILAR TO '[0-9]{4}-[0-9]{2}'
+            description: Monthly CPI periods must follow `YYYY-MM`.
+        description: Observation reference month in SDMX `YYYY-MM` notation.
+        examples: ["2024-04", "2024-10", "2025-04", "2025-09", "2026-10"]
+
+      - name: obs_value
+        label: Observation Value (Raw String)
+        type: string
+        constraints: [required]
+        description: >
+          Index number delivered as an exact decimal string (never rounded or
+          coerced through IEEE-754 float in Phase 1). Empty string `""` when
+          `obs_status = 'm'`. Values are index numbers (`unit_measure = 'IN'`)
+          with no `UNIT_MULT` attribute on `CPI(2.0.0)`.
+        details: >
+          `1.10001.10.50.M` is anchored at `2025-09 = 100`. `1.999902.20.50.M`
+          equals `100` at `2024-04` and is flagged `base_period_status = quarantined`.
+        examples: ["96.4", "99.55", "100", "103.5896", "104.9511"]
+        todo: >
+          Phase 1 Parquet writes `obs_value` as `Utf8`; add a typed curated column
+          `obs_value_num` (`Decimal128`) in Phase 2/3 so `data-dict` can track
+          numeric `range` and histograms while keeping `obs_value` verbatim.
+
+      - name: unit_measure
+        label: Unit of Measure Code
+        type: enum
+        values:
+          "IN": Index Numbers
+        constraints: [required]
+        description: SDMX attribute `UNIT_MEASURE` (`CL_UNIT_MEASURE` v1.0.0).
+
+      - name: unit_measure_label
+        label: Unit of Measure Label
+        type: string
+        constraints: [required]
+        description: Verbatim display label resolved from `CL_UNIT_MEASURE(1.0.0)`.
+        examples: ["Index Numbers"]
+
+      - name: obs_status
+        label: Observation Status Code
+        type: string
+        constraints:
+          - required
+          - assert: obs_status = '' OR obs_status IN ('m', 'r')
+            description: Must be empty string or a valid `CL_OBS_STATUS(1.0.0)` code.
+        description: >
+          SDMX attribute `OBS_STATUS` (`CL_OBS_STATUS` v1.0.0: `'m'` = not
+          recorded, `'r'` = revised, `''` = normal unflagged observation).
+        examples: ["", "r", "m"]
+        todo: >
+          Phase 1 serializes absent attributes as `""`. Emit Arrow `null` when
+          absent so `obs_status` can become a clean `enum` (`{'m', 'r'}`).
+
+      - name: obs_status_label
+        label: Observation Status Label
+        type: string
+        constraints: [required]
+        description: Resolved label from `CL_OBS_STATUS(1.0.0)`, or `""` when `obs_status = ''`.
+        examples: ["", "revised", "not recorded"]
+
+      - name: decimals
+        label: Decimals Code
+        type: string
+        description: >
+          SDMX attribute `DECIMALS` referenced to `CL_DECIMALS(1.0.0)`. Populated
+          as `""` in `CPI(2.0.0)` (`CL_DECIMALS` carries 0 codes in the pinned
+          fixture snapshot).
+        examples: [""]
+
+      - name: decimals_label
+        label: Decimals Label
+        type: string
+        description: Resolved label for `decimals`; `""` in `CPI(2.0.0)`.
+        examples: [""]
+
+      - name: obs_comment
+        label: Observation Comment
+        type: string
+        description: Free-text SDMX attribute `OBS_COMMENT` (`""` when absent).
+        examples: [""]
+
+      - name: base_period
+        label: Declared Base Period Code
+        type: string
+        constraints:
+          - required
+          - assert: base_period = '' OR base_period IN ('12', '17', '25')
+            description: Must be `""` or one of the `CL_BASE_PERIOD(1.1.0)` codes.
+        description: >
+          SDMX attribute `BASE_PERIOD` as delivered by the API. Wait for
+          `base_period_status = 'verified'` before trusting this value: in
+          `CPI(2.0.0)`, `1.999902.20.50.M` carries `'25'` (`Sep 2025 = 100.0`)
+          even though its values equal `100` at `2024-04`.
+        examples: ["25", "17", "12"]
+        todo: |
+          - Unresolved upstream defect (`abs-series-continuity.md` §4 item 1): determine if ABS will fix `BASE_PERIOD=25` or the `2024-04=100` data values for the 18 monthly SA series.
+          - Unresolved codelist contradiction (`abs-series-continuity.md` §4 item 2): `CL_BASE_PERIOD` v1.1.0 vs v2.0.0 disagree on code `25`.
+
+      - name: base_period_label
+        label: Declared Base Period Label
+        type: string
+        constraints: [required]
+        description: >
+          Verbatim label from `CL_BASE_PERIOD(1.1.0)`, or `"not stated in API"`
+          when `base_period = ''`.
+        examples: ["Sep 2025 = 100.0", "not stated in API"]
+
+      - name: base_period_status
+        label: Base Period Verification Status
+        type: enum
+        values:
+          verified: API declared the base and Original observations equal 100 at that period
+          declared_only: API declared the base and no contradiction check failed, but adjustment type cannot confirm it from values
+          quarantined: Delivered base period was contradicted by observations or research defect records (keep value, do not trust base)
+          not_stated: API stated no base period
+        constraints: [required]
+        description: Outcome of the base-type invariant in `src/absdataapi/invariants.py`.
+
+      - name: base_period_note
+        label: Base Period Check Note
+        type: string
+        constraints: [required]
+        description: Human-readable reason explaining `base_period_status`.
+        examples:
+          - "equals 100 at declared base 2025-09"
+          - "notes record the base label as wrong"
+          - "base declared by the API; not contradicted by the observations"
+
+      - name: inferred_base_period
+        label: Inferred Base Period
+        type: string
+        description: >
+          Reference period inferred from observations (`fy_mean_100` or
+          `cvm_reference_year`), never written into `base_period`. Empty string
+          `""` for `declared_base` flows such as `CPI(2.0.0)`.
+        examples: ["", "FY 2011-12 = 100.0"]
+
+      - name: inferred_base_method
+        label: Inferred Base Method
+        type: string
+        description: Method used for `inferred_base_period` (`""` when not applicable).
+        examples: ["", "fy_mean_100", "cvm_reference_year"]
+
+      - name: inferred_base_check
+        label: Inferred Base Check Result
+        type: string
+        description: Outcome (`pass`, `fail`, or `""`) of the inferred-base check.
+        examples: ["", "pass", "fail"]
+
+      - name: vintage
+        label: Release Vintage
+        type: string
+        constraints: [required]
+        description: >
+          Official source release vintage when known, otherwise `"unknown"` (never
+          inferred from `fetched_at_utc`).
+        examples: ["unknown"]
+
+      - name: lineage_relation
+        label: Lineage Relation Warning
+        type: string
+        description: >
+          Non-spliced predecessor/successor link read from `config/lineage.yaml`
+          (for example `"new series"` on `1.999902.20.50.M`, or `""` when none).
+        examples: ["", "new series", "break from ABS:CPI_M(1.2.0) 1.10001.10.50.M"]
+
+      - name: fetched_at_utc
+        label: Fetch Timestamp (UTC)
+        type: string
+        constraints: [required]
+        description: >
+          UTC ISO-8601 timestamp when the raw HTTP response was captured. Run-instance
+          provenance: exclude when diffing release content with `data-diff`.
+        examples: ["2026-12-04T05:51:14.123456Z"]
+        todo: Emit Arrow `Timestamp(UTC)` in curated typed Parquet view.
+
+      - name: raw_record_seq
+        label: Raw Snapshot Sequence Number
+        type: string
+        constraints: [required]
+        description: >
+          Integer request sequence within the run's `RawSnapshot` index (stored as
+          string in Phase 1). Run-instance provenance: exclude from content diffs.
+        examples: ["3", "4"]
+
+      - name: raw_sha256
+        label: Raw Response SHA-256
+        type: string
+        constraints: [required]
+        description: >
+          SHA-256 hex digest of the raw HTTP response body for replay detection
+          and offline regeneration.
+        examples: ["9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a"]
+
+      - name: run_id
+        label: Pipeline Run ID
+        type: string
+        constraints: [required]
+        description: >
+          Unique identifier (`YYYYMMDDtHHMMSSz-hex6`) resolving to
+          `outputs/data/{stem}.manifest.json`. Excluded from deterministic content hash.
+        examples: ["20261204t055114z-642631"]
+
+  - name: cpi_series_catalog
+    label: CPI Series Catalog (Proposed Metadata View)
+    description: >
+      Grain: one row per configured `CPI(2.0.0)` series key. Population: all
+      configured series in `config/dataflows.yaml` (`cpi-monthly`). Proposed
+      curated export joining config bounds, base-invariant mode, and `config/lineage.yaml`
+      warnings so consumers can filter and inspect series before joining observations.
+    origin: config/dataflows.yaml
+
+    columns:
+      - name: series_key
+        label: SDMX Series Key
+        type: string
+        constraints: [primary_key]
+        description: Canonical 5-dimension SDMX series key within `ABS:CPI(2.0.0)`.
+        examples: ["1.10001.10.50.M", "1.999902.20.50.M"]
+
+      - name: role
+        label: Seasonal Adjustment Role
+        type: enum
+        values:
+          original: Unadjusted original series
+          seasonally_adjusted: Seasonally adjusted series
+        constraints: [required]
+        description: Analytical role declared in `config/dataflows.yaml`.
+
+      - name: description
+        label: Series Description
+        type: string
+        constraints: [required]
+        description: Human-readable series title summarizing dimension meanings.
+        examples:
+          - "Index numbers, All groups CPI, Original, Australia, Monthly"
+          - "Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly"
+
+      - name: start_period
+        label: Configured Start Period
+        type: string
+        constraints: [required]
+        description: Lower `startPeriod` bound configured for bounded fetches (`YYYY-MM`).
+        examples: ["2024-04"]
+
+      - name: end_period
+        label: Configured End Period
+        type: string
+        constraints: [required]
+        description: Upper `endPeriod` bound configured for bounded fetches (`YYYY-MM`).
+        examples: ["2026-10"]
+
+      - name: base_invariant_mode
+        label: Base Invariant Mode
+        type: enum
+        values:
+          declared_base: API states point-in-time base asserted on Original series
+          fy_mean_100: Financial-year 4-quarter mean equals 100
+          cvm_reference_year: Chain-volume sum equals current-price sum over reference FY
+          non_index: Non-index flow; no base assertion applies
+        constraints: [required]
+        description: Base-period verification rule configured for this dataflow.
+
+      - name: known_base_defect
+        label: Known Base Label Defect
+        type: boolean
+        description: >
+          True when research notes document a verified ABS `BASE_PERIOD` labelling
+          error on this key (`1.999902.20.50.M`).
+
+      - name: lineage_note
+        label: Lineage Note
+        type: string
+        description: >
+          Summary of any predecessor/successor link in `config/lineage.yaml`
+          (read-only warning; series are never spliced).
+        examples: ["", "Starts 2024-04; data equal 100 at 2024-04"]
+
+  - name: cpi_revision_history
+    label: CPI Append-Only Revision Store
+    description: >
+      Grain: one row per distinct `(agency_id, dataflow_id, dataflow_version,
+      series_key, time_period, run_id)` change event written by `RevisionStore`.
+      Population: every `new`, value `revision`, `metadata` revision, and
+      `metadata_baseline` row appended across live runs (`outputs/store/observations.csv`;
+      replays add zero rows).
+    details: >
+      Matches the exact 16-column schema in `revisions.store_columns()`
+      (`src/absdataapi/revisions.py`) using `tracked_metadata_attributes`
+      `[UNIT_MEASURE, UNIT_MULT, DECIMALS, OBS_COMMENT, BASE_PERIOD]`. Values are
+      never overwritten in place; re-running an unchanged snapshot adds zero rows.
+    origin: src/absdataapi/revisions.py
+
+    columns:
+      - name: agency_id
+        label: Agency ID
+        type: enum
+        values:
+          "ABS": Australian Bureau of Statistics
+        constraints: [primary_key]
+        description: SDMX agency component of series identity.
+
+      - name: dataflow_id
+        label: Dataflow ID
+        type: string
+        constraints: [primary_key]
+        description: SDMX dataflow identifier (`observations.csv` stores all Phase 1 flows).
+        examples: ["CPI", "CPI_Q", "LF", "ANA_AGG", "WPI"]
+
+      - name: dataflow_version
+        label: Dataflow Version
+        type: string
+        constraints: [primary_key]
+        description: Exact pinned dataflow version string.
+        examples: ["2.0.0", "1.0.0", "1.2.0"]
+
+      - name: series_key
+        label: SDMX Series Key
+        type: string
+        constraints: [primary_key, foreign_key]
+        description: Full SDMX series key; links to `cpi_series_catalog.series_key` for CPI rows.
+        examples: ["1.10001.10.50.M", "1.999902.20.50.M"]
+
+      - name: time_period
+        label: Observation Period
+        type: string
+        constraints: [primary_key]
+        description: Observation reference period (`YYYY-MM` or `YYYY-QN`).
+        examples: ["2024-04", "2025-09", "2026-10"]
+
+      - name: obs_value
+        label: Observation Value (Raw String)
+        type: string
+        constraints: [required]
+        description: Delivered `OBS_VALUE` string at the time of `run_id`.
+        examples: ["96.4", "100", "104.91", "108.917"]
+
+      - name: obs_status
+        label: Observation Status Code
+        type: string
+        constraints: [required]
+        description: Delivered `OBS_STATUS` string (`""`, `"m"`, or `"r"`).
+        examples: ["", "r", "m"]
+
+      - name: unit_measure
+        label: Tracked Unit Measure
+        type: string
+        constraints: [required]
+        description: Tracked SDMX attribute `UNIT_MEASURE` (`""` if absent in DSD).
+        examples: ["IN", "PCT", "AUD"]
+
+      - name: unit_mult
+        label: Tracked Unit Multiplier
+        type: string
+        constraints: [required]
+        description: >
+          Tracked SDMX attribute `UNIT_MULT` (`""` in `CPI(2.0.0)` because the DSD
+          lacks `UNIT_MULT`; populated in `LF` and `ANA_AGG`).
+        examples: ["", "0", "3", "6"]
+
+      - name: decimals
+        label: Tracked Decimals
+        type: string
+        constraints: [required]
+        description: Tracked SDMX attribute `DECIMALS` (`""` in `CPI(2.0.0)`).
+        examples: ["", "1"]
+
+      - name: obs_comment
+        label: Tracked Observation Comment
+        type: string
+        constraints: [required]
+        description: Tracked SDMX attribute `OBS_COMMENT` (`""` when absent).
+        examples: [""]
+
+      - name: base_period
+        label: Tracked Base Period
+        type: string
+        constraints: [required]
+        description: Tracked SDMX attribute `BASE_PERIOD` (`""` if absent in DSD).
+        examples: ["25", ""]
+
+      - name: fetched_at_utc
+        label: Fetch Timestamp (UTC)
+        type: string
+        constraints: [required]
+        description: UTC ISO-8601 timestamp recorded when this revision row was fetched.
+        examples: ["2026-12-04T05:51:14.123456Z"]
+
+      - name: raw_sha256
+        label: Raw Response SHA-256
+        type: string
+        constraints: [required]
+        description: SHA-256 hex digest of the raw response; identical hash on latest row counts as a replay.
+        examples: ["9c35c29dbf708b0304175ef52ac9c67140ec09b63e6cd6dbdefb48e4686fc71a"]
+
+      - name: run_id
+        label: Pipeline Run ID
+        type: string
+        constraints: [primary_key]
+        description: Run identifier (`YYYYMMDDtHHMMSSz-hex6`) that appended this revision row.
+        examples: ["20261204t055114z-642631"]
+
+      - name: revision_kind
+        label: Revision Classification
+        type: enum
+        values:
+          new: First observed value for this (identity, time_period)
+          revision: Value or obs_status changed relative to latest stored row
+          metadata: Value and status unchanged, but one or more tracked SDMX attributes changed
+          metadata_baseline: One-time upgrade capturing tracked attributes absent from a legacy store segment
+        constraints: [required]
+        description: >
+          Classification emitted by `RevisionStore.apply()`. Rebase detection inspects
+          `revision` rows only (`>50%` of stored periods shifting at near-constant ratio).
+
+relationships:
+  - join: cpi_monthly_observations.series_key = cpi_series_catalog.series_key
+    cardinality: many-to-one
+    description: >
+      Attaches series-level role, configured fetch bounds, base-invariant mode,
+      and non-spliced lineage notes to each monthly CPI observation.
+
+  - join: cpi_revision_history.series_key = cpi_series_catalog.series_key
+    cardinality: many-to-one
+    description: >
+      Links append-only CPI revision events to their configured series catalog entry
+      (scoped to `dataflow_id = 'CPI'` when reading the multi-flow store).
+
+glossary:
+  series identity: >
+    The 4-part tuple `(agency_id, dataflow_id, dataflow_version, series_key)`.
+    Values are compared for revisions only within one identity and never across
+    dataflow versions or distinct dataflows.
+  dataflow version: >
+    An opaque SDMX structure version string (such as `2.0.0` for `CPI` or `1.1`
+    for `LABOUR_ACCT_Q`). A dataflow version is not a release vintage: ABS can
+    revise historical observations or roll a CVM base year in place under an
+    unchanged version string.
+  release vintage: >
+    The specific ABS release edition behind an extract. Stored as `"unknown"` when
+    the SDMX response omits vintage metadata; never inferred from `fetched_at_utc`.
+  base_period_status: >
+    Pipeline verdict on the API-declared base period: `verified` (Original index
+    equals 100 at declared period), `declared_only` (SA/Trend cannot be confirmed
+    by =100 alone, no contradiction found), `quarantined` (contradicted by data or
+    research records), or `not_stated` (API states no base).
+  inferred_base_period: >
+    Reference period derived empirically from observations (such as 4-quarter FY
+    mean = 100 in `CPI_Q`/`WPI` or Original `sum(M1.GPM) == sum(M3.GPM)` in
+    `ANA_AGG`), stored separately and never written into `BASE_PERIOD`.
+  in-place rebase: >
+    A silent rescaling of historical values under an unchanged `dataflow_version`
+    (for example `ANA_AGG(1.0.0)` rolling its chain-volume reference year annually).
+    Flagged with `rebase_suspected` when >50% of stored periods revise at a
+    near-constant ratio; rows remain ordinary revisions and are never spliced.
+  OBS_STATUS=m: >
+    SDMX missing-observation marker (`not recorded`). Counted separately in
+    completeness checks and never coerced to `0` or `"0"`.
+  chain volume measure (CVM): >
+    Real dollar series in `ANA_AGG` (`MEASURE=M1`) re-referenced annually so that
+    Original chain-volume dollars equal current-price dollars (`MEASURE=M3`) over
+    the active financial reference year.
+  reconciliation class: >
+    Decision taxonomy (`A1`–`A9` harmless differences vs `B1`–`B6` comparability
+    defects) defined in `docs/research/published-table-reconciliation.md` §6.
+    Unclassified findings block publication.
+  lineage link (non-spliced): >
+    A documented predecessor/successor relation in `config/lineage.yaml` (`rebase`,
+    `break`, `replacement`, `new series`). Used strictly to warn and label;
+    ABSdataAPI never automatically splices across series breaks.

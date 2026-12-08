@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ABSdataAPI — Release &amp; Refresh Diff Report (Mockup)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f6;
+      --border: #d8dee6;
+      --border-strong: #b9c2cf;
+      --text: #151b23;
+      --text-muted: #59636e;
+      --text-faint: #77818d;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --green: #1a7f37;
+      --green-bg: #dafbe1;
+      --green-border: #82e596;
+      --amber: #9a6700;
+      --amber-bg: #fff8c5;
+      --amber-border: #eac54f;
+      --red: #cf222e;
+      --red-bg: #ffebe9;
+      --red-border: #ff8182;
+      --blue: #0969da;
+      --blue-bg: #ddf4ff;
+      --blue-border: #54aeff;
+      --purple: #8250df;
+      --purple-bg: #fbefff;
+      --purple-border: #c297ff;
+      --teal: #0e7490;
+      --teal-bg: #e0f7fa;
+      --teal-border: #67e8f9;
+      --neutral: #4b5563;
+      --neutral-bg: #eceff3;
+      --neutral-border: #cbd5e1;
+      --code-bg: #f3f5f8;
+      --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --mono: "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1c222b;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #e6edf3;
+      --text-muted: #9da7b3;
+      --text-faint: #7d8590;
+      --accent: #58a6ff;
+      --accent-soft: rgba(56, 139, 253, 0.16);
+      --green: #3fb950;
+      --green-bg: rgba(46, 160, 67, 0.16);
+      --green-border: rgba(63, 185, 80, 0.45);
+      --amber: #d29922;
+      --amber-bg: rgba(187, 128, 9, 0.18);
+      --amber-border: rgba(210, 153, 34, 0.45);
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.16);
+      --red-border: rgba(248, 81, 73, 0.45);
+      --blue: #58a6ff;
+      --blue-bg: rgba(56, 139, 253, 0.16);
+      --blue-border: rgba(88, 166, 255, 0.45);
+      --purple: #bc8cff;
+      --purple-bg: rgba(163, 113, 247, 0.16);
+      --purple-border: rgba(188, 140, 255, 0.45);
+      --teal: #38bdf8;
+      --teal-bg: rgba(14, 116, 144, 0.22);
+      --teal-border: rgba(56, 189, 248, 0.45);
+      --neutral: #9ca3af;
+      --neutral-bg: rgba(110, 118, 129, 0.18);
+      --neutral-border: rgba(139, 148, 158, 0.35);
+      --code-bg: #0f141a;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .mock-pill {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      background: var(--surface);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 550;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow);
+    }
+
+    .btn:hover { border-color: var(--border-strong); background: var(--surface-alt); }
+    .btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Scenario Switcher */
+    .scenarios {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+      padding: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .scenario-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 550;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .scenario-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .scenario-btn.active {
+      background: var(--surface-alt);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+    .dot.warn { background: var(--amber); }
+    .dot.blocked { background: var(--red); }
+    .dot.retype { background: var(--teal); }
+    .dot.pending { background: var(--blue); }
+    .dot.neutral { background: var(--neutral); }
+    .dot.restricted { background: var(--purple); }
+    .dot.ready { background: var(--green); }
+
+    /* Band Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .card-body { padding: 16px; }
+
+    /* Band 1 Verdict */
+    .verdict-banner {
+      border-left: 4px solid var(--border-strong);
+    }
+    .verdict-banner.tone-warn { border-left-color: var(--amber); }
+    .verdict-banner.tone-blocked { border-left-color: var(--red); }
+    .verdict-banner.tone-retype { border-left-color: var(--teal); }
+    .verdict-banner.tone-pending { border-left-color: var(--blue); }
+    .verdict-banner.tone-neutral { border-left-color: var(--neutral); }
+    .verdict-banner.tone-restricted { border-left-color: var(--purple); }
+    .verdict-banner.tone-ready { border-left-color: var(--green); }
+
+    .verdict-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .badge.tone-ready { color: var(--green); background: var(--green-bg); border-color: var(--green-border); }
+    .badge.tone-warn { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-border); }
+    .badge.tone-blocked { color: var(--red); background: var(--red-bg); border-color: var(--red-border); }
+    .badge.tone-retype { color: var(--teal); background: var(--teal-bg); border-color: var(--teal-border); }
+    .badge.tone-pending { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-border); }
+    .badge.tone-neutral { color: var(--neutral); background: var(--neutral-bg); border-color: var(--neutral-border); }
+    .badge.tone-restricted { color: var(--purple); background: var(--purple-bg); border-color: var(--purple-border); }
+
+    .dataset-heading {
+      font-size: 17px;
+      font-weight: 650;
+      margin: 6px 0 4px;
+    }
+
+    .run-meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-value {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .plain-copy {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .copy-col h3 {
+      margin: 0 0 4px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .copy-col p, .copy-col ol {
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .copy-col ol { padding-left: 18px; }
+
+    /* Band 2 Domain Summary */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .subcard {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--surface);
+    }
+
+    .subcard.full-span { grid-column: 1 / -1; }
+
+    .subcard-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .subcard-head h3 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 650;
+    }
+
+    .kv-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12.5px;
+    }
+
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .kv-list li:last-child { border-bottom: none; }
+    .kv-key { color: var(--text-muted); }
+    .kv-val { font-family: var(--mono); text-align: right; }
+
+    .collapse-toggle {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .standing-box {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      font-size: 12.5px;
+    }
+
+    .rebase-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--red-border);
+      background: var(--red-bg);
+      font-size: 13px;
+    }
+
+    /* Band 3 Evidence */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { background: var(--surface); color: var(--text); }
+    .tab-btn.active {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .seg-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .seg button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      cursor: pointer;
+    }
+
+    .seg button.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 650;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      background: var(--surface);
+      z-index: 1;
+      border-right: 1px solid var(--border);
+    }
+    th.sticky-col { background: var(--surface-alt); z-index: 2; }
+
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .swatch.add { background: var(--green); }
+    .swatch.edit { background: var(--amber); }
+    .swatch.drop { background: var(--red); }
+    .swatch.retype { background: var(--teal); }
+    .swatch.muted { background: var(--border-strong); }
+
+    .cell-old { color: var(--red); background: var(--red-bg); padding: 1px 5px; border-radius: 4px; }
+    .cell-new { color: var(--green); background: var(--green-bg); padding: 1px 5px; border-radius: 4px; }
+    .cell-masked { color: var(--purple); background: var(--purple-bg); padding: 1px 6px; border-radius: 4px; }
+
+    .pill-mini {
+      display: inline-block;
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+    }
+
+    pre.cli-box {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .info-bar {
+      padding: 8px 12px;
+      border-radius: 7px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .footer {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--text-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 768px) {
+      .app { padding: 12px 12px 32px; }
+      .plain-copy { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .kv-list li { flex-direction: column; gap: 2px; }
+      .kv-val { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>ABSdataAPI Release &amp; Refresh Diff Report</h1>
+        <span class="mock-pill">Mocked Interactive Prototype</span>
+      </div>
+      <div class="top-actions">
+        <button id="prov-toggle" class="btn active" type="button" aria-pressed="true">
+          Hide run provenance (4 cols)
+        </button>
+        <button id="theme-toggle" class="btn" type="button">
+          Theme: Light
+        </button>
+      </div>
+    </header>
+
+    <nav id="scenario-bar" class="scenarios" aria-label="Diff scenarios"></nav>
+
+    <!-- BAND 1: VERDICT & ACTION -->
+    <section id="band1" class="card verdict-banner"></section>
+
+    <!-- BAND 2: ABS DOMAIN SUMMARY -->
+    <section id="band2" class="card">
+      <div class="card-header">
+        <h2 class="card-title">Band 2 — ABS Domain Summary</h2>
+        <span id="band2-meta" class="mono" style="font-size:12px;color:var(--text-muted);"></span>
+      </div>
+      <div id="band2-body" class="card-body"></div>
+    </section>
+
+    <!-- BAND 3: RAW DATA-DIFF EVIDENCE -->
+    <section id="band3" class="card">
+      <div class="card-header toolbar">
+        <div id="band3-tabs" class="tabs" role="tablist"></div>
+        <div class="seg-controls">
+          <div id="side-seg" class="seg" role="group" aria-label="Displayed side">
+            <button type="button" data-side="old">old</button>
+            <button type="button" data-side="new" class="active">new</button>
+          </div>
+          <div id="filter-seg" class="seg" role="group" aria-label="Row filter">
+            <button type="button" data-filter="changed" class="active">changed only</button>
+            <button type="button" data-filter="all">+ context / unchanged</button>
+          </div>
+        </div>
+      </div>
+      <div id="band3-body" class="card-body"></div>
+    </section>
+
+    <footer class="footer">
+      <span>[Mocked UI design prototype — static fixture &amp; scenario data; see <code>docs/research/data-dictionary/design.md</code>]</span>
+      <span>Authoring metadata: Design Bot (2026-12-09), Chief Bot item 81</span>
+    </footer>
+  </div>
+
+  <script>
+    const PROVENANCE_COLS = [
+      { col: "fetched_at_utc", oldVal: "2026-12-04T05:51:14Z", newVal: "2026-12-24T01:15:00Z" },
+      { col: "raw_record_seq", oldVal: "3", newVal: "3" },
+      { col: "raw_sha256", oldVal: "9c35c29d...fc71a", newVal: "41ab88e2...9d02f" },
+      { col: "run_id", oldVal: "20261204t055114z-642631", newVal: "20261224t011500z-a19c04" }
+    ];
+
+    const SCENARIOS = [
+      {
+        id: "routine",
+        label: "1. Routine Refresh (CPI)",
+        dot: "warn",
+        tone: "warn",
+        badge: "READY — 1 STANDING KNOWN DEFECT (B1)",
+        dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
+        comparing: "20261204t055114z-642631 -> 20261224t011500z-a19c04 [mocked 2026-11 release]",
+        matchedRows: 62,
+        metrics: [
+          { label: "New Rows", value: "+2" },
+          { label: "Value Revisions", value: "3" },
+          { label: "Metadata Revisions", value: "0" },
+          { label: "Label Diffs", value: "0" },
+          { label: "New Blockers", value: "0" },
+          { label: "Standing Defects", value: "1 (B1)" }
+        ],
+        whatHappened: "ABS published 2026-11 for All groups Original and Trimmed Mean SA (+2 rows), and revised 3 prior months of Trimmed Mean SA (obs_status: \"\" -> \"r\").",
+        whatItMeans: "DSD/codelist hashes and Original base (2025-09 = 100) passed. Standing B1 mislabelling on 1.999902.20.50.M is unchanged since 2026-12-04.",
+        nextSteps: [
+          "Safe to promote for headline CPI tracking.",
+          "Use data-dict filter is_usable_for_base_comparison to exclude quarantined BASE_PERIOD rows."
+        ],
+        structure: [
+          ["Served versions", "[\"1.1.0\", \"2.0.0\"] (pin: 2.0.0)"],
+          ["CEASED prefix", "none"],
+          ["DSD & 9 codelist hashes", "MATCH (0 drift)"],
+          ["data-dict validate-meta", "PASS (0 errors)"],
+          ["data-dict validate-data", "PASS (4 open todo warnings)"]
+        ],
+        revisionsSummary: "3 / 31 periods revised in 1.999902.20.50.M (9.7% <= 50% threshold -> rebase_suspected: false).",
+        standingDefect: {
+          title: "Standing Known Defect (B1) — Unchanged since 2026-12-04",
+          detail: "Series 1.999902.20.50.M delivers BASE_PERIOD=25 (Sep 2025 = 100.0) while its values equal 100 at 2024-04. Pipeline keeps obs_value and marks base_period_status = quarantined per config/dataflows.yaml."
+        },
+        schema: [
+          { col: "agency_id", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "dataflow_id", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "dataflow_version", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "obs_value", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (3 cells)", basis: "name" },
+          { col: "obs_status", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (3 cells)", basis: "name" },
+          { col: "obs_status_label", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (3 cells)", basis: "name" },
+          { col: "base_period_status", key: false, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "name" }
+        ],
+        cells: [
+          { key: "1.10001.10.50.M | 2026-11", col: "obs_value", oldV: "— (added)", newV: "105.12", delta: "+new", kind: "add" },
+          { key: "1.999902.20.50.M | 2026-11", col: "obs_value", oldV: "— (added)", newV: "109.1840", delta: "+new", kind: "add" },
+          { key: "1.999902.20.50.M | 2026-08", col: "obs_value", oldV: "108.1102", newV: "108.1410", delta: "+0.0308 (+0.03%)", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-08", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-09", col: "obs_value", oldV: "108.5419", newV: "108.5504", delta: "+0.0085 (+0.01%)", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-09", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-10", col: "obs_value", oldV: "108.917", newV: "108.9285", delta: "+0.0115 (+0.01%)", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-10", col: "obs_status", oldV: "\"\"", newV: "\"r\"", delta: "flagged revised", kind: "edit" }
+        ],
+        contextCells: [
+          { key: "1.10001.10.50.M | 2025-09", col: "obs_value", oldV: "100", newV: "100", delta: "unchanged (base)", kind: "muted" },
+          { key: "1.10001.10.50.M | 2026-10", col: "obs_value", oldV: "104.91", newV: "104.91", delta: "unchanged", kind: "muted" }
+        ],
+        rowView: [
+          { key: "1.10001.10.50.M | 2026-11", oldVal: "—", newVal: "105.12", oldStatus: "—", newStatus: "\"\"", kind: "add" },
+          { key: "1.999902.20.50.M | 2026-11", oldVal: "—", newVal: "109.1840", oldStatus: "—", newStatus: "\"\"", kind: "add" },
+          { key: "1.999902.20.50.M | 2026-08", oldVal: "108.1102", newVal: "108.1410", oldStatus: "\"\"", newStatus: "\"r\"", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-09", oldVal: "108.5419", newVal: "108.5504", oldStatus: "\"\"", newStatus: "\"r\"", kind: "edit" },
+          { key: "1.999902.20.50.M | 2026-10", oldVal: "108.917", newVal: "108.9285", oldStatus: "\"\"", newStatus: "\"r\"", kind: "edit" }
+        ],
+        cliProjected: [
+          "$ data-diff prev.proj.parquet curr.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> row_add(rows: 2)",
+          "> row_edit(rows: 3, changes: 9, columns: [obs_value, obs_status, obs_status_label])"
+        ],
+        cliUnfiltered: [
+          "$ data-diff prev.parquet curr.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> row_add(rows: 2)",
+          "> col_edit(fetched_at_utc, raw_sha256, run_id, rows: 62, changes: 186)   # <-- 100% NOISE",
+          "> row_edit(rows: 3, changes: 9, columns: [obs_value, obs_status, obs_status_label])"
+        ],
+        dictStatus: "data-dict validate-data mock-cpi-monthly-data-dict.yaml -> 0 errors, 4 todo warnings (S31)."
+      },
+
+      {
+        id: "rebase",
+        label: "2. In-Place Rebase (ANA_AGG)",
+        dot: "blocked",
+        tone: "blocked",
+        badge: "BLOCKED — QUARANTINED (REBASE + INFERRED BASE FAIL)",
+        dataset: "Australian National Accounts Key Aggregates [ABS:ANA_AGG(1.0.0)], quarterly",
+        comparing: "20261201t070000z-11aa22 (FY 2023-24 CVM) -> 20261204t070948z-88bb33 (FY 2024-25 CVM) [mocked prior vs 2026-12-04 pin]",
+        matchedRows: 27,
+        metrics: [
+          { label: "Version Bump", value: "0 (1.0.0)" },
+          { label: "M1.GPM Revised", value: "100% (18/18)" },
+          { label: "Mean Shift Ratio", value: "1.0235x" },
+          { label: "FY 23-24 Check", value: "FAIL (+61,970)" },
+          { label: "FY 24-25 Match", value: "2,788,754" },
+          { label: "Publication", value: "BLOCKED" }
+        ],
+        whatHappened: "Under unchanged ANA_AGG(1.0.0), ABS rolled the chain-volume (CVM) reference year forward, shifting 100% of historical M1.GPM observations by ~1.0235x.",
+        whatItMeans: "The configured FY 2023-24 identity (sum(M1) == sum(M3)) failed; the new data satisfies FY 2024-25 exactly (2,788,754 == 2,788,754). Publication is blocked so vintages cannot mix.",
+        nextSteps: [
+          "Verify CVM reference-year roll in ABS National Accounts release note.",
+          "Update config/dataflows.yaml (base_invariant -> FY 2024-25, verified_on, evidence).",
+          "Update data-dict.yaml details and re-run absdataapi run ana-agg-quarterly."
+        ],
+        structure: [
+          ["Served versions", "[\"1.0.0\"] (unchanged!)"],
+          ["DSD & 8 codelist hashes", "MATCH (0 drift)"],
+          ["RevisionStore alert", "rebase_suspected (basis: proposed, ratio: 1.023512)"],
+          ["invariants.check_base", "FAIL on FY 2023-24 -> unclassified finding"],
+          ["Publication gate", "QUARANTINED (blocked)"]
+        ],
+        rebaseBox: "In-place rebase detected: 18 / 18 M1.GPM quarters shifted at near-constant ratio (~1.0235x). Collapsed from 18 cell diffs into 1 structural decision card. Explicit --key prevented data-diff from collapsing into table_regenerate().",
+        schema: [
+          { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "obs_value", key: false, oldT: "Utf8", newT: "Utf8", status: "edited (19 cells)", basis: "name" },
+          { col: "inferred_base_check", key: false, oldT: "Utf8", newT: "Utf8", status: "pass -> fail", basis: "name" }
+        ],
+        cells: [
+          { key: "M1.GPM.10.AUS.Q | 2024-Q3", col: "obs_value", oldV: "675498", newV: "691379", delta: "+15881 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2024-Q4", col: "obs_value", oldV: "700894", newV: "717374", delta: "+16480 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2025-Q1", col: "obs_value", oldV: "657749", newV: "673214", delta: "+15465 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2025-Q2", col: "obs_value", oldV: "690551", newV: "706787", delta: "+16236 (x1.0235)", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2024-Q3", col: "inferred_base_check", oldV: "\"pass\"", newV: "\"fail\"", delta: "FY roll blocked", kind: "drop" }
+        ],
+        contextCells: [
+          { key: "M3.GPM.10.AUS.Q | 2024-Q3", col: "obs_value", oldV: "691379", newV: "691379", delta: "unchanged (CP)", kind: "muted" }
+        ],
+        rowView: [
+          { key: "M1.GPM.10.AUS.Q | 2024-Q3", oldVal: "675498", newVal: "691379", oldStatus: "pass", newStatus: "fail", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2024-Q4", oldVal: "700894", newVal: "717374", oldStatus: "pass", newStatus: "fail", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2025-Q1", oldVal: "657749", newVal: "673214", oldStatus: "pass", newStatus: "fail", kind: "edit" },
+          { key: "M1.GPM.10.AUS.Q | 2025-Q2", oldVal: "690551", newVal: "706787", oldStatus: "pass", newStatus: "fail", kind: "edit" }
+        ],
+        cliProjected: [
+          "$ data-diff prev.proj.parquet curr.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> row_edit(rows: 19, changes: 23, columns: [obs_value, inferred_base_check])"
+        ],
+        cliUnfiltered: [
+          "$ data-diff prev.parquet curr.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> col_edit(fetched_at_utc, raw_sha256, run_id, rows: 27, changes: 81)   # <-- 100% NOISE",
+          "> row_edit(rows: 19, changes: 23, columns: [obs_value, inferred_base_check])"
+        ],
+        dictStatus: "data-dict validate-data passes structure, while absdataapi invariants.py blocks publication on failed inferred_base."
+      },
+
+      {
+        id: "retype",
+        label: "3. Schema Retype (LF)",
+        dot: "retype",
+        tone: "retype",
+        badge: "SCHEMA MIGRATED — 0 NUMERIC VALUE CHANGES",
+        dataset: "Labour Force [ABS:LF(1.0.0)], monthly (72 rows, 2024-11..2026-10)",
+        comparing: "Phase 1 pa.string() Parquet -> Phase 2/3 Typed Curated Parquet [mocked migration]",
+        matchedRows: 72,
+        metrics: [
+          { label: "Columns Retyped", value: "2" },
+          { label: "Numeric Diffs", value: "0 / 72" },
+          { label: "Blank -> Null", value: "216 cells" },
+          { label: "Precision Kept", value: "8 d.p." },
+          { label: "Dict Todos Closed", value: "2" }
+        ],
+        whatHappened: "Curated Parquet writer upgraded obs_value from Utf8 to Decimal128(18, 8), upgraded fetched_at_utc to Timestamp(UTC), and converted \"\" placeholders to Arrow null.",
+        whatItMeans: "data-diff cross-type exact rational comparison proved 0 numeric value changes across all 72 rows (e.g. \"4.86483265\" == 4.86483265). Numeric ranges and strict enum checks now pass in data-dict.",
+        nextSteps: [
+          "Inspect code diff + data-dict.yaml diff (2 todos removed) + this diff together.",
+          "Approve typed curated Parquet output while keeping raw obs_value string for content_hash."
+        ],
+        structure: [
+          ["obs_value type", "Utf8 -> Decimal128(18, 8) (0 value diffs)"],
+          ["fetched_at_utc type", "Utf8 -> Timestamp(Microsecond, UTC)"],
+          ["obs_status nulls", "\"\" -> Arrow null (enum check D04 enabled)"],
+          ["data-dict range check", "range: [4.1, 14850.0] active"]
+        ],
+        revisionsSummary: "Three-way verification passed: 0 numeric value diffs across 72 rows; 216 empty strings normalized cleanly to null.",
+        schema: [
+          { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "obs_value", key: false, oldT: "Utf8", newT: "Decimal128(18, 8)", status: "type-only (0 diffs)", basis: "name" },
+          { col: "obs_status", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" },
+          { col: "obs_comment", key: false, oldT: "Utf8", newT: "Utf8 (nullable)", status: "\"\" -> null (72)", basis: "name" },
+          { col: "fetched_at_utc", key: false, oldT: "Utf8", newT: "Timestamp(us, UTC)", status: "type-only", basis: "name" }
+        ],
+        cells: [
+          { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_status", oldV: "\"\" (empty str)", newV: "null", delta: "empty -> null", kind: "edit" },
+          { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_comment", oldV: "\"\" (empty str)", newV: "null", delta: "empty -> null", kind: "edit" }
+        ],
+        contextCells: [
+          { key: "M13.3.1599.20.AUS.M | 2026-10", col: "obs_value", oldV: "\"4.86483265\"", newV: "4.86483265", delta: "type-only (equal)", kind: "retype" },
+          { key: "M3.3.1599.20.AUS.M | 2026-10", col: "obs_value", oldV: "\"14738.6373622\"", newV: "14738.6373622", delta: "type-only (equal)", kind: "retype" }
+        ],
+        rowView: [
+          { key: "M13.3.1599.20.AUS.M | 2026-10", oldVal: "\"4.86483265\"", newVal: "4.86483265", oldStatus: "\"\"", newStatus: "null", kind: "retype" },
+          { key: "M3.3.1599.20.AUS.M | 2026-10", oldVal: "\"14738.6373622\"", newVal: "14738.6373622", oldStatus: "\"\"", newStatus: "null", kind: "retype" }
+        ],
+        cliProjected: [
+          "$ data-diff lf-old.proj.parquet lf-new.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> col_edit(obs_value, type: Utf8 -> \"Decimal128(18, 8)\")",
+          "> col_edit(obs_status, obs_status_label, obs_comment, rows: 72, changes: 216)"
+        ],
+        cliUnfiltered: [
+          "$ data-diff lf-old.parquet lf-new.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> col_edit(obs_value, type: Utf8 -> \"Decimal128(18, 8)\")",
+          "> col_edit(fetched_at_utc, type: Utf8 -> \"Timestamp(Microsecond, Some(\\\"UTC\\\"))\")",
+          "> col_edit(obs_status, obs_status_label, obs_comment, rows: 72, changes: 216)"
+        ],
+        dictStatus: "data-dict validate-data PASS (0 errors, numeric range & enum checks verified)."
+      },
+
+      {
+        id: "pending",
+        label: "4. Release-Day Pending",
+        dot: "pending",
+        tone: "pending",
+        badge: "PENDING — RELEASE NOT YET ON BETA API (UNRESOLVED)",
+        dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
+        comparing: "Release-day poll 2026-12-24 12:05 AEDT (HTTP 404 NoRecordsFound) [mocked]",
+        matchedRows: 0,
+        metrics: [
+          { label: "HTTP Outcome", value: "404" },
+          { label: "Marker", value: "NoRecordsFound" },
+          { label: "Prior Snapshot", value: "Preserved" },
+          { label: "Phase 2 State", value: "api_not_yet_updated" },
+          { label: "Stale Bound", value: "2 bus. days" }
+        ],
+        whatHappened: "At 12:05 AEDT on release day, slices for 2026-11 returned HTTP 404 NoRecordsFound (ABS website lifted embargo at 11:30; Beta Data API propagation lags variably).",
+        whatItMeans: "No rows were dropped and no values were turned into zero. The prior published snapshot remains untouched.",
+        nextSteps: [
+          "Keep polling inside the release-day window (do not treat 404 as missing zero).",
+          "Escalate to stale alert only if unresolved after 2 business days (or >1 release cycle)."
+        ],
+        structure: [
+          ["Structure pre-check", "PASS (pin 2.0.0 intact)"],
+          ["Data slices", "2 x HTTP 404 NoRecordsFound (2026-11)"],
+          ["Pipeline status", "unresolved (no CSV/Parquet emitted)"],
+          ["RevisionStore", "Not called (prior store unchanged)"]
+        ],
+        revisionsSummary: "No diff computed: candidate snapshot has status = unresolved. Prior published Parquet stays active.",
+        schema: [
+          { col: "obs_value", key: false, oldT: "Utf8", newT: "— (no file)", status: "pending", basis: "unresolved" }
+        ],
+        cells: [],
+        contextCells: [],
+        rowView: [],
+        cliProjected: [
+          "# data-diff skipped: candidate run 20261224t010500z-00ff11 has status=unresolved (404 NoRecordsFound).",
+          "# Prior published run 20261204t055114z-642631 remains the active baseline."
+        ],
+        cliUnfiltered: [
+          "# data-diff skipped: candidate run 20261224t010500z-00ff11 has status=unresolved (404 NoRecordsFound)."
+        ],
+        dictStatus: "No new Parquet output to validate; existing dictionary baseline valid."
+      },
+
+      {
+        id: "empty",
+        label: "5. Replay / No Changes",
+        dot: "neutral",
+        tone: "neutral",
+        badge: "NO CHANGES — IDENTICAL SNAPSHOT",
+        dataset: "Consumer Price Index (CPI) [ABS:CPI(2.0.0)], monthly",
+        comparing: "20261204t055114z-642631 -> 20261204t055321z-9e7114 (re-poll / offline regen)",
+        matchedRows: 62,
+        metrics: [
+          { label: "Content Hash", value: "IDENTICAL" },
+          { label: "Added Rows", value: "0" },
+          { label: "Edited Cells", value: "0" },
+          { label: "Store Appends", value: "0 (62 replayed)" },
+          { label: "Noise Hidden", value: "248 cells" }
+        ],
+        whatHappened: "Today's poll (or offline regeneration) matched the prior snapshot byte-for-byte after ignoring run_id and fetch timestamps.",
+        whatItMeans: "No new ABS period or revision landed; RevisionStore recorded 62 replays and appended 0 rows.",
+        nextSteps: [
+          "No review or action required."
+        ],
+        structure: [
+          ["content_hash match", "TRUE (identical sha256)"],
+          ["RevisionStore", "0 added, 62 replayed"],
+          ["data-diff (projected)", "0 operations (empty diff)"]
+        ],
+        revisionsSummary: "Zero semantic differences. Turn off 'Hide run provenance' above to see the 4 run-stamp columns that still change per run.",
+        schema: [
+          { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "time_period", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "obs_value", key: false, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "name" }
+        ],
+        cells: [],
+        contextCells: [
+          { key: "1.10001.10.50.M | 2026-10", col: "obs_value", oldV: "104.91", newV: "104.91", delta: "unchanged", kind: "muted" },
+          { key: "1.999902.20.50.M | 2026-10", col: "obs_value", oldV: "108.917", newV: "108.917", delta: "unchanged", kind: "muted" }
+        ],
+        rowView: [
+          { key: "1.10001.10.50.M | 2026-10", oldVal: "104.91", newVal: "104.91", oldStatus: "\"\"", newStatus: "\"\"", kind: "muted" }
+        ],
+        cliProjected: [
+          "$ data-diff prev.proj.parquet curr.proj.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "# (no schema, row, or cell differences)"
+        ],
+        cliUnfiltered: [
+          "$ data-diff prev.parquet curr.parquet --key agency_id,dataflow_id,dataflow_version,series_key,time_period",
+          "> table_key([agency_id, dataflow_id, dataflow_version, series_key, time_period], basis: declared)",
+          "> col_edit(fetched_at_utc, raw_sha256, run_id, rows: 62, changes: 186)   # <-- 100% NOISE"
+        ],
+        dictStatus: "No dictionary drift."
+      },
+
+      {
+        id: "restricted",
+        label: "6. Restricted / No Key",
+        dot: "restricted",
+        tone: "restricted",
+        badge: "RESTRICTED — KEY REQUIRED / VALUES MASKED",
+        dataset: "Indicator API Channel C4 [ABS:CPI_H] (spec §3, Q1) [mocked]",
+        comparing: "Channel C4 pre-check + display: restricted policy demonstration",
+        matchedRows: 12,
+        metrics: [
+          { label: "API Key (C4)", value: "ABSENT" },
+          { label: "Restricted Cols", value: "1 masked" },
+          { label: "Published Output", value: "WITHHELD" }
+        ],
+        whatHappened: "Channel C4 (ABS Indicator API) requires a provisioned environment key (not set), and this preview contains a column tagged display: restricted in data-dict.yaml.",
+        whatItMeans: "Data access is blocked for C4 until a key is configured; any restricted column values are masked (•••••) in reports and AI context.",
+        nextSteps: [
+          "Request or configure the Indicator API environment variable (Q1), or stub C4 until Milestone M5.",
+          "Do not export display: restricted columns to shared summaries or agent prompts."
+        ],
+        structure: [
+          ["ABS_INDICATOR_API_KEY", "not set in environment"],
+          ["display: restricted policy", "Mask values in HTML, CSV, and agent output"],
+          ["data-dict D04/D07 reports", "Counts shown; raw restricted values withheld"]
+        ],
+        revisionsSummary: "Restricted values are never rendered in Band 2 or Band 3; only aggregate counts and masked placeholders appear.",
+        schema: [
+          { col: "series_key", key: true, oldT: "Utf8", newT: "Utf8", status: "unchanged", basis: "declared" },
+          { col: "embargo_note", key: false, oldT: "Utf8", newT: "Utf8", status: "display: restricted", basis: "masked" }
+        ],
+        cells: [
+          { key: "CPI_H | 2026-11", col: "embargo_note", oldV: "•••••", newV: "•••••", delta: "2 cells hidden (restricted)", kind: "masked" }
+        ],
+        contextCells: [],
+        rowView: [
+          { key: "CPI_H | 2026-11", oldVal: "•••••", newVal: "•••••", oldStatus: "masked", newStatus: "masked", kind: "masked" }
+        ],
+        cliProjected: [
+          "# Indicator API fetch skipped (ABS_INDICATOR_API_KEY not configured).",
+          "# Restricted columns masked per data-dict.yaml display: restricted."
+        ],
+        cliUnfiltered: [
+          "# Indicator API fetch skipped (ABS_INDICATOR_API_KEY not configured)."
+        ],
+        dictStatus: "data-dict withheld restricted values from diagnostic preview (policy active)."
+      }
+    ];
+
+    const state = {
+      scenarioId: "routine",
+      hideProvenance: true,
+      tab: "cells",
+      side: "new",
+      filter: "changed",
+      showStanding: false,
+      theme: window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+    };
+
+    function esc(v) {
+      return String(v)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      const btn = document.getElementById("theme-toggle");
+      btn.textContent = state.theme === "dark" ? "Theme: Dark" : "Theme: Light";
+    }
+
+    function getScenario() {
+      return SCENARIOS.find((s) => s.id === state.scenarioId) || SCENARIOS[0];
+    }
+
+    function renderScenarioBar() {
+      const bar = document.getElementById("scenario-bar");
+      bar.innerHTML = SCENARIOS.map((s) => `
+        <button type="button" class="scenario-btn ${s.id === state.scenarioId ? "active" : ""}" data-sid="${esc(s.id)}">
+          <span class="dot ${esc(s.dot)}"></span>
+          <span>${esc(s.label)}</span>
+        </button>
+      `).join("");
+      bar.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.scenarioId = b.dataset.sid;
+          state.showStanding = false;
+          render();
+        });
+      });
+    }
+
+    function renderBand1(sc) {
+      const el = document.getElementById("band1");
+      el.className = `card verdict-banner tone-${sc.tone}`;
+      const metricsHtml = sc.metrics.map((m) => `
+        <div class="metric">
+          <div class="metric-label">${esc(m.label)}</div>
+          <div class="metric-value">${esc(m.value)}</div>
+        </div>
+      `).join("");
+      const provNote = sc.matchedRows > 0
+        ? (state.hideProvenance
+            ? `${sc.matchedRows * 4} provenance cells suppressed`
+            : `Showing 4 run-stamp cols (${sc.matchedRows * 4} cells)`)
+        : "No matched rows";
+
+      el.innerHTML = `
+        <div class="card-body">
+          <div class="verdict-top">
+            <div>
+              <span class="badge tone-${esc(sc.tone)}">${esc(sc.badge)}</span>
+              <h2 class="dataset-heading">${esc(sc.dataset)}</h2>
+              <div class="run-meta">
+                <span><strong>Compare:</strong> <code class="mono">${esc(sc.comparing)}</code></span>
+                <span><strong>Provenance filter:</strong> ${esc(provNote)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="metric-strip">${metricsHtml}</div>
+          <div class="plain-copy">
+            <div class="copy-col">
+              <h3>What happened</h3>
+              <p>${esc(sc.whatHappened)}</p>
+            </div>
+            <div class="copy-col">
+              <h3>What it means</h3>
+              <p>${esc(sc.whatItMeans)}</p>
+            </div>
+            <div class="copy-col">
+              <h3>What to do next</h3>
+              <ol>${sc.nextSteps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBand2(sc) {
+      document.getElementById("band2-meta").textContent = sc.dictStatus;
+      const body = document.getElementById("band2-body");
+      const structRows = sc.structure.map(([k, v]) => `
+        <li><span class="kv-key">${esc(k)}</span><span class="kv-val">${esc(v)}</span></li>
+      `).join("");
+
+      const standingHtml = sc.standingDefect ? `
+        <div class="subcard full-span">
+          <div class="subcard-head">
+            <h3>Standing Known Defects &amp; Phase 2 Reconciliation</h3>
+            <button id="standing-btn" class="collapse-toggle" type="button">
+              ${state.showStanding ? "Hide standing defect" : "Show standing defect (1 collapsed)"}
+            </button>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-muted);">
+            1 pre-logged defect (<code>B1</code> on <code>1.999902.20.50.M</code>) is collapsed so new release changes stay prominent.
+            Phase 2 cross-channel parity slot (<code>C1</code> vs <code>C2</code>/<code>C5</code>): awaiting Milestone M2/M3.
+          </div>
+          ${state.showStanding ? `
+            <div class="standing-box">
+              <strong>${esc(sc.standingDefect.title)}</strong><br />
+              ${esc(sc.standingDefect.detail)}
+            </div>
+          ` : ""}
+        </div>
+      ` : "";
+
+      const rebaseHtml = sc.rebaseBox ? `
+        <div class="subcard full-span">
+          <div class="rebase-box">
+            <strong>In-Place Rebase Collapsed Summary</strong><br />
+            ${esc(sc.rebaseBox)}
+          </div>
+        </div>
+      ` : "";
+
+      body.innerHTML = `
+        <div class="summary-grid">
+          <div class="subcard">
+            <div class="subcard-head"><h3>Structure, Pins &amp; Contract</h3></div>
+            <ul class="kv-list">${structRows}</ul>
+          </div>
+          <div class="subcard">
+            <div class="subcard-head"><h3>Revisions &amp; Release Assessment</h3></div>
+            <p style="margin:0;font-size:13px;">${esc(sc.revisionsSummary)}</p>
+          </div>
+          ${rebaseHtml}
+          ${standingHtml}
+        </div>
+      `;
+
+      const sBtn = document.getElementById("standing-btn");
+      if (sBtn) {
+        sBtn.addEventListener("click", () => {
+          state.showStanding = !state.showStanding;
+          renderBand2(sc);
+        });
+      }
+    }
+
+    function renderBand3(sc) {
+      const tabs = [
+        { id: "cells", label: "Cell Evidence" },
+        { id: "schema", label: "Schema Alignment" },
+        { id: "rows", label: "By Row" },
+        { id: "cli", label: "CLI & Dict Trace" }
+      ];
+      const tabBar = document.getElementById("band3-tabs");
+      tabBar.innerHTML = tabs.map((t) => `
+        <button type="button" class="tab-btn ${state.tab === t.id ? "active" : ""}" data-tab="${esc(t.id)}">${esc(t.label)}</button>
+      `).join("");
+      tabBar.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.tab = b.dataset.tab;
+          renderBand3(sc);
+        });
+      });
+
+      document.querySelectorAll("#side-seg button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.side === state.side);
+      });
+      document.querySelectorAll("#filter-seg button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.filter === state.filter);
+      });
+
+      const body = document.getElementById("band3-body");
+      const provBanner = sc.matchedRows > 0 ? `
+        <div class="info-bar">
+          <span>${state.hideProvenance
+            ? "Run-instance provenance columns (<code>fetched_at_utc</code>, <code>raw_record_seq</code>, <code>raw_sha256</code>, <code>run_id</code>) are projected out by default."
+            : "<strong>Unfiltered mode:</strong> showing 4 per-run provenance columns that change on every live fetch."}</span>
+          <span class="mono">key: (agency_id, dataflow_id, dataflow_version, series_key, time_period)</span>
+        </div>
+      ` : "";
+
+      if (state.tab === "cells") {
+        let rows = [...sc.cells];
+        if (!state.hideProvenance && sc.matchedRows > 0) {
+          rows = rows.concat(PROVENANCE_COLS.map((p) => ({
+            key: `ALL ${sc.matchedRows} MATCHED ROWS`,
+            col: p.col,
+            oldV: p.oldVal,
+            newV: p.newVal,
+            delta: "run-instance provenance churn",
+            kind: "edit"
+          })));
+        }
+        if (state.filter === "all") {
+          rows = rows.concat(sc.contextCells);
+        }
+        if (rows.length === 0) {
+          body.innerHTML = `${provBanner}<p style="margin:0;color:var(--text-muted);">No changed cells to display under current filter.</p>`;
+          return;
+        }
+        body.innerHTML = `${provBanner}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sticky-col">Key (series_key | time_period)</th>
+                  <th>Column</th>
+                  <th>Old</th>
+                  <th>New</th>
+                  <th>Delta / Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td class="sticky-col mono"><span class="swatch ${esc(r.kind)}"></span>${esc(r.key)}</td>
+                    <td class="mono">${esc(r.col)}</td>
+                    <td class="mono"><span class="${r.kind === "masked" ? "cell-masked" : "cell-old"}">${esc(r.oldV)}</span></td>
+                    <td class="mono"><span class="${r.kind === "masked" ? "cell-masked" : "cell-new"}">${esc(r.newV)}</span></td>
+                    <td class="mono">${esc(r.delta)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (state.tab === "schema") {
+        let sRows = [...sc.schema];
+        if (!state.hideProvenance && sc.matchedRows > 0) {
+          sRows = sRows.concat(PROVENANCE_COLS.map((p) => ({
+            col: p.col,
+            key: false,
+            oldT: "Utf8",
+            newT: "Utf8",
+            status: `churn (${sc.matchedRows} rows)`,
+            basis: "provenance"
+          })));
+        }
+        body.innerHTML = `${provBanner}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sticky-col">Column</th>
+                  <th>Key</th>
+                  <th>Old Type</th>
+                  <th>New Type</th>
+                  <th>Status</th>
+                  <th>Basis</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sRows.map((r) => `
+                  <tr>
+                    <td class="sticky-col mono">${esc(r.col)}</td>
+                    <td>${r.key ? "🔑" : ""}</td>
+                    <td class="mono">${esc(r.oldT)}</td>
+                    <td class="mono">${esc(r.newT)}</td>
+                    <td class="mono">${esc(r.status)}</td>
+                    <td><span class="pill-mini">${esc(r.basis)}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (state.tab === "rows") {
+        if (sc.rowView.length === 0) {
+          body.innerHTML = `${provBanner}<p style="margin:0;color:var(--text-muted);">No row-level records available for this state.</p>`;
+          return;
+        }
+        const showingOld = state.side === "old";
+        body.innerHTML = `${provBanner}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sticky-col">Key (series_key | time_period)</th>
+                  <th>obs_value (${showingOld ? "old" : "new"})</th>
+                  <th>status / check (${showingOld ? "old" : "new"})</th>
+                  <th>Comparison</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sc.rowView.map((r) => `
+                  <tr>
+                    <td class="sticky-col mono"><span class="swatch ${esc(r.kind)}"></span>${esc(r.key)}</td>
+                    <td class="mono">${esc(showingOld ? r.oldVal : r.newVal)}</td>
+                    <td class="mono">${esc(showingOld ? r.oldStatus : r.newStatus)}</td>
+                    <td class="mono" style="color:var(--text-muted);">${esc(r.oldVal)} -> ${esc(r.newVal)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        const cliLines = state.hideProvenance ? sc.cliProjected : sc.cliUnfiltered;
+        body.innerHTML = `${provBanner}
+          <h3 style="margin:0 0 8px;font-size:13px;">data-diff CLI Line Grammar (${state.hideProvenance ? "Provenance-Projected" : "Unfiltered Raw Parquet"})</h3>
+          <pre class="cli-box">${esc(cliLines.join("\n"))}</pre>
+          <h3 style="margin:14px 0 8px;font-size:13px;">data-dict Validation Status</h3>
+          <pre class="cli-box">${esc(sc.dictStatus)}</pre>`;
+      }
+    }
+
+    function render() {
+      applyTheme();
+      const provBtn = document.getElementById("prov-toggle");
+      provBtn.classList.toggle("active", state.hideProvenance);
+      provBtn.setAttribute("aria-pressed", String(state.hideProvenance));
+      provBtn.textContent = state.hideProvenance ? "Hide run provenance (4 cols)" : "Showing run provenance (noisy)";
+
+      const sc = getScenario();
+      renderScenarioBar();
+      renderBand1(sc);
+      renderBand2(sc);
+      renderBand3(sc);
+    }
+
+    document.getElementById("prov-toggle").addEventListener("click", () => {
+      state.hideProvenance = !state.hideProvenance;
+      render();
+    });
+
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      render();
+    });
+
+    document.querySelectorAll("#side-seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.side = b.dataset.side;
+        renderBand3(getScenario());
+      });
+    });
+
+    document.querySelectorAll("#filter-seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.filter = b.dataset.filter;
+        renderBand3(getScenario());
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
