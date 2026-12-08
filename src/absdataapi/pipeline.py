@@ -610,7 +610,8 @@ class Regeneration:
     live_config_sha256: str | None
     live_typed_sha256: str | None = None
     # Typed views equal (schema and values) with the non-deterministic fields left out,
-    # as content_hash leaves them out; None only when the live run has no typed file.
+    # as content_hash leaves them out; None only when the live manifest has no typed_view
+    # record (published before the typed view existed). See _typed_view_outcome.
     typed_view_equal: bool | None = None
 
     @property
@@ -661,6 +662,29 @@ def _typed_file(manifest: dict[str, Any]) -> tuple[Path | None, str | None]:
     return (Path(entry["path"]) if entry.get("path") else None, entry.get("sha256"))
 
 
+def _typed_view_outcome(
+    live_record: Any, live: Path | None, regen: Path | None, exclude: tuple[str, ...]
+) -> bool | None:
+    """Did the rebuild reproduce the live run's typed view? None: nothing to compare.
+
+    None only when the live manifest has no `outputs.typed_view` record (a run published
+    before the typed view existed). Otherwise both sides must agree: both wrote a file and
+    the tables are equal, or neither wrote one. One-sided (live wrote, rebuild did not, or
+    the reverse), a recorded live file that is missing, or a file Arrow cannot read is a
+    mismatch (False).
+    """
+    if live_record is None:
+        return None
+    if live is None or regen is None:
+        return live is None and regen is None
+    if not live.exists():
+        return False
+    try:
+        return typed_views_equal(live, regen, exclude)
+    except (pa.ArrowException, OSError):
+        return False
+
+
 def typed_views_equal(live: Path, regen: Path, exclude: tuple[str, ...]) -> bool:
     """Typed view files equal in schema and values, without the excluded columns.
 
@@ -705,17 +729,12 @@ def regenerate(
             source_run_id=source_run_id,
         )
     live_typed, regen_typed = _typed_file(original), _typed_file(result.manifest)
-    # None only for a live run published before the typed view existed. A live run that
-    # recorded a typed file is compared: a missing live file or a rebuild that did not
-    # write one is a mismatch (False), not a skip.
-    typed_equal: bool | None = None
-    if live_typed[0] is not None:
-        if regen_typed[0] is None or not live_typed[0].exists():
-            typed_equal = False
-        else:
-            typed_equal = typed_views_equal(
-                live_typed[0], regen_typed[0], config.non_deterministic_fields
-            )
+    typed_equal = _typed_view_outcome(
+        (original.get("outputs") or {}).get("typed_view"),
+        live_typed[0],
+        regen_typed[0],
+        config.non_deterministic_fields,
+    )
     return Regeneration(
         result=result,
         live_manifest_found=bool(original),

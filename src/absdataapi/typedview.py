@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import os
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal, Inexact, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,10 @@ WRITTEN = "written"
 NOT_WRITTEN = "not_written"
 
 
+_QUANTUM = Decimal(1).scaleb(-OBS_VALUE_TYPE.scale)
+_CONTEXT = Context(prec=38, traps=[InvalidOperation, Inexact])
+
+
 class TypedViewError(ValueError):
     """A value cannot be written exactly in the typed view."""
 
@@ -48,7 +52,38 @@ def _decimal(column: str, value: str) -> Decimal:
         raise TypedViewError(f"{column}: {value!r} is not a decimal number") from exc
     if not number.is_finite():
         raise TypedViewError(f"{column}: {value!r} is not a finite number")
-    return number
+    if number.is_zero():
+        return _QUANTUM * 0  # zero at the type's scale; Arrow never sees a zero's exponent
+    _check_fits(column, value, number)
+    # The checks guarantee at most 12 decimals and 26 integer digits, so this is exact
+    # and Arrow always receives exactly OBS_VALUE_TYPE's scale and at most its precision.
+    return _CONTEXT.quantize(number, _QUANTUM)
+
+
+def _check_fits(column: str, value: str, number: Decimal) -> None:
+    """Refuse a value OBS_VALUE_TYPE cannot hold exactly, before Arrow sees it.
+
+    Only integer arithmetic on the digit tuple: Arrow (and Decimal arithmetic with a huge
+    exponent) can abort the interpreter on values such as `1e-1000000000`, which no
+    `except` can catch.
+    """
+    digits = number.as_tuple().digits
+    exponent = number.as_tuple().exponent
+    assert isinstance(exponent, int)  # finite, checked by the caller
+    stripped = len(digits)
+    while stripped > 1 and digits[stripped - 1] == 0:
+        stripped -= 1
+    trailing = len(digits) - stripped
+    if exponent + trailing < -OBS_VALUE_TYPE.scale:
+        raise TypedViewError(
+            f"{column}: {value!r} needs more than {OBS_VALUE_TYPE.scale} decimal places"
+        )
+    integer_digits = exponent + len(digits)
+    if integer_digits > OBS_VALUE_TYPE.precision - OBS_VALUE_TYPE.scale:
+        raise TypedViewError(
+            f"{column}: {value!r} has more than "
+            f"{OBS_VALUE_TYPE.precision - OBS_VALUE_TYPE.scale} integer digits"
+        )
 
 
 def typed_table(table: pa.Table) -> pa.Table:

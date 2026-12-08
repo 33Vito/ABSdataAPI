@@ -9,6 +9,9 @@ an alert; regeneration rebuilds the same typed view; a snapshot copies the publi
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pyarrow as pa
@@ -177,6 +180,84 @@ def test_regeneration_fails_when_the_live_typed_file_is_missing(
     Path(live.manifest["outputs"]["files"]["typed_parquet"]["path"]).unlink()
     rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
     assert rebuilt.typed_view_equal is False and not rebuilt.identical
+
+
+def test_regeneration_fails_when_only_the_rebuild_writes_a_typed_file(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        pipeline, "publish_typed_view", lambda *_: {"status": "not_written", "error": "off"}
+    )
+    live = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    assert live.manifest["outputs"]["typed_view"]["status"] == "not_written"
+    assert "typed_parquet" not in live.manifest["outputs"]["files"]
+    monkeypatch.undo()
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
+    assert "typed_parquet" in rebuilt.result.manifest["outputs"]["files"]
+    assert rebuilt.content_hash_equal
+    assert rebuilt.typed_view_equal is False and not rebuilt.identical
+
+
+def test_regeneration_where_neither_run_writes_a_typed_file_is_identical(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        pipeline, "publish_typed_view", lambda *_: {"status": "not_written", "error": "off"}
+    )
+    live = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
+    assert rebuilt.typed_view_equal is True and rebuilt.identical
+
+
+def test_regeneration_with_an_unreadable_live_typed_file_is_a_mismatch(
+    config: Config, tmp_path: Path
+) -> None:
+    live = run_live(config, "cpi-monthly", tmp_path, FakeTransport(), tmp_path)
+    Path(live.manifest["outputs"]["files"]["typed_parquet"]["path"]).write_bytes(b"not parquet")
+    rebuilt = regenerate(config, "cpi-monthly", tmp_path, live.run_id, tmp_path)
+    assert rebuilt.typed_view_equal is False and not rebuilt.identical
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1e-1000000000",
+        "1e+1000000000",
+        "1e-13",
+        "1e-1000",
+        "1e26",
+        "1e1000",
+        "123456789012345678901234567",
+    ],
+)
+def test_typed_view_refuses_out_of_range_values_before_arrow(value: str) -> None:
+    """Values Arrow could crash on are refused by integer checks first (TypedViewError)."""
+    code = (
+        "import pyarrow as pa\n"
+        "from absdataapi.typedview import TypedViewError, typed_table\n"
+        "try:\n"
+        f"    typed_table(pa.table({{'obs_value': [{value!r}]}}))\n"
+        "except TypedViewError:\n"
+        "    print('refused')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and done.stdout.strip() == "refused", (done.returncode, done.stderr)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "0",
+        "0e-1000000000",
+        "1.000000000000000",
+        "12345678901234567890123456",
+        "1e-12",
+        "-4.86483265",
+    ],
+)
+def test_typed_view_keeps_values_that_fit_exactly(value: str) -> None:
+    table = typed_table(pa.table({"obs_value": [value]}))
+    assert table.column("obs_value").to_pylist() == [Decimal(value)]
 
 
 def _older_run(config: Config, root: Path, monkeypatch: pytest.MonkeyPatch) -> RunResult:
