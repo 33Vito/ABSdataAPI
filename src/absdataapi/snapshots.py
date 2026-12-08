@@ -1,15 +1,28 @@
-"""Snapshot store for published runs, and the diff between two snapshots. Prototype.
+"""Snapshot store for published runs, the check against the curated dict, and the diff.
+
+Prototype (proposed design), with the owner's decisions of 2026-12-09 applied:
+
+- The data dictionary is curated and committed (`config/data-dict/<dataflow>.yaml`,
+  seeded once by `absdataapi seed`). A snapshot never generates one. It copies the
+  curated file, bytes unchanged, and records its path and sha256.
+- Validation and the diff are monitor/report only. They never change a run's publication
+  status or exit code, and they are not written into the manifest or its alerts.
+- "No changes" follows the design's rule: the RevisionStore result recorded in the new
+  run's manifest (rows replayed via a matching raw_sha256, or unchanged) and the keyed
+  table diff with per-pull provenance projected out. `content_hash` is never used for it,
+  because it covers `fetched_at_utc` and so differs on every live pull.
 
 Layout under a configurable data dir (default `outputs/snapshots`, gitignored):
 
     {data_dir}/{agency}-{dataflow}-{version}/{run_id}/
-        data.parquet     copy of the run's published Parquet (bytes unchanged)
-        data-dict.yaml   dictionary generated from the run's structure response and rows
-        meta.json        provenance: requests, fetch times, hashes, validation results
+        data.parquet        copy of the run's published Parquet (bytes unchanged)
+        data.typed.parquet  typed view of it (typedview.py): decimal obs_value, real nulls
+        data-dict.yaml      copy of the curated dict the run was checked against, if any
+        meta.json           provenance: requests, hashes, dict path+sha256, check result,
+                            RevisionStore counts
 
-Run ids start with a UTC timestamp, so sorting the directory names orders snapshots in
-time. A snapshot is written only from a published run: it reads the run's manifest, raw
-structure response and Parquet, and never calls the network.
+Snapshots are ordered by their run's last retrieval time (`list_snapshots`). A snapshot
+reads the run's manifest and Parquet, and never calls the network.
 """
 
 from __future__ import annotations
@@ -25,23 +38,32 @@ import pyarrow.parquet as pq
 
 from absdataapi import datadict, datadiff
 from absdataapi.config import Config, DataflowConfig
-from absdataapi.fetch import RawSnapshot
 from absdataapi.pipeline import PUBLISHED, stem_for
-from absdataapi.store import content_hash
-from absdataapi.structure import parse_dsd
+from absdataapi.typedview import TypedViewError, write_typed_parquet
 
 DATA_FILE = "data.parquet"
+TYPED_FILE = datadict.TYPED_SOURCE
 DICT_FILE = "data-dict.yaml"
 META_FILE = "meta.json"
-SNAPSHOT_VERSION = 1
+CURATED_DIR = "data-dict"
+SNAPSHOT_VERSION = 2
 # Provenance columns that differ on every pull by construction (fetch time, raw response
-# identity). With config's non-deterministic fields they are left out of the dictionary's
-# data `version` hash and out of value comparison in a diff.
+# identity). With config's non-deterministic fields they are left out of value comparison
+# in a diff.
 VOLATILE_PER_PULL = ("fetched_at_utc", "raw_record_seq", "raw_sha256")
+# RevisionStore counts that mean the store added a row (anything but replayed/unchanged).
+STORE_ADDITIONS = ("new", "revised", "metadata_revised", "metadata_baseline")
+NO_CHANGES = "no changes"
+CHANGES = "changes"
 
 
 def per_pull_columns(config: Config) -> tuple[str, ...]:
     return tuple(dict.fromkeys(config.non_deterministic_fields + VOLATILE_PER_PULL))
+
+
+def curated_dict_path(config_path: Path, dataflow: str) -> Path:
+    """Where the committed dictionary for a dataflow entry lives: next to the config."""
+    return config_path.parent / CURATED_DIR / f"{dataflow}.yaml"
 
 
 def _sha256(path: Path) -> str:
@@ -61,10 +83,42 @@ def flow_dir(data_dir: Path, flow: DataflowConfig) -> Path:
 
 
 def list_snapshots(data_dir: Path, flow: DataflowConfig) -> list[Path]:
+    """Snapshots oldest first, by the last retrieval time of their run, then by name.
+
+    Run ids carry a second-resolution timestamp and a random suffix, so two runs within
+    one second would not sort in time by name alone.
+    """
     root = flow_dir(data_dir, flow)
     if not root.exists():
         return []
-    return sorted(p for p in root.iterdir() if (p / META_FILE).exists())
+
+    def when(path: Path) -> tuple[str, str]:
+        meta = json.loads((path / META_FILE).read_text(encoding="utf-8"))
+        return (str((meta.get("retrieved_utc") or {}).get("last") or ""), path.name)
+
+    return sorted((p for p in root.iterdir() if (p / META_FILE).exists()), key=when)
+
+
+def load_manifest(config: Config, flow_name: str, outputs: Path, run_id: str) -> dict[str, Any]:
+    flow = config.dataflow(flow_name)
+    path = outputs / "data" / f"{stem_for(flow, run_id)}.manifest.json"
+    manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    manifest["_path"] = str(path)
+    return manifest
+
+
+def store_counts(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Totals of the RevisionStore reports in a run's manifest (invariant 7)."""
+    section = (manifest.get("invariants") or {}).get("7_revisions") or {}
+    totals = dict.fromkeys((*STORE_ADDITIONS, "unchanged", "replayed"), 0)
+    for rep in section.get("reports") or []:
+        for k in totals:
+            totals[k] += int(rep.get(k) or 0)
+    return {
+        "result": section.get("result"),
+        **totals,
+        "added": sum(totals[k] for k in STORE_ADDITIONS),
+    }
 
 
 @dataclass
@@ -75,50 +129,62 @@ class SnapshotResult:
 
 
 def snapshot_run(
-    config: Config, flow_name: str, outputs: Path, run_id: str, data_dir: Path
+    config: Config,
+    flow_name: str,
+    outputs: Path,
+    run_id: str,
+    data_dir: Path,
+    dict_path: Path | None,
 ) -> SnapshotResult:
-    """Generate the dictionary for a published run, validate, and store the snapshot.
+    """Store a published run's Parquet, typed view and curated dict, and check the rows.
 
-    The rows are validated against their own dictionary (a sanity check of the generator)
-    and against the previous snapshot's dictionary (the contract: drift since last pull).
+    `dict_path` is the committed dictionary; when it is None or absent, the snapshot is
+    stored and the check is recorded as skipped. The result never changes the run.
     """
     flow = config.dataflow(flow_name)
-    manifest_path = outputs / "data" / f"{stem_for(flow, run_id)}.manifest.json"
-    manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = load_manifest(config, flow_name, outputs, run_id)
+    manifest_path = Path(manifest.pop("_path"))
     if manifest.get("status") != PUBLISHED:
         raise ValueError(f"run {run_id} is {manifest.get('status')}; only published runs snapshot")
-    raw = RawSnapshot.open(outputs / "raw" / run_id)
-    structure = [r for r in raw.records if r.kind == "structure" and r.http_status == 200]
-    if not structure:
-        raise ValueError(f"run {run_id} has no structure response in its raw snapshot")
-    body = raw.body(structure[-1])
-    dsd = parse_dsd(body, flow.agency, flow.id, flow.version)
     parquet = Path(manifest["outputs"]["files"]["parquet"]["path"])
-    columns, rows, types = read_parquet(parquet)
-
-    data_hash = content_hash(
-        [{c: "" if v is None else str(v) for c, v in r.items()} for r in rows],
-        columns,
-        per_pull_columns(config),
-    )
-    doc = datadict.generate(
-        body, dsd, rows, columns, manifest, source_parquet=DATA_FILE, data_hash=data_hash
-    )
     previous = list_snapshots(data_dir, flow)
     prev = previous[-1] if previous else None
     target = flow_dir(data_dir, flow) / run_id
     target.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(parquet, target / DATA_FILE)
-    (target / DICT_FILE).write_text(datadict.dump(doc), encoding="utf-8")
 
-    own = datadict.validate(doc, rows, columns)
-    against_prev: dict[str, Any] | None = None
-    if prev is not None:
-        prev_doc = datadict.load(prev / DICT_FILE)
-        against_prev = {
-            "previous_run_id": prev.name,
-            **datadict.summary(datadict.validate(prev_doc, rows, columns)),
+    typed: dict[str, Any]
+    try:
+        typed = {
+            "file": TYPED_FILE,
+            "typed_columns": write_typed_parquet(target / DATA_FILE, target / TYPED_FILE),
+            "nulls": "empty strings written as null in every column",
         }
+        typed["sha256"] = _sha256(target / TYPED_FILE)
+    except TypedViewError as exc:
+        typed = {"file": None, "error": str(exc)}
+
+    dict_meta: dict[str, Any]
+    check: dict[str, Any]
+    if dict_path is not None and dict_path.exists():
+        shutil.copyfile(dict_path, target / DICT_FILE)
+        dict_meta = {
+            "file": DICT_FILE,
+            "curated_path": str(dict_path),
+            "sha256": _sha256(target / DICT_FILE),
+        }
+        checked = target / (TYPED_FILE if typed.get("file") else DATA_FILE)
+        columns, rows, _ = read_parquet(checked)
+        doc = datadict.load(target / DICT_FILE)
+        check = {
+            "checked_file": checked.name,
+            **datadict.summary(datadict.validate(doc, rows, columns)),
+        }
+    else:
+        dict_meta = {"file": None, "curated_path": str(dict_path) if dict_path else None}
+        check = {"result": "skipped", "reason": "no curated dictionary at curated_path"}
+
+    columns, rows, types = read_parquet(target / DATA_FILE)
     fetched = sorted(str(r.get("fetched_at_utc")) for r in manifest.get("requests") or [])
     meta: dict[str, Any] = {
         "snapshot_version": SNAPSHOT_VERSION,
@@ -141,14 +207,11 @@ def snapshot_run(
             "columns": columns,
             "parquet_types": types,
             "content_hash": (manifest.get("outputs") or {}).get("content_hash"),
-            "data_hash": data_hash,
-            "data_hash_excludes": list(per_pull_columns(config)),
         },
-        "dict": {"file": DICT_FILE, "sha256": _sha256(target / DICT_FILE)},
-        "validation": {
-            "against_own_dict": datadict.summary(own),
-            "against_previous_dict": against_prev,
-        },
+        "typed_view": typed,
+        "dict": dict_meta,
+        "check": check,
+        "revision_store": store_counts(manifest),
         "code_commit": manifest.get("code_commit"),
     }
     (target / META_FILE).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
@@ -159,17 +222,38 @@ def snapshot_run(
 class SnapshotDiff:
     table: datadiff.TableDiff
     dicts: datadiff.DictDiff
-    validation: list[datadict.Problem]
+    revision_store: dict[str, Any]
+    verdict: str
     report: str
 
 
+def _load_dict(path: Path) -> dict[str, Any]:
+    return datadict.load(path / DICT_FILE) if (path / DICT_FILE).exists() else {}
+
+
+def _primary_key(*docs: dict[str, Any]) -> list[str]:
+    for doc in docs:
+        if doc:
+            key = datadict.primary_key(doc)
+            if key:
+                return key
+    return ["series_key", "time_period"]
+
+
 def diff_snapshots(old: Path, new: Path, ignore: tuple[str, ...]) -> SnapshotDiff:
-    """Diff two snapshot dirs: rows by the old dictionary's primary key, then the dicts."""
-    old_doc, new_doc = datadict.load(old / DICT_FILE), datadict.load(new / DICT_FILE)
+    """Diff two snapshot dirs: rows by the dictionary's primary key, then the dicts.
+
+    The verdict is "no changes" only when the RevisionStore added no row for the new run,
+    the keyed table diff (per-pull provenance ignored) is empty, and the dictionary the two
+    runs were checked against is the same.
+    """
+    old_doc, new_doc = _load_dict(old), _load_dict(new)
     old_cols, old_rows, _ = read_parquet(old / DATA_FILE)
     new_cols, new_rows, _ = read_parquet(new / DATA_FILE)
 
     def types(doc: dict[str, Any]) -> dict[str, str]:
+        if not doc:
+            return {}
         return {str(c["name"]): str(c["type"]) for c in datadict.table_columns(doc) if "type" in c}
 
     table = datadiff.diff_tables(
@@ -177,27 +261,53 @@ def diff_snapshots(old: Path, new: Path, ignore: tuple[str, ...]) -> SnapshotDif
         new_rows,
         old_cols,
         new_cols,
-        datadict.primary_key(old_doc),
+        _primary_key(old_doc, new_doc),
         ignore=ignore,
         old_types=types(old_doc),
         new_types=types(new_doc),
     )
     dicts = datadiff.diff_dicts(old_doc, new_doc)
-    problems = datadict.validate(old_doc, new_rows, new_cols)
 
     def meta(path: Path) -> dict[str, Any]:
         loaded: dict[str, Any] = json.loads((path / META_FILE).read_text(encoding="utf-8"))
         return loaded
 
     om, nm = meta(old), meta(new)
+    store = nm.get("revision_store") or {}
+    unchanged = table.unchanged and dicts.unchanged and store.get("added", 0) == 0
+    verdict = NO_CHANGES if unchanged else CHANGES
+    check = nm.get("check") or {}
+    validation = [
+        datadict.Problem(**{**p, "samples": tuple(p.get("samples") or ())}).line()
+        for p in check.get("problems") or []
+    ]
+
+    def ref(m: dict[str, Any], path: Path) -> str:
+        d = m.get("dict") or {}
+        dict_ref = f"dict {d.get('curated_path')} sha256 {str(d.get('sha256'))[:12]}"
+        return (
+            f"`{path}` (run {m.get('run_id')}, retrieved {m['retrieved_utc']['last']}, "
+            f"{dict_ref if d.get('file') else 'no curated dict'})"
+        )
+
     report = datadiff.render_report(
-        f"Data diff: {new_doc.get('name')}",
+        f"Data diff: {flow_label(nm)}",
         table,
         dicts,
-        validation=[p.line() for p in problems],
+        validation=validation,
         context={
-            "old": f"`{old}` (run {om.get('run_id')}, retrieved {om['retrieved_utc']['last']})",
-            "new": f"`{new}` (run {nm.get('run_id')}, retrieved {nm['retrieved_utc']['last']})",
+            "old": ref(om, old),
+            "new": ref(nm, new),
+            "revision store (new run)": ", ".join(
+                f"{k}={store.get(k)}" for k in (*STORE_ADDITIONS, "unchanged", "replayed")
+            ),
+            "check (new run vs its dict)": str(check.get("result")),
         },
+        verdict=verdict,
     )
-    return SnapshotDiff(table, dicts, problems, report)
+    return SnapshotDiff(table, dicts, store, verdict, report)
+
+
+def flow_label(meta: dict[str, Any]) -> str:
+    flow = meta.get("dataflow") or {}
+    return f"{flow.get('agency')}:{flow.get('id')}({flow.get('version')})"

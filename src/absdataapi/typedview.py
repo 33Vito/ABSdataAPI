@@ -1,0 +1,67 @@
+"""Typed Parquet view of a published run, written next to the string Parquet. Prototype.
+
+The published Parquet stays as it is: every column a Parquet string, absent values as
+`""`, and `content_hash` computed over those strings. This module writes a separate file
+(`data.typed.parquet` in a snapshot) from it, so the official data-dict CLI can check
+`number(quantity)` and enum columns against real types and real nulls:
+
+- `obs_value` is an exact decimal, `decimal128(38, 12)`. A decimal keeps the delivered
+  digits (a float would turn `104.91` into `104.91000000000000369...` and a diff would show
+  noise). Precision 38 leaves 26 integer digits; scale 12 is above the most decimals the
+  live pulls delivered (8). A value that needs more scale is never rounded: the cast
+  raises `TypedViewError`, and the snapshot records that the typed view was not written.
+- Every other column stays a string.
+- An empty string becomes null in every column. The pipeline writes `""` only where the
+  source gave no value (an absent attribute, a missing observation, an unused inferred
+  base column); data-dict reads `""` as a value, so an enum column with `""` fails D04.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+OBS_VALUE_TYPE = pa.decimal128(38, 12)
+TYPED_COLUMNS: dict[str, Any] = {"obs_value": OBS_VALUE_TYPE}
+
+
+class TypedViewError(ValueError):
+    """A value cannot be written exactly in the typed view."""
+
+
+def _decimal(column: str, value: str) -> Decimal:
+    try:
+        number = Decimal(value)
+    except InvalidOperation as exc:
+        raise TypedViewError(f"{column}: {value!r} is not a decimal number") from exc
+    if not number.is_finite():
+        raise TypedViewError(f"{column}: {value!r} is not a finite number")
+    return number
+
+
+def typed_table(table: pa.Table) -> pa.Table:
+    """The typed view of an all-string table: same columns and order, typed and nulled."""
+    fields: list[Any] = []
+    arrays: list[Any] = []
+    for name in table.column_names:
+        values = [None if v in (None, "") else v for v in table.column(name).to_pylist()]
+        kind = TYPED_COLUMNS.get(name, pa.string())
+        if kind != pa.string():
+            values = [None if v is None else _decimal(name, str(v)) for v in values]
+        try:
+            arrays.append(pa.array(values, type=kind))
+        except (pa.ArrowInvalid, pa.ArrowTypeError) as exc:
+            raise TypedViewError(f"{name}: {exc}") from exc
+        fields.append(pa.field(name, kind))
+    return pa.Table.from_arrays(arrays, schema=pa.schema(fields))
+
+
+def write_typed_parquet(source: Path, dest: Path) -> dict[str, str]:
+    """Write the typed view of `source` to `dest`; return the typed columns' Arrow types."""
+    table = typed_table(pq.read_table(source))
+    pq.write_table(table, dest)
+    return {f.name: str(f.type) for f in table.schema if f.name in TYPED_COLUMNS}

@@ -1,4 +1,8 @@
-"""Command line: `python -m absdataapi run|regenerate|migrate-store|snapshot|validate|diff`."""
+"""Command line: `python -m absdataapi run|regenerate|migrate-store|seed|snapshot|validate|diff`.
+
+`regenerate` rebuilds a pipeline run from its raw snapshot (offline). It has nothing to do
+with the data dictionary, which is seeded once (`seed`) and then curated by hand.
+"""
 
 from __future__ import annotations
 
@@ -8,12 +12,21 @@ from pathlib import Path
 
 from absdataapi import datadict
 from absdataapi.config import Config, load_config
-from absdataapi.fetch import HttpxTransport
+from absdataapi.fetch import HttpxTransport, RawSnapshot
 from absdataapi.pipeline import PUBLISHED, regenerate, run_live
 from absdataapi.revisions import StoreSchemaError, migrate_store
-from absdataapi.snapshots import diff_snapshots, per_pull_columns, read_parquet, snapshot_run
+from absdataapi.snapshots import (
+    curated_dict_path,
+    diff_snapshots,
+    load_manifest,
+    per_pull_columns,
+    read_parquet,
+    snapshot_run,
+)
+from absdataapi.structure import parse_dsd
 
 EXIT = {PUBLISHED: 0, "unresolved": 3, "quarantined": 2}
+_DICT_HELP = "curated data-dict.yaml (default: CONFIG_DIR/data-dict/DATAFLOW.yaml)"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,10 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument(
         "--snapshot",
         action="store_true",
-        help="prototype: after a published run, store a data-dict snapshot and diff it "
-        "with the previous snapshot",
+        help="prototype: after a published run, store a snapshot, check it against the "
+        "curated data-dict and diff it with the previous snapshot (report only; the exit "
+        "code is the run's)",
     )
     run.add_argument("--data-dir", type=Path, default=None, help="snapshot dir")
+    run.add_argument("--dict", type=Path, default=None, dest="dict_path", help=_DICT_HELP)
     regen = sub.add_parser("regenerate", help="rebuild a run from its raw snapshot, no network")
     regen.add_argument("--dataflow", required=True)
     regen.add_argument("--run-id", required=True)
@@ -39,10 +54,22 @@ def main(argv: list[str] | None = None) -> int:
         help="move a revision store written under another header aside, bytes unchanged, "
         "as a read-only legacy segment",
     )
-    snap = sub.add_parser("snapshot", help="prototype: data-dict snapshot of a published run")
+    seed = sub.add_parser(
+        "seed",
+        help="prototype: write the first data-dict.yaml for a dataflow from a published run "
+        "(once; curate it by hand afterwards)",
+    )
+    seed.add_argument("--dataflow", required=True)
+    seed.add_argument("--run-id", required=True, help="published run to seed from")
+    seed.add_argument("--dict", type=Path, default=None, dest="dict_path", help=_DICT_HELP)
+    seed.add_argument("--force", action="store_true", help="overwrite an existing dict")
+    snap = sub.add_parser(
+        "snapshot", help="prototype: snapshot a published run and check it (report only)"
+    )
     snap.add_argument("--dataflow", required=True)
     snap.add_argument("--run-id", required=True)
     snap.add_argument("--data-dir", type=Path, default=None, help="default: OUTPUTS/snapshots")
+    snap.add_argument("--dict", type=Path, default=None, dest="dict_path", help=_DICT_HELP)
     val = sub.add_parser("validate", help="prototype: validate a Parquet file against a dict")
     val.add_argument("--dict", type=Path, required=True, dest="dict_path")
     val.add_argument("--data", type=Path, required=True)
@@ -65,8 +92,11 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config(args.config)
     if args.command == "diff":
         return _diff(config, args.old, args.new, args.report)
+    if args.command == "seed":
+        return _seed(config, args, args.dict_path or curated_dict_path(args.config, args.dataflow))
     if args.command == "snapshot":
-        return _snapshot(config, args.dataflow, args.outputs, args.run_id, args.data_dir)
+        _snapshot(config, args, args.run_id)
+        return 0
     if args.command == "migrate-store":
         store_file = args.outputs / "store" / "observations.csv"
         try:
@@ -92,9 +122,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"manifest={result.manifest_path}")
         print(f"content_hash={result.content_hash}")
         if args.snapshot and result.status == PUBLISHED:
-            code = _snapshot(config, args.dataflow, args.outputs, result.run_id, args.data_dir)
-            if code:
-                return code
+            # Monitor/report only: nothing the snapshot, check or diff finds changes the
+            # run's status or exit code.
+            try:
+                _snapshot(config, args, result.run_id)
+            except Exception as exc:  # noqa: BLE001 - reported, never fatal to the run
+                print(f"snapshot_error={type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT.get(result.status, 1)
 
     rebuilt = regenerate(config, args.dataflow, args.outputs, args.run_id, args.repo)
@@ -128,32 +161,67 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _snapshot(
-    config: Config, dataflow: str, outputs: Path, run_id: str, data_dir: Path | None
-) -> int:
-    snap = snapshot_run(config, dataflow, outputs, run_id, data_dir or outputs / "snapshots")
-    own = snap.meta["validation"]["against_own_dict"]
+def _seed(config: Config, args: argparse.Namespace, dest: Path) -> int:
+    if dest.exists() and not args.force:
+        print(f"seed refused: {dest} exists (it is curated; use --force to overwrite)")
+        return 7
+    flow = config.dataflow(args.dataflow)
+    manifest = load_manifest(config, args.dataflow, args.outputs, args.run_id)
+    manifest.pop("_path")
+    if manifest.get("status") != PUBLISHED:
+        print(f"seed refused: run {args.run_id} is {manifest.get('status')}", file=sys.stderr)
+        return 7
+    raw = RawSnapshot.open(args.outputs / "raw" / args.run_id)
+    structure = [r for r in raw.records if r.kind == "structure" and r.http_status == 200]
+    if not structure:
+        print(f"seed refused: run {args.run_id} has no structure response", file=sys.stderr)
+        return 7
+    body = raw.body(structure[-1])
+    dsd = parse_dsd(body, flow.agency, flow.id, flow.version)
+    columns, rows, _ = read_parquet(Path(manifest["outputs"]["files"]["parquet"]["path"]))
+    doc = datadict.seed(body, dsd, rows, columns, manifest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(datadict.dump(doc), encoding="utf-8")
+    print(f"seeded={dest} from_run={args.run_id} columns={len(columns)}")
+    print("next: curate the file by hand and commit it; runs only check against it")
+    return 0
+
+
+def _snapshot(config: Config, args: argparse.Namespace, run_id: str) -> None:
+    dict_path = args.dict_path or curated_dict_path(args.config, args.dataflow)
+    data_dir = args.data_dir or args.outputs / "snapshots"
+    snap = snapshot_run(config, args.dataflow, args.outputs, run_id, data_dir, dict_path)
+    check = snap.meta["check"]
     print(f"snapshot={snap.path}")
-    print(f"dict_sha256={snap.meta['dict']['sha256']} rows={snap.meta['data']['rows']}")
-    print(f"validate_own_dict={own['result']} errors={own['errors']} warnings={own['warnings']}")
+    print(f"dict={snap.meta['dict']['curated_path']} dict_sha256={snap.meta['dict'].get('sha256')}")
+    typed = snap.meta["typed_view"]
+    print(f"typed_view={typed.get('file') or 'not written: ' + str(typed.get('error'))}")
+    if check["result"] == "skipped":
+        print("check=skipped (no curated dict; run `seed` once, then curate it)")
+    else:
+        print(
+            f"check={check['result']} file={check['checked_file']} errors={check['errors']} "
+            f"warnings={check['warnings']} (report only)"
+        )
+        for p in check["problems"]:
+            print(f"> check: {p['severity']}[{p['code']}] {p['column']}: {p['message']}")
     if snap.previous is None:
         print("previous_snapshot=none")
-        return 0
-    prev = snap.meta["validation"]["against_previous_dict"]
+        return
     print(f"previous_snapshot={snap.previous}")
-    print(
-        f"validate_previous_dict={prev['result']} errors={prev['errors']} "
-        f"warnings={prev['warnings']}"
-    )
-    return _diff(config, snap.previous, snap.path, snap.path / "diff-from-previous.md")
+    _diff(config, snap.previous, snap.path, snap.path / "diff-from-previous.md")
 
 
 def _diff(config: Config, old: Path, new: Path, report: Path | None) -> int:
     result = diff_snapshots(old, new, per_pull_columns(config))
     for line in result.table.lines() + result.dicts.lines():
         print(f"> {line}")
-    for problem in result.validation:
-        print(f"> validate(new vs old dict): {problem.line()}")
+    store = result.revision_store
+    print(
+        f"revision_store_added={store.get('added')} replayed={store.get('replayed')} "
+        f"unchanged={store.get('unchanged')}"
+    )
+    print(f"diff_verdict={result.verdict}")
     if report is not None:
         report.write_text(result.report, encoding="utf-8")
         print(f"report={report}")

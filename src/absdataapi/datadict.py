@@ -1,17 +1,26 @@
-"""data-dict.yaml for a published run: generate from the SDMX structure and rows, validate rows.
+"""data-dict.yaml for one dataflow: seed it once from the SDMX structure, then check rows.
 
-Prototype (proposed design). The file follows the tidyverse/data-dict spec 0.1.0 key set
-(`$version`, `$learn_more`, `name`, `label`, `description`, `details`, `origin`, `version`,
-`tables[].columns[]` with `type`, `values`, `range`, `examples`, `units`, `constraints`).
-That spec rejects unknown keys, so ABS provenance (request URLs, retrieval time, DSD and
-codelist versions) is written into `details` text rather than into extra keys.
+Prototype (proposed design). Decided 2026-12-09: the dictionary is seeded once per
+dataflow (`absdataapi seed`) from a published run's structure response and rows, then
+curated by hand and committed under `config/data-dict/`. Runs never regenerate it; they
+only check their rows against the committed file, and the check is monitor/report only.
+
+The file follows the tidyverse/data-dict spec 0.1.0 key set (`$version`, `$learn_more`,
+`name`, `label`, `description`, `details`, `origin`, `tables[].columns[]` with `type`,
+`values`, `range`, `examples`, `units`, `constraints`). That spec rejects unknown keys
+(data-dict CLI 0.0.3 error Q-1-18), so ABS provenance goes into `details` text rather than
+into extra keys. The seed leaves out everything that differs from pull to pull (retrieval
+time, run id, request URLs, row count, a data hash, the observed value range), so the
+seeded text does not go stale on the next pull.
+
+The table's `source.parquet` is the typed view (`typedview.py`): exact decimal
+`obs_value` and real nulls. That is the file the official `data-dict validate-data` reads.
 
 Validation reuses data-dict's check codes for the checks implemented here:
 M01 type mismatch, M02 missing column, M03 undocumented column (warning),
 D01 nulls in a required column, D02 duplicate primary key, D04 value outside enum.
-Types are checked on the delivered strings (the pipeline stores every column as a
-string), not on the Parquet physical type. An empty string counts as null here, because
-the pipeline writes "" for an absent value; the data-dict CLI treats "" as a value.
+It reads either Parquet: on the string Parquet an empty string counts as null and numbers
+are checked on the strings; on the typed view nulls are real and numbers are decimals.
 """
 
 from __future__ import annotations
@@ -30,6 +39,7 @@ from absdataapi.structure import Component, Dsd
 SPEC_VERSION = "0.1.0"
 LEARN_MORE = "https://data-dict.tidyverse.org/"
 TABLE_NAME = "observations"
+TYPED_SOURCE = "data.typed.parquet"
 # The output contract's base_period_status values (AGENTS.md, Output contract).
 BASE_PERIOD_STATUSES = ("verified", "declared_only", "quarantined", "not_stated")
 N_EXAMPLES = 5
@@ -56,10 +66,6 @@ def _decimal(value: str) -> Decimal | None:
     except InvalidOperation:
         return None
     return number if number.is_finite() else None
-
-
-def _yaml_number(value: Decimal) -> int | float:
-    return int(value) if value == value.to_integral_value() else float(value)
 
 
 def _concepts(body: dict[str, Any]) -> dict[str, str]:
@@ -153,20 +159,19 @@ _PROVENANCE: dict[str, str] = {
 }
 
 
-def generate(
+def seed(
     structure_body: bytes,
     dsd: Dsd,
     rows: list[Row],
     columns: list[str],
     manifest: dict[str, Any],
     *,
-    source_parquet: str = "data.parquet",
-    data_hash: str | None = None,
+    source_parquet: str = TYPED_SOURCE,
 ) -> dict[str, Any]:
-    """A data-dict.yaml document (as a mapping) for one published run.
+    """A first data-dict.yaml (as a mapping) for a dataflow, from one published run.
 
-    `data_hash` becomes the dictionary's `version.hash`; callers pass a hash that leaves
-    out per-pull provenance, so two pulls of identical data carry the same version.
+    Run once per dataflow, then curate the file by hand. Nothing in the result depends on
+    when the run was fetched; `examples` come from the run's rows.
     """
     body = json.loads(structure_body).get("data") or {}
     concepts = _concepts(body)
@@ -215,7 +220,6 @@ def generate(
         "description": "SDMX TIME_PERIOD as delivered (`YYYY-MM` monthly, `YYYY-Qn` quarterly).",
         "examples": _examples(values_of("time_period")),
     }
-    numbers = [d for v in values_of("obs_value") if (d := _decimal(v)) is not None]
     units = sorted({v for v in values_of("unit_measure_label") if v})
     measure = next((c for c in raw_comps.values() if c["_group"] == "measures"), {})
     measure_id = str(measure.get("id", "not stated"))
@@ -225,8 +229,10 @@ def generate(
         "label": concept_name(measure_id) or "Observation value",
         "type": "number(quantity)",
         "description": (
-            "Observation value as delivered (kept as a decimal string, never rounded). "
-            "Empty when the observation status marks the value missing; never zero-filled."
+            "Observation value as delivered, never rounded: a decimal string in the "
+            "published Parquet, an exact decimal in the typed view. Null (empty in the "
+            "published Parquet) when the observation status marks the value missing; never "
+            "zero-filled. The range is left open: levels and rates move with each release."
         ),
         "details": (
             f"SDMX measure `{measure_id}`, declared text type `{text_type or 'not stated'}`. "
@@ -237,9 +243,7 @@ def generate(
         obs["units"] = units[0]
     elif units:
         obs["details"] += " Units differ by series: " + "; ".join(units) + "."
-    obs["range"] = (
-        [_yaml_number(min(numbers)), _yaml_number(max(numbers))] if numbers else [-1e309, 1e309]
-    )
+    obs["range"] = [float("-inf"), float("inf")]
     by_name["obs_value"] = obs
     for attr in dsd.attributes:
         name = attr.id.lower()
@@ -280,22 +284,16 @@ def generate(
     ordered = [
         by_name.get(c, {"name": c, "todo": "Column not known to the generator."}) for c in columns
     ]
-    outputs = manifest.get("outputs") or {}
     structure = manifest.get("structure") or {}
-    requests = [r for r in manifest.get("requests") or [] if r.get("kind") == "data"]
-    fetched = sorted(str(r.get("fetched_at_utc")) for r in manifest.get("requests") or [])
     dsd_ref = f"{dsd.agency}:{dsd.id}({dsd.version})"
     rights = manifest.get("rights_and_attribution") or {}
     details_lines = [
         f"- Source: ABS Data API, dataflow `{flow.get('agency')}:{flow.get('id')}"
         f"({flow.get('version')})`, DSD `{dsd_ref}`.",
-        f"- Retrieved (UTC): {fetched[0] if fetched else 'unknown'} to "
-        f"{fetched[-1] if fetched else 'unknown'}; run `{manifest.get('run_id')}`.",
-        "- Data requests:",
-        *[f"  - {r.get('url')} (HTTP {r.get('http_status')})" for r in requests],
+        "- Requests, bounds, retrieval times and hashes: each run's manifest. Series keys "
+        "and bounds: `config/dataflows.yaml`.",
         "- Codelists: " + ", ".join(f"`{c}`" for c in structure.get("codelists") or []),
-        "- Grain: one row per (series_key, time_period); "
-        f"{outputs.get('row_count', len(rows))} rows.",
+        "- Grain: one row per (series_key, time_period).",
         f"- Licence: {rights.get('licence', 'not recorded')}; creator: "
         f"{rights.get('creator', 'not recorded')}.",
     ]
@@ -308,8 +306,6 @@ def generate(
         "details": "\n".join(details_lines) + "\n",
         "origin": "src/absdataapi/pipeline.py",
     }
-    if data_hash:
-        doc["version"] = {"hash": data_hash[:12]}
     doc["tables"] = [
         {"name": TABLE_NAME, "source": {"parquet": source_parquet}, "columns": ordered}
     ]
@@ -390,7 +386,8 @@ def _type_ok(declared: str, value: str) -> bool:
 def validate(
     doc: dict[str, Any], rows: list[Row], columns: list[str], table: str = TABLE_NAME
 ) -> list[Problem]:
-    """Check rows against a dictionary. Errors fail a pipeline; warnings mean drift."""
+    """Check rows against a dictionary. Monitor/report only: callers record the result
+    and never change a run's publication status because of it."""
     problems: list[Problem] = []
     specs = table_columns(doc, table)
     declared = {str(c["name"]): c for c in specs}

@@ -5,6 +5,11 @@ Vocabulary follows hadley/data-diff: `table_key`, `col_add`, `col_drop`, `col_ed
 Unlike data-diff, the key is always declared (the dictionary's primary key), and there is
 no rename, swap, reorder or key-guessing inference: SDMX output columns are fixed by the
 DSD, so a column that appears or disappears is reported as such.
+
+Monitor/report only (decided 2026-12-09): a diff never changes a run's publication status
+and is not wired into the manifest's alerts. Whether a re-poll changed anything is decided
+by the caller from the RevisionStore result and this diff, never from `content_hash`
+(see `snapshots.diff_snapshots`).
 """
 
 from __future__ import annotations
@@ -248,14 +253,22 @@ def render_report(
     *,
     validation: list[str] | None = None,
     context: dict[str, str] | None = None,
+    verdict: str | None = None,
 ) -> str:
-    """Readable markdown: summary lines first, then the details of each operation."""
+    """Readable markdown: summary lines first, then the details of each operation.
+
+    `verdict` is the caller's overall result; without one, "no changes" is shown when
+    both diffs are empty.
+    """
     out = [f"# {title}", ""]
+    if verdict is not None:
+        out += [f"Verdict: **{verdict}** (monitor only; publication status is unaffected).", ""]
     for name, text in (context or {}).items():
         out.append(f"- {name}: {text}")
     out += ["", "## Summary", "", "```"]
     out += table.lines() + (dicts.lines() if dicts else [])
-    if table.unchanged and (dicts is None or dicts.unchanged):
+    empty = table.unchanged and (dicts is None or dicts.unchanged)
+    if verdict == "no changes" or (verdict is None and empty):
         out.append("no changes")
     out += ["```", ""]
     out.append(
@@ -263,7 +276,7 @@ def render_report(
         f"(expected to differ per pull): {', '.join(table.ignored) or 'none'}."
     )
     if validation is not None:
-        out += ["", "## Validation of the new pull against the old dictionary", ""]
+        out += ["", "## Check of the new pull against its curated dictionary", ""]
         out += [f"- `{line}`" for line in validation] or ["- no problems"]
     if table.col_add or table.col_drop or table.col_type_edit:
         out += ["", "## Schema changes", ""]
