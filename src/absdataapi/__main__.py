@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 from absdataapi import datadict
 from absdataapi.config import Config, load_config
@@ -121,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"run_id={result.run_id} status={result.status}")
         print(f"manifest={result.manifest_path}")
         print(f"content_hash={result.content_hash}")
+        if result.status == PUBLISHED:
+            _print_typed(result.manifest)
         if args.snapshot and result.status == PUBLISHED:
             # Monitor/report only: nothing the snapshot, check or diff finds changes the
             # run's status or exit code.
@@ -140,6 +143,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"hashes_equal={rebuilt.content_hash_equal}")
     print(f"live_index_sha256={rebuilt.live_index_sha256}")
     print(f"regen_index_sha256={rebuilt.regen_index_sha256}")
+    if result.status == PUBLISHED:
+        _print_typed(result.manifest)
+    print(f"live_typed_sha256={rebuilt.live_typed_sha256}")
+    print(f"regen_typed_sha256={rebuilt.regen_typed_sha256}")
+    print(
+        f"typed_view_equal={rebuilt.typed_view_equal} "
+        "(tables without the non-deterministic fields; None: a run has no typed file)"
+    )
     print(f"live_config_sha256={rebuilt.live_config_sha256}")
     print(f"regen_config_sha256={rebuilt.regen_config_sha256}")
     print(
@@ -152,6 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             ("index_sha256", rebuilt.index_sha256_equal),
             ("config_sha256", rebuilt.config_sha256_equal),
             ("content_hash", rebuilt.content_hash_equal),
+            ("typed_view", rebuilt.typed_view_equal is not False),
         )
         if not ok
     ]
@@ -159,6 +171,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"regeneration mismatch: {', '.join(mismatched)}", file=sys.stderr)
         return 4
     return 0
+
+
+def _print_typed(manifest: dict[str, Any]) -> None:
+    outputs = manifest.get("outputs") or {}
+    typed = outputs.get("typed_view") or {}
+    published = (outputs.get("files") or {}).get("typed_parquet")
+    if published:
+        print(f"typed_view={published['path']} sha256={published['sha256']}")
+    else:
+        print(f"typed_view={typed.get('status')} error={typed.get('error')}")
 
 
 def _seed(config: Config, args: argparse.Namespace, dest: Path) -> int:
@@ -195,7 +217,10 @@ def _snapshot(config: Config, args: argparse.Namespace, run_id: str) -> None:
     print(f"snapshot={snap.path}")
     print(f"dict={snap.meta['dict']['curated_path']} dict_sha256={snap.meta['dict'].get('sha256')}")
     typed = snap.meta["typed_view"]
-    print(f"typed_view={typed.get('file') or 'not written: ' + str(typed.get('error'))}")
+    print(
+        f"snapshot_typed_view={typed.get('file') or 'not written: ' + str(typed.get('error'))}"
+        f" source={typed.get('source')}"
+    )
     if check["result"] == "skipped":
         print("check=skipped (no curated dict; run `seed` once, then curate it)")
     else:

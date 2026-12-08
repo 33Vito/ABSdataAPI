@@ -16,7 +16,9 @@ Layout under a configurable data dir (default `outputs/snapshots`, gitignored):
 
     {data_dir}/{agency}-{dataflow}-{version}/{run_id}/
         data.parquet        copy of the run's published Parquet (bytes unchanged)
-        data.typed.parquet  typed view of it (typedview.py): decimal obs_value, real nulls
+        data.typed.parquet  copy of the run's published typed view (bytes unchanged):
+                            decimal obs_value, real nulls (typedview.py). A run published
+                            before the typed view was a pipeline output gets it derived here.
         data-dict.yaml      copy of the curated dict the run was checked against, if any
         meta.json           provenance: requests, hashes, dict path+sha256, check result,
                             RevisionStore counts
@@ -39,14 +41,14 @@ import pyarrow.parquet as pq
 from absdataapi import datadict, datadiff
 from absdataapi.config import Config, DataflowConfig
 from absdataapi.pipeline import PUBLISHED, stem_for
-from absdataapi.typedview import TypedViewError, write_typed_parquet
+from absdataapi.typedview import NOT_WRITTEN, NULLS, WRITTEN, publish_typed_view
 
 DATA_FILE = "data.parquet"
 TYPED_FILE = datadict.TYPED_SOURCE
 DICT_FILE = "data-dict.yaml"
 META_FILE = "meta.json"
 CURATED_DIR = "data-dict"
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = 3
 # Provenance columns that differ on every pull by construction (fetch time, raw response
 # identity). With config's non-deterministic fields they are left out of value comparison
 # in a diff.
@@ -121,6 +123,54 @@ def store_counts(manifest: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _typed_view(manifest: dict[str, Any], target: Path) -> dict[str, Any]:
+    """Put the run's typed view in the snapshot and describe where it came from.
+
+    The published typed file is copied, bytes unchanged. A run whose manifest says the
+    typed view was not written gets none (the check then reads the string Parquet). A run
+    published before the typed view was a pipeline output has no `outputs.typed_view`;
+    only then is the view derived here from the copied string Parquet.
+    """
+    outputs = manifest.get("outputs") or {}
+    record = outputs.get("typed_view")
+    published = (outputs.get("files") or {}).get("typed_parquet")
+    if record is not None and record.get("status") == WRITTEN and published:
+        shutil.copyfile(Path(published["path"]), target / TYPED_FILE)
+        sha = _sha256(target / TYPED_FILE)
+        if sha != published.get("sha256"):
+            (target / TYPED_FILE).unlink()
+            return {
+                "file": None,
+                "source": "published",
+                "error": f"published typed file sha256 {sha} differs from the manifest's "
+                f"{published.get('sha256')}",
+            }
+        return {
+            "file": TYPED_FILE,
+            "source": "published",
+            "published_path": published["path"],
+            "typed_columns": record.get("typed_columns"),
+            "nulls": record.get("nulls", NULLS),
+            "sha256": sha,
+        }
+    if record is not None:
+        return {
+            "file": None,
+            "source": "published",
+            "error": f"{record.get('status', NOT_WRITTEN)}: {record.get('error')}",
+        }
+    derived = publish_typed_view(target / DATA_FILE, target / TYPED_FILE)
+    if derived["status"] != WRITTEN:
+        return {"file": None, "source": "derived in snapshot", "error": derived["error"]}
+    return {
+        "file": TYPED_FILE,
+        "source": "derived in snapshot (the run predates the published typed view)",
+        "typed_columns": derived["typed_columns"],
+        "nulls": derived["nulls"],
+        "sha256": _sha256(target / TYPED_FILE),
+    }
+
+
 @dataclass
 class SnapshotResult:
     path: Path
@@ -153,16 +203,7 @@ def snapshot_run(
     target.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(parquet, target / DATA_FILE)
 
-    typed: dict[str, Any]
-    try:
-        typed = {
-            "file": TYPED_FILE,
-            "typed_columns": write_typed_parquet(target / DATA_FILE, target / TYPED_FILE),
-            "nulls": "empty strings written as null in every column",
-        }
-        typed["sha256"] = _sha256(target / TYPED_FILE)
-    except TypedViewError as exc:
-        typed = {"file": None, "error": str(exc)}
+    typed = _typed_view(manifest, target)
 
     dict_meta: dict[str, Any]
     check: dict[str, Any]

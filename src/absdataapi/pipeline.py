@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import pyarrow as pa
+import pyarrow.parquet as pq
+
 from absdataapi.codelist import CodelistRegistry, label_changes
 from absdataapi.config import Config, DataflowConfig, SeriesConfig
 from absdataapi.fetch import (
@@ -66,6 +69,7 @@ from absdataapi.structure import (
     parse_dsd,
     parse_versions,
 )
+from absdataapi.typedview import WRITTEN, publish_typed_view
 
 PUBLISHED = "published"
 REGEN_REVISIONS = "not_evaluated (regeneration; live store is the record)"
@@ -217,6 +221,9 @@ def process_snapshot(
 ) -> RunResult:
     """Validate a raw snapshot and, if every invariant holds, publish CSV/Parquet + manifest.
 
+    A published run also gets the typed Parquet view (`typedview.publish_typed_view`)
+    next to the string Parquet; its failure is recorded in `outputs.typed_view` only.
+
     With `store_dir=None` (regeneration) the revision store and label log are neither
     read nor written: the live store stays the revision record, and invariant 7 is
     reported as not evaluated.
@@ -335,8 +342,17 @@ def process_snapshot(
         write_csv(csv_path, rows, columns)
         write_parquet(parquet_path, rows, columns)
         digest = content_hash(rows, columns, config.non_deterministic_fields)
+        # The typed view is published from the string Parquet just written. A failure
+        # leaves no file, is recorded in outputs.typed_view, and never changes the
+        # publication, the alerts, or content_hash (which covers the string rows only).
+        typed_path = out_dir / f"{stem}.typed.parquet"
+        typed_view = publish_typed_view(parquet_path, typed_path)
+        published = {"csv": csv_path, "parquet": parquet_path}
+        if typed_view["status"] == WRITTEN:
+            published["typed_parquet"] = typed_path
+            typed_view = {"file": "typed_parquet", **typed_view}
         outputs = {
-            "files": outputs_summary({"csv": csv_path, "parquet": parquet_path}),
+            "files": outputs_summary(published),
             "row_count": len(rows),
             "columns": columns,
             "content_hash": digest,
@@ -346,6 +362,7 @@ def process_snapshot(
                 "non-deterministic fields"
             ),
             "content_hash_excludes": list(config.non_deterministic_fields),
+            "typed_view": typed_view,
         }
     if status == PUBLISHED and store_dir is None:
         revisions_result = REGEN_REVISIONS
@@ -591,6 +608,14 @@ class Regeneration:
     live_content_hash: str | None
     live_index_sha256: str | None
     live_config_sha256: str | None
+    live_typed_sha256: str | None = None
+    # Typed views equal (schema and values) with the non-deterministic fields left out,
+    # as content_hash leaves them out; None when either run has no typed file.
+    typed_view_equal: bool | None = None
+
+    @property
+    def regen_typed_sha256(self) -> str | None:
+        return _typed_file(self.result.manifest)[1]
 
     @property
     def regen_index_sha256(self) -> str | None:
@@ -622,7 +647,32 @@ class Regeneration:
 
     @property
     def identical(self) -> bool:
-        return self.index_sha256_equal and self.config_sha256_equal and self.content_hash_equal
+        return (
+            self.index_sha256_equal
+            and self.config_sha256_equal
+            and self.content_hash_equal
+            and self.typed_view_equal is not False
+        )
+
+
+def _typed_file(manifest: dict[str, Any]) -> tuple[Path | None, str | None]:
+    files = (manifest.get("outputs") or {}).get("files") or {}
+    entry = files.get("typed_parquet") or {}
+    return (Path(entry["path"]) if entry.get("path") else None, entry.get("sha256"))
+
+
+def typed_views_equal(live: Path, regen: Path, exclude: tuple[str, ...]) -> bool:
+    """Typed view files equal in schema and values, without the excluded columns.
+
+    The file bytes differ whenever an excluded column does (run_id is a row column and a
+    rebuild has its own run id), so the files are compared as tables.
+    """
+
+    def table(path: Path) -> pa.Table:
+        loaded = pq.read_table(path)
+        return loaded.drop_columns([c for c in exclude if c in loaded.column_names])
+
+    return bool(table(live).equals(table(regen)))
 
 
 def regenerate(
@@ -654,10 +704,18 @@ def regenerate(
             mode="regenerate",
             source_run_id=source_run_id,
         )
+    live_typed, regen_typed = _typed_file(original), _typed_file(result.manifest)
+    typed_equal: bool | None = None
+    if live_typed[0] is not None and regen_typed[0] is not None and live_typed[0].exists():
+        typed_equal = typed_views_equal(
+            live_typed[0], regen_typed[0], config.non_deterministic_fields
+        )
     return Regeneration(
         result=result,
         live_manifest_found=bool(original),
         live_content_hash=(original.get("outputs") or {}).get("content_hash"),
         live_index_sha256=(original.get("raw_snapshot") or {}).get("index_sha256"),
         live_config_sha256=original.get("config_sha256"),
+        live_typed_sha256=live_typed[1],
+        typed_view_equal=typed_equal,
     )

@@ -159,6 +159,8 @@ def test_regenerate_cli_exits_non_zero_on_hash_mismatch(
     out = capsys.readouterr().out
     assert "index_sha256_equal=True config_sha256_equal=True" in out
     assert "hashes_equal=True" in out
+    typed_sha = live.manifest["outputs"]["files"]["typed_parquet"]["sha256"]
+    assert f"live_typed_sha256={typed_sha}" in out and "typed_view_equal=True" in out
 
     if mismatch == "config_sha256":
         cfg_path.write_text(text + "# reviewed change\n", encoding="utf-8")

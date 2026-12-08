@@ -14,7 +14,9 @@ time, run id, request URLs, row count, a data hash, the observed value range), s
 seeded text does not go stale on the next pull.
 
 The table's `source.parquet` is the typed view (`typedview.py`): exact decimal
-`obs_value` and real nulls. That is the file the official `data-dict validate-data` reads.
+`obs_value` and real nulls. The pipeline publishes it next to the string Parquet and a
+snapshot copies it as `data.typed.parquet`, the file the official `data-dict
+validate-data` reads.
 
 Validation reuses data-dict's check codes for the checks implemented here:
 M01 type mismatch, M02 missing column, M03 undocumented column (warning),
