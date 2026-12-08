@@ -243,3 +243,12 @@ def test_cli_run_with_snapshot_then_validate_and_diff(
     assert "result=pass errors=0 warnings=0" in capsys.readouterr().out
     meta = json.loads((snap_dir / "meta.json").read_text(encoding="utf-8"))
     assert meta["validation"]["against_previous_dict"]["previous_run_id"] == first
+
+
+def test_report_shows_changed_lines_of_multiline_dataset_text() -> None:
+    old = {"name": "d", "details": "- a\n- retrieved 1\n", "tables": []}
+    new = {"name": "d", "details": "- a\n- retrieved 2\n", "tables": []}
+    table = datadiff.diff_tables([], [], ["k"], ["k"], ["k"])
+    report = datadiff.render_report("t", table, datadiff.diff_dicts(old, new))
+    assert "  - `-- retrieved 1`" in report and "  - `+- retrieved 2`" in report
+    assert "- a`" not in report

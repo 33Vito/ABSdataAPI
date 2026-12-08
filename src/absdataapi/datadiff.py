@@ -238,7 +238,7 @@ def _delta(old: str, new: str) -> str:
 
 def _md_cell(value: Any) -> str:
     text = _s(value).replace("|", "\\|").replace("\n", " ")
-    return text if len(text) <= 80 else text[:77] + "..."
+    return text if len(text) <= 120 else text[:117] + "..."
 
 
 def render_report(
@@ -296,7 +296,13 @@ def render_report(
     if dicts is not None and not dicts.unchanged:
         out += ["", "## Dictionary changes", ""]
         for what, a, b in dicts.dataset:
-            out.append(f"- dataset `{what}`: `{_md_cell(a)}` -> `{_md_cell(b)}`")
+            if isinstance(a, str) and isinstance(b, str) and ("\n" in a or "\n" in b):
+                old_lines, new_lines = a.splitlines(), b.splitlines()
+                out.append(f"- dataset `{what}` lines changed:")
+                out += [f"  - `-{_md_cell(x)}`" for x in old_lines if x not in new_lines]
+                out += [f"  - `+{_md_cell(x)}`" for x in new_lines if x not in old_lines]
+            else:
+                out.append(f"- dataset `{what}`: `{_md_cell(a)}` -> `{_md_cell(b)}`")
         out += [f"- column added to dictionary: `{c}`" for c in dicts.col_add]
         out += [f"- column removed from dictionary: `{c}`" for c in dicts.col_drop]
         for c, what, a, b in dicts.contract:
