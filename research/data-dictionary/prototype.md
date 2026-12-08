@@ -1,8 +1,109 @@
 # data-dict.yaml and data-diff prototype for ABS Data API pulls
 
-Authoring metadata: Coding Bot (Claude Opus 5.5), task item 82 for Chief Bot item 81, branch `research/data-dictionary-prototype`, 2026-12-09. Status: **prototype (proposed design)**. It is not part of the Phase 1 publication gate.
+Authoring metadata: Coding Bot (Claude Opus 5.5), task item 82 for Chief Bot item 81, branch `research/data-dictionary-prototype`, 2026-12-09; updated by Coding Bot (Claude Opus 5.5), task item 89 for Chief Bot item 88, branch `feat/data-dictionary`, 2026-12-09. Status: **prototype (proposed design)**. It is not part of the Phase 1 publication gate, and by decision never will be (§0, decision 3).
 
-## Conclusion
+## 0. Decided behaviour (Tony, 2026-12-09)
+
+This section describes how the code on `feat/data-dictionary` behaves. Where §1 to §6 below describe the first prototype (a dict regenerated on every run), §0 wins; those sections are kept as the record of what was first built and run.
+
+| # | Decision | What the code does now | Where |
+| :--- | :--- | :--- | :--- |
+| 1 | Typed Parquet **view** beside the string Parquet | Each snapshot gets a separate `data.typed.parquet`, written from the published string Parquet: `obs_value` is `decimal128(38, 12)`, every other column stays a string, and every `""` becomes a real null. The published CSV/Parquet, their string columns and `content_hash` inputs are untouched (`pipeline.py`, `store.py` unchanged). A separate file was chosen over added columns because added columns would change the published Parquet and its column list. Decimal rather than float: it keeps the delivered digits exactly, so `104.91` never diffs as `104.91000000000000369`. Scale 12 is above the most decimals the live pulls delivered (LF 8, CPI 4; §0.2 runs), and precision 38 leaves 26 integer digits (largest live value: 14818.56773245, LF). A value that needs more scale raises `TypedViewError`, never a rounding; the snapshot then records the error and checks the string Parquet instead | `src/absdataapi/typedview.py` |
+| 2 | Dict **seeded once**, curated by hand, committed; runs only check | `absdataapi seed --dataflow D --run-id R` writes `config/data-dict/D.yaml` from a published run's raw structure response and rows, and refuses to overwrite an existing file without `--force` (exit 7). The seed holds no per-pull text: no retrieval time, run id, request URLs, row count, data hash or observed value range (`obs_value.range` is open, `[-.inf, .inf]`, with prose). A column with no value in the seeding run gets codelist labels as examples (marked as such) or a `todo`, never an invented example. `run --snapshot` and `snapshot` never write a dict: they copy the curated file, bytes unchanged, into the snapshot and record its path and sha256 in `meta.json` | `datadict.seed`, `__main__._seed`, `snapshots.snapshot_run` |
+| 3 | Check and data-diff are **monitor/report only** | `run --snapshot` returns the run's own exit code whatever the snapshot, check or diff finds, and a snapshot exception is printed to stderr, not raised. Nothing is written to the manifest or its `alerts`. Tests: `test_a_failing_check_still_publishes_and_raises_no_alert`, `test_a_snapshot_error_does_not_change_the_run_exit_code` | `__main__.main` (`run`) |
+| 4 | Identical re-poll ⇒ **"no changes"** | The verdict is "no changes" only when the RevisionStore added no row for the new run (all rows `replayed` via a matching `raw_sha256`, or `unchanged`), the keyed table diff with per-pull provenance ignored is empty, and the dict diff is empty. `content_hash` is never used for it: it covers `fetched_at_utc` and differs on every live pull. With a curated dict, the `dict_edit(details)` seen in the first prototype is gone. Test: `test_identical_pulls_differing_only_in_run_id_and_fetch_time_report_no_changes` | `snapshots.diff_snapshots`, `store_counts` |
+| 5 | Label fix | The closed-schema rule is data-dict CLI 0.0.3 error **Q-1-18**, not S64 [command + output: `data-dict validate-spec` on a dict with a top-level `bogus:` key printed `Error[Q-1-18]: An object may only contain the properties its schema defines.`, 2026-12-09] | §1.1, `tests/test_datadict.py` |
+
+Also changed (found later):
+
+- Snapshots are ordered by their run's last retrieval time, then name. Run ids carry a second-resolution timestamp plus a random suffix, so two runs within one second sorted wrongly by name and picked the wrong "previous" snapshot (`snapshots.list_snapshots`).
+- The seed wrote `''` as the example of a label column that was empty in the seeding run (`decimals_label` in CPI, `obs_status_label` in LF). Fixed in `datadict._label_column` and `_coded_column`.
+- `design.md` gave the closed-schema rule as `S60`–`S62`; fixed to Q-1-18 there as well.
+
+### 0.1 Commands
+
+```sh
+python -m absdataapi run --dataflow cpi-monthly                 # publish once
+python -m absdataapi seed --dataflow cpi-monthly --run-id <id>  # once: writes config/data-dict/cpi-monthly.yaml
+# curate config/data-dict/cpi-monthly.yaml by hand, commit it
+python -m absdataapi run --dataflow cpi-monthly --snapshot      # every run: publish, then check + diff (report only)
+uvx --from data-dict-yaml data-dict validate-data <snapshot>/data-dict.yaml   # official check of the typed view
+```
+
+The curated dict's `tables[].source.parquet` is `data.typed.parquet`, so the copy inside a snapshot resolves to that snapshot's typed view. `--dict PATH` overrides the default `CONFIG_DIR/data-dict/DATAFLOW.yaml`. `absdataapi regenerate` is unrelated: it rebuilds a pipeline run from its raw snapshot offline.
+
+Snapshot layout (`outputs/snapshots`, gitignored):
+
+```
+{data_dir}/{agency}-{dataflow}-{version}/{run_id}/
+  data.parquet          the run's published Parquet, bytes unchanged
+  data.typed.parquet    typed view (decision 1)
+  data-dict.yaml        byte copy of the curated dict the run was checked against
+  meta.json             requests, manifest path+sha256, data sha256, content_hash (recorded, not
+                        used for the verdict), typed view types, dict path+sha256, check result,
+                        RevisionStore counts, code commit
+  diff-from-previous.md when a previous snapshot exists
+```
+
+### 0.2 Live record on this branch
+
+Environment: macOS, Python 3.12 venv. Code commit `1f5a7a8` (`code_commit.dirty=false` in each manifest below). Seeding runs used `4442264` (same pipeline; the LF dict was re-seeded with the working tree that became `1f5a7a8`). `$S` is a session scratch directory outside the repo; no data is committed.
+
+```sh
+python -m absdataapi --outputs $S/out run --dataflow cpi-monthly                                   # seed run
+python -m absdataapi --outputs $S/out seed --dataflow cpi-monthly --run-id 20261208t173444z-41833f
+# hand curation of config/data-dict/cpi-monthly.yaml, commit 1f5a7a8
+python -m absdataapi --outputs $S/out run --dataflow cpi-monthly --snapshot                        # C1
+python -m absdataapi --outputs $S/out run --dataflow cpi-monthly --snapshot                        # C2
+# same for lf-monthly: seed run 20261208t173523z-f9a093, then L1 and L2
+```
+
+| Run | Run id | Requests (HTTP) | Rows | content_hash | RevisionStore (new / replayed) | Check vs curated dict | Exit |
+| :--- | :--- | :--- | ---: | :--- | :--- | :--- | :--- |
+| CPI seed | 20261208t173444z-41833f | versions, structure, data ×2: all 200 | 62 | 19dcacd3fcc2… | 62 / 0 | (no snapshot) | 0 |
+| CPI C1 | 20261208t173655z-018420 | same, all 200 | 62 | 8eaa13f5b1f1… | 0 / 62 | pass, 0 errors, 0 warnings | 0 |
+| CPI C2 | 20261208t173656z-7e60c6 | same, all 200 | 62 | 6d6acf8ae17f… | 0 / 62 | pass, 0 errors, 0 warnings | 0 |
+| LF seed | 20261208t173523z-f9a093 | versions, structure, data ×3: all 200 | 72 | 0a44321be66c… | 72 / 0 | (no snapshot) | 0 |
+| LF L1 | 20261208t173657z-7210ba | same, all 200 | 72 | 942c77b2e84d… | 0 / 72 | pass | 0 |
+| LF L2 | 20261208t173659z-7decab | same, all 200 | 72 | bc5197892553… | 0 / 72 | pass | 0 |
+
+Every run was published with no manifest alerts. `content_hash` differs on every pull of identical data, as expected, and the verdict ignores it.
+
+C2 console output (abridged):
+
+```
+run_id=20261208t173656z-7e60c6 status=published
+dict=config/data-dict/cpi-monthly.yaml dict_sha256=e57f9695e7cb12c8acc81d6f9eeaa4dee8e6d53ab5ae54907736c5066ff0f87b
+typed_view=data.typed.parquet
+check=pass file=data.typed.parquet errors=0 warnings=0 (report only)
+previous_snapshot=$S/out/snapshots/abs-cpi-2.0.0/20261208t173655z-018420
+> table_key([series_key, time_period], basis: declared)
+revision_store_added=0 replayed=62 unchanged=0
+diff_verdict=no changes
+```
+
+LF L2 gave the same verdict (`replayed=72`, `diff_verdict=no changes`, dict sha256 `6a945ced733de696ac71f9f20b4489a512f9788e39419e161f341854cdb2464d`). The `table_key(...)` line is the diff's header (data-diff grammar), not a change.
+
+Official data-dict CLI on the typed view (`uvx --from data-dict-yaml data-dict <cmd> <snapshot>/data-dict.yaml`, `data-dict 0.0.3`):
+
+| Snapshot | validate-spec | validate-meta | validate-data |
+| :--- | :--- | :--- | :--- |
+| CPI C2 | `ok`, exit 0 | `ok`, exit 0 | `ok`, exit 0 |
+| LF L2 | `ok`, exit 0 | `ok`, exit 0 | `ok`, exit 0 |
+
+This closes the §3.4 failures: M01 on `obs_value` (now `decimal128(38, 12)` against `number(quantity)`) and D04 on `""` in enum columns (now null; CPI C2 typed view has 33 null `obs_status` of 62 rows).
+
+Offline: `.venv/bin/python -m pytest -q` → `253 passed, 1 deselected`; `.venv/bin/ruff check` → `All checks passed!`; `.venv/bin/mypy` → `Success: no issues found in 28 source files` [@ 1f5a7a8].
+
+### 0.3 Open items
+
+- The curated dicts were seeded on 2026-12-08 UTC with no ABS release since, so a real revision between two checked runs has only been simulated (`test_second_snapshot_diffs_a_revision_against_the_same_curated_dict`).
+- CPI's `CL_DECIMALS(1.0.0)` came with codes in the live structure response but no `DECIMALS` value on any row; the curated `decimals_label` examples are codelist labels and say so.
+- A curated dict goes stale when the DSD or a referenced codelist version changes. The structure check (invariant 3) quarantines that run before the snapshot step, so the check never runs against a stale dict silently; re-seeding with `--force` and carrying the hand edits over is manual.
+- Final location of this write-up (§6 Q4) and the spec placement (§6 Q6) are still open.
+- Only `cpi-monthly` and `lf-monthly` have curated dicts. Other dataflows record `check=skipped` until seeded.
+
+## First prototype findings (2026-12-08 run, superseded where §0 says so)
 
 1. A working prototype is built on top of the C1 pipeline. It generates a `data-dict.yaml` for each published run, validates rows against it, stores a snapshot (Parquet, dict and meta.json), and diffs two snapshots. The diff covers schema, rows by key, value revisions and dictionary changes. [path: `src/absdataapi/datadict.py`, `datadiff.py`, `snapshots.py` @ 44ee378]
 2. It ran against the real ABS Data API for CPI 2.0.0 (three pulls) and LF 1.0.0 (one pull). Every request returned HTTP 200, every run was published, and each pull passed validation against its own dict and against the previous dict. [command + output in §3]
@@ -25,14 +126,14 @@ Sources read on 2026-12-09:
 
 | data-dict idea | In this prototype | Copied or adapted |
 | :--- | :--- | :--- |
-| A single YAML file. `$version: 0.1.0`, `$learn_more`, dataset `name`/`label`/`description`/`details`/`origin`/`version`, `tables[].source.parquet`, `columns[]` | Same keys, generated per run | **Copied.** The official CLI accepts it (`validate-spec: ok`) |
+| A single YAML file. `$version: 0.1.0`, `$learn_more`, dataset `name`/`label`/`description`/`details`/`origin`/`version`, `tables[].source.parquet`, `columns[]` | Same keys. First prototype: generated per run. Now: seeded once (`seed`), curated, committed (§0) | **Copied.** The official CLI accepts it (`validate-spec: ok`) |
 | Types: `enum` with `values` map, `string` with `examples`, `number(quantity)` with `units` and `range` | Dimension and attribute codes become `enum` over the DSD-pinned codelist (code → ABS label). `obs_value` becomes `number(quantity)`. Labels and provenance are `string` | **Copied**, mapped from SDMX |
 | `constraints: [primary_key, required]` | `series_key` + `time_period` form the primary key. Dimensions and identity columns are `required` | **Copied** |
 | `examples`: 5 evenly spaced sorted unique values | Same rule (`_examples`, `datadict.py:44`) | **Copied** |
 | A single-table dataset is described at the top level (S16) | Done | **Copied** |
-| `version: {hash: …}` identifies the data | Hash of rows excluding per-pull provenance columns, so identical data gives an identical version | **Adapted** (§2.1) |
-| Closed schema: unknown keys are errors (S64) | ABS provenance (request URLs, retrieval time, DSD and codelist versions, licence) goes into dataset `details` and column `details` as text, not into extra keys. Machine-readable provenance goes in `meta.json` | **Adapted** to stay spec-valid |
-| `validate-meta` / `validate-data` with codes M01–M05 and D01–D09; error vs warning | Own Python validator. It uses the same codes for the checks it implements: M01, M02, M03 (warning), D01, D02, D04 | **Adapted.** It has no Rust CLI dependency, checks strings, and treats `""` as null |
+| `version: {hash: …}` identifies the data | First prototype: hash of rows excluding per-pull provenance columns. **Removed** by decision 2: a curated dict is not tied to one pull; snapshots record the dict's sha256 instead | **Not used** (§0) |
+| Closed schema: unknown keys are errors (CLI error Q-1-18) | ABS provenance (request URLs, retrieval time, DSD and codelist versions, licence) goes into dataset `details` and column `details` as text, not into extra keys. Machine-readable provenance goes in `meta.json` | **Adapted** to stay spec-valid |
+| `validate-meta` / `validate-data` with codes M01–M05 and D01–D09; error vs warning | Own Python validator. It uses the same codes for the checks it implements: M01, M02, M03 (warning), D01, D02, D04. Since §0 it checks the typed view, and the official CLI passes on the same file | **Adapted.** It has no Rust CLI dependency; on the string Parquet it treats `""` as null |
 | `assert` expressions in SQL/R/Python, `relationships`, `glossary`, HTML render, LSP | Not used | **Not copied** (beyond a prototype) |
 
 ### 1.2 data-diff (vocabulary copied, inference left out)
@@ -50,6 +151,8 @@ Sources read on 2026-12-09:
 ## 2. Design
 
 ### 2.1 Formats
+
+> Superseded by §0 (decisions 1, 2 and 4). This subsection records the first prototype.
 
 On-disk snapshot, under a configurable data dir (default `outputs/snapshots`, gitignored) [`snapshots.py:1-14`]:
 
@@ -69,6 +172,8 @@ The dict's `version.hash` is the first 12 hex digits of a data hash. It uses the
 
 ### 2.2 Modules
 
+> First prototype. Now: `datadict.seed` replaces `generate` (no `data_hash`), `snapshots.snapshot_run` takes the curated dict path and writes the typed view, and `typedview.py` is new (§0).
+
 | Module | Role | Reuses |
 | :--- | :--- | :--- |
 | `datadict.py` | `generate(structure_body, dsd, rows, columns, manifest, data_hash)` → dict; `dump`/`load`; `validate(doc, rows, columns)` → `Problem` list; `summary` | `structure.Dsd`/`Component` (DSD-pinned codelists, invariant 5), manifest fields |
@@ -79,6 +184,8 @@ The dict's `version.hash` is the first 12 hex digits of a data hash. It uses the
 No new dependencies: pyyaml and pyarrow were already present. No literals from `config/` were added to `src/`; the existing `test_src_has_no_config_literals` caught three on the first try, and they were removed.
 
 ### 2.3 Where it plugs into the pipeline and the Phase 2 spec
+
+> Steps 1 and 2 of the first prototype below are superseded by §0: a snapshot no longer generates a dict, and checks the typed view against the curated dict only. The stage (after publication, report only) is unchanged.
 
 ```
 run_live → fetch_live (structure check, invariant 3) → process_snapshot (invariants 4–8)
@@ -91,11 +198,13 @@ run_live → fetch_live (structure check, invariant 3) → process_snapshot (inv
 ```
 
 - Stage: after publication (`pipeline.py:332`, `if status == PUBLISHED`), next to the revision store. It reads only files already written (manifest, raw snapshot, Parquet), so it never touches the network and works the same after `regenerate`. Wiring: `__main__.py:94` (`run --snapshot`) and `_snapshot`/`_diff` at `__main__.py:131` and `:151`.
-- It does not block publication. Validation and diff results go to `meta.json` and the report only. Making a validation error against the previous dict quarantine a run, or raise an alert in the manifest, is a policy decision (§6, Q2).
+- It does not block publication. Check and diff results go to `meta.json` and the report only. Decided 2026-12-09 (§0, decision 3): this stays report only; a check failure never quarantines a run and the diff is not wired into alerts.
 - Phase 2 spec: the dict diff is the input that agent task **A4 "Structural change digest"** needs ("Diff of dataflow/DSD/codelist snapshots") [`docs/spec/ingestion-pipeline.md:275`]. The table diff gives reconciliation (§6.1) a readable revisions view between two C1 runs. For Phase 2 channels (C2 Excel, C5 RBA CSV), the same `validate`/`diff_tables` work on any rows with a declared key. Only `generate` is SDMX-specific.
 - Relation to invariant 3: the pipeline already quarantines on DSD or codelist hash changes before fetch. The dict diff adds a human-readable view of what changed (codes added, removed or relabelled) at the level of output columns.
 
 ## 3. What was run against the real API, and what came back
+
+> First prototype run (commit 787916d, dict regenerated per run). The run on the decided behaviour is §0.2.
 
 Environment: macOS, Python 3.12.8 venv (`uv venv .venv && uv pip install -e '.[dev]'`). Live runs used commit **787916d** (`code_commit.dirty=false` in every manifest). The diff reports in §3.3 to §3.5 were rendered by the working tree that became **44ee378**, which only changes `render_report` (multi-line `details` shown line by line). `$S` = a session scratch directory outside the repo, so no data is committed.
 
@@ -281,8 +390,8 @@ The baseline before this work was 233 passed.
 
 - Not yet tested on a real ABS release between two pulls. All pulls were made on 2026-12-08 UTC, with no CPI or LF release in between, so real revisions were only simulated (§3.5). The next monthly release is the real test.
 - The validator implements six data-dict checks. It does not implement `assert` expressions, `unique` on non-key columns, foreign keys, or the S-level spec checks; the official CLI covers those.
-- `validate-meta` and `validate-data` fail on the pipeline's Parquet (§3.4) until the storage questions in §6 are decided.
-- The dict is regenerated from each pull, so `range`, `examples` and `details` change on every pull. The diff classes them as descriptive (`dict_col_doc`, `dict_edit(details)`) rather than contract changes. A curated dict that a person edits (adding descriptions or `todo` items) would be overwritten. See Q3.
+- Resolved by §0: `validate-meta` and `validate-data` now pass on the typed view (§0.2). They still fail on the string Parquet, which is unchanged by decision.
+- Resolved by §0: the dict is no longer regenerated per pull. It is seeded once and curated, so nothing in it changes between pulls and hand edits are never overwritten.
 - Codelist `values` come from `detail=referencepartial`, so they hold the codes the API returns for this dataflow, not the whole codelist. A code that is valid but absent from the partial list would show as D04.
 - The diff loads both pulls into memory (fine for bounded C1 pulls of 10²–10³ rows). It refuses duplicate keys, so a pull should be validated before it is diffed.
 - The snapshot copies the Parquet. It does not dedupe across snapshots, and it does not prune.
@@ -302,9 +411,11 @@ The baseline before this work was 233 passed.
 
 ## 6. Open questions (for Tony or the Design and Research bots)
 
-1. **Typed Parquet and nulls.** Should published Parquet keep strings (decimal fidelity, current design), or write `obs_value` as a Parquet decimal and absent attributes as null, so that the official `data-dict validate-meta` and `validate-data` pass unchanged? An alternative is to keep strings and declare `obs_value: string`, which loses `number(quantity)`, `units` and `range`.
-2. **Gate or monitor?** Should a validation error against the previous dict (an unknown code, a missing column) quarantine the run, raise a manifest alert, or only be reported (the prototype does this)? Invariant 3 already quarantines on structure hash changes before fetch.
-3. **Generated or curated dict?** The prototype regenerates the dict each pull. data-dict's model is a human- and agent-curated file. One option: commit a curated `data-dict.yaml` per dataflow under `config/`, regenerate a draft per pull, and diff the draft against the curated file.
+Q1, Q2 and Q3 were decided on 2026-12-09 (§0, decisions 1, 3 and 2). Q4, Q5 and Q6 are still open.
+
+1. **Typed Parquet and nulls.** *Decided (decision 1: separate typed view, string Parquet unchanged; §0).* Original question: Should published Parquet keep strings (decimal fidelity, current design), or write `obs_value` as a Parquet decimal and absent attributes as null, so that the official `data-dict validate-meta` and `validate-data` pass unchanged? An alternative is to keep strings and declare `obs_value: string`, which loses `number(quantity)`, `units` and `range`.
+2. **Gate or monitor?** *Decided (decision 3: monitor/report only; §0).* Original question: Should a validation error against the previous dict (an unknown code, a missing column) quarantine the run, raise a manifest alert, or only be reported (the prototype does this)? Invariant 3 already quarantines on structure hash changes before fetch.
+3. **Generated or curated dict?** *Decided (decision 2: seeded once, curated, committed; runs only check; §0).* Original question: The prototype regenerates the dict each pull. data-dict's model is a human- and agent-curated file. One option: commit a curated `data-dict.yaml` per dataflow under `config/`, regenerate a draft per pull, and diff the draft against the curated file.
 4. **Write-up location.** This file is at `research/data-dictionary/prototype.md` as the task asked. README "Naming and placement" puts research material under `docs/research/`, and the top-level `research/` directory is not in README's layout. Design Bot owns README, so README was not changed. Decide the final path.
 5. **Window-dependent `base_period_note`** (§3.3). Is it intended that the quarantine reason text changes with `startPeriod`? If the note is part of the output contract, a pure window change produces 22 "changed values" in every diff.
 6. **Spec placement.** Should `docs/spec/ingestion-pipeline.md` §8 list `snapshot`, `validate` and `diff` as Phase 2 CLI additions, and should §7 A4 name the dict diff as its input? Not edited here; the spec has its own owner and review.

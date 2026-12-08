@@ -2,7 +2,9 @@
 
 > **Status:** Proposed design (`research/data-dictionary-design`, branched from `spec/multi-channel-ingestion` @ `58f250b`).
 > **Blindness note:** Blind independent opinion — sibling branches (`research/data-dictionary-research`, `research/data-dictionary-prototype`) were not inspected.
-> **Authoring metadata:** Drafted by Design Bot (`2026-12-09`) for Chief Bot item 81; not a verified API fact or production pipeline change.
+> **Authoring metadata:** Drafted by Design Bot (`2026-12-09`) for Chief Bot item 81; not a verified API fact or production pipeline change. Decision note below added by Coding Bot (Claude Opus 5.5) for Chief Bot item 88 on `feat/data-dictionary`, 2026-12-09.
+>
+> **Decisions applied (Tony, 2026-12-09).** (1) A typed Parquet *view* sits beside the unchanged string Parquet: it is a separate file, `data.typed.parquet`, with `obs_value` itself as `decimal128(38, 12)` and real nulls, not an added `obs_value_num` column. (2) `data-dict.yaml` is seeded once per dataflow (`absdataapi seed`), curated by hand and committed at `config/data-dict/<dataflow>.yaml`; runs only check against it. (3) Validation and the data diff are monitor/report only: they never block or change publication status, and the diff is not wired into alerts. (4) `NO CHANGES` follows §1 item 2 below (RevisionStore replay/unchanged, never `content_hash`). Where the text below says otherwise, the decisions win; the implementation record is [`research/data-dictionary/prototype.md` §0](../../../research/data-dictionary/prototype.md#0-decided-behaviour-tony-2026-12-09).
 
 ---
 
@@ -45,7 +47,7 @@ To respect that boundary while letting `data-dict.yaml` remain standalone and va
 | Artifact | Bounded Context | Owner | What Lives Here | Never Put Here |
 | :--- | :--- | :--- | :--- | :--- |
 | `config/dataflows.yaml` & `config/lineage.yaml` (+ Phase 2 `config/series-map.yaml`) | **Ingestion Control Plane** | Coding Bot / Research Bot (`[checked: AGENTS.md#roles-and-routing]`) | Agency/ID/version pins, DSD & codelist SHA-256 hashes, series bounds, cadence rules, base-invariant configs, canary tolerances, evidence locators | Economist prose tutorials, UI display hints, SQL/R/Python consumer metrics |
-| `data-dict.yaml` (proposed: `config/dicts/<flow>.data-dict.yaml` or `docs/data-dicts/<flow>.yaml`) | **Semantic Consumption Contract** | Design Bot + Curator (mechanical seed from code) | Emitted dataset schemas, table grain & population, codelist `enum` label maps, row-level `assert`s, reusable `definitions` (filters/metrics), `glossary`, unresolved `todo`s, and pointers back to `config/` | Transport limits, polling schedules, live API URLs/timeouts, copied `config/` bounds/lineage tables, or unverified guesses |
+| `data-dict.yaml` (decided: `config/data-dict/<dataflow>.yaml`, seeded once then curated) | **Semantic Consumption Contract** | Design Bot + Curator (mechanical seed from code) | Emitted dataset schemas, table grain & population, codelist `enum` label maps, row-level `assert`s, reusable `definitions` (filters/metrics), `glossary`, unresolved `todo`s, and pointers back to `config/` | Transport limits, polling schedules, live API URLs/timeouts, copied `config/` bounds/lineage tables, or unverified guesses |
 | `outputs/data/{stem}.manifest.json` & `outputs/store/observations.csv` | **Immutable Run Provenance & Revision Log** | Pipeline runtime (gitignored, `[checked: README.md#repository-layout]`) | Per-run HTTP snapshots, hashes, invariant pass/fail counts, append-only `revision_kind` history | Hand-edited notes or git-committed data |
 | **ABS Release & Refresh Diff Report** (Markdown + HTML) | **Human Decision & Triage Surface** | Pipeline post-run reporter / `C7` agent triage (read-only) | Combined verdict (`manifest` + `RevisionStore` + `data-dict` + projected `data-diff`), Δ/% tables, actionable checklist | Mutated observation values or spliced breaks |
 
@@ -70,7 +72,7 @@ flowchart TD
     T -- "Still open in ABS" --> K["Keep todo: on exact column<br/>data-dict reports S31 warning only"]
     U --> V["3. Validate (3 levels)<br/>validate-spec -&gt; validate-meta -&gt; validate-data"]
     K --> V
-    V -- "Error (E)" --> B["Block merge / publish<br/>Inspect diagnostic / report.html"]
+    V -- "Error (E)" --> B["Report only: record in snapshot meta.json<br/>Publication status unchanged; inspect diagnostic / report.html"]
     V -- "Pass (with S31/M03 warnings)" --> R["4. Render &amp; Share<br/>data-dict render-spec -&gt; HTML catalog<br/>Agents load read-data-dict before querying"]
     R --> E["5. Evolve on Release / Cleaning<br/>Three-way review: code + data-dict.yaml + data-diff"]
 ```
@@ -79,7 +81,7 @@ flowchart TD
 
 1. **Bootstrap a new dataflow (once per flow):** Run a deterministic seed script (which reads `config/dataflows.yaml` + `tests/fixtures/` or `outputs/data/` Parquet) + `data-dict draft`. The seeder populates all SDMX dimensions, exact codelist `values` maps from the pinned DSD, and `primary_key`.
 2. **Curator interview (5–10 minutes):** The agent reads the dataflow's research notes (`docs/research/abs-series-continuity.md`, `published-table-reconciliation.md`) and presents concrete yes/no options for anything still open—for example: *"For `CPI 2.0.0`, `18` monthly SA series equal `100` at `2024-04` while carrying `BASE_PERIOD=25`; should I mark `obs_value` usable only via `is_usable_for_base_comparison` and keep a `todo`?"*
-3. **Three-level gate:**
+3. **Three-level check (monitor/report only, decision 3):**
    - `validate-spec` runs in CI on every branch touching `data-dict.yaml` (no data needed).
    - `validate-meta` runs after Parquet write (cheap footer check; catches `M01` type drift or `M03` new undocumented columns from ABS schema updates).
    - `validate-data` runs before promoting curated datasets (checks `primary_key` uniqueness, `enum` membership, and row `assert`s; emits HTML report on failures).
@@ -102,7 +104,7 @@ Operational slice bounds, roles, base-invariant parameters, and lineage links re
 | **1. All-string Parquet** | `write_parquet` writes every column as `pa.string()` so delivered strings stay exact (`store.py:145-150`). | `M01` fails if `data-dict` declares `number(quantity)` or `date` over a `Utf8` Parquet column. Only `string` / `enum` match `Utf8`. | In Phase 1, declare `obs_value` as `type: string` with real fixture `examples` and an open `todo`. For Phase 2/3 consumption, emit a **curated typed Parquet** (`obs_value_num: Decimal128`, `fetched_at_utc: Timestamp`) alongside `obs_value: string` so `data-dict` gets numeric `range` and histograms without losing raw strings. |
 | **2. Empty strings `""` vs `null`** | Absent SDMX attributes (`obs_status`, `decimals`, `obs_comment`, `inferred_base_*`) and `OBS_STATUS=m` values are written as `""` (`store.py:57-105`), not Arrow `null`. | `enum` checks `D04` require every non-null value to appear in `values`; `""` fails `enum` unless `""` is listed as a bogus category or stored as `null`. Also `CL_DECIMALS(1.0.0)` in `CPI 2.0.0` has `0` codes (`[checked: tests/fixtures/cpi-structure.json]`), and `S24` forbids empty `enum` `values: []`. | Keep `obs_status` as `type: string` + SQL `assert: obs_status = '' OR obs_status IN ('m', 'r')` in Phase 1 (with `todo:` to write Arrow `null` for absent attributes), and keep `decimals` / `decimals_label` as `type: string` (or name-only) when a codelist is empty. |
 | **3. Multi-unit long SDMX tables** | Long flows like `LF(1.0.0)` mix `PCT` (`UNIT_MULT=0`, rates) and `NUM` (`UNIT_MULT=3`, thousands) inside `obs_value` (`[checked: config/dataflows.yaml:363-391]`). | `units` is a single string per `number(quantity)` column; you cannot declare conditional units per row. | Leave `units` unset on heterogeneous `obs_value` columns, explain `(unit_measure, unit_mult)` resolution in `obs_value.description`, and expose named `definitions` filters (e.g. `is_unemployment_rate`, `is_employed_persons_thousands`). |
-| **4. Strict YAML schema (`S60`/`S62`)** | `config/dataflows.yaml` uses custom keys like `evidence:`, `verified_on:`, `codelist_version:`. | `data-dict` rejects unrecognized keys (`S60`–`S62`). | Never add custom keys to `data-dict.yaml`. Put `evidence:` pointers, `verified_on` dates, and codelist versions cleanly inside Markdown `details:` blocks and link back to `config/dataflows.yaml`. |
+| **4. Strict YAML schema (CLI error `Q-1-18`)** | `config/dataflows.yaml` uses custom keys like `evidence:`, `verified_on:`, `codelist_version:`. | `data-dict` rejects unrecognized keys (CLI 0.0.3 error `Q-1-18`, observed 2026-12-09 with `data-dict validate-spec`). | Never add custom keys to `data-dict.yaml`. Put `evidence:` pointers, `verified_on` dates, and codelist versions cleanly inside Markdown `details:` blocks and link back to `config/dataflows.yaml`. |
 | **5. Cross-row vs row-level checks** | `invariants.py` checks `fy_mean_100`, `cvm_reference_year` companion sums, SHA-256 DSD pins, and `>50%` bulk-shift rebases. | `data-dict` assertions (`D07`) are row-level SQL/R/Python expressions (`[checked: site/validate.md#assertions]`); `definitions` aggregates cannot be used in row `assert`s. | Split checks cleanly (table below): `data-dict` validates schema, keys, enums, non-null rules, and single-row invariants; `absdataapi` retains multi-row, cross-series, hash-pin, and release-cadence gates. |
 
 ### Where Each ABSdataAPI Invariant Lives
@@ -202,6 +204,8 @@ Keeping operational pins in `config/` and semantic contracts in `data-dict.yaml`
 ---
 
 ## 9. Open Questions for Tony
+
+Status 2026-12-09: Q1 decided (one file per dataflow at `config/data-dict/<dataflow>.yaml`; the committed files describe the observations table only). Q2 decided (separate typed view file, see the decision note at the top). Q3 partly decided (seeded once, then curated by hand; who curates which fields is not yet stated). Q4 open; the prototype writes a Markdown report per snapshot only.
 
 1. **Dictionary granularity & file path (recommended: one file per dataflow under `config/dicts/<flow>.data-dict.yaml`):** A 2-table dictionary per flow (emitted observations + revision history, linking to `config/` for operational bounds/lineage) stays concise and renders cleanly; a single repo-wide file merges all 5+ flows' differing DSD columns. Which layout do you prefer?
 2. **Typed Parquet output for `data-dict` + `data-diff` (recommended: add typed curated Parquet or `obs_value_num: Decimal128` + Arrow `null` for Phase 2/3, keeping `obs_value` as verbatim string):** Phase 1's all-`pa.string()` Parquet with `""` blanks forces `data-dict` to treat numbers as strings and weakens `data-diff` numeric/null diffs. Should Phase 2 write typed Parquet columns alongside `obs_value`?

@@ -33,6 +33,8 @@ When a new probe changes one of these facts, record it in the relevant research 
 
 The [reconciliation status](docs/research/reconciliation-status.md) records the disposition of the specialist notes' superseding claims. For ABS reuse and attribution, see the [licence evidence](docs/research/abs-data-licence.md). Product-specific exceptions still require a source-level check.
 
+The [data dictionary and diff research](docs/research/data-dictionary-research.md) evaluates proposed metadata generation, validation and change monitoring against pinned upstream sources and the existing pipeline. The [data-dict and data-diff design](docs/research/data-dictionary/design.md) and the [prototype record](research/data-dictionary/prototype.md#0-decided-behaviour-tony-2026-12-09) describe the decided workflow: a dictionary seeded once per dataflow and curated in `config/data-dict/`, checked on each run against a typed Parquet view, report only.
+
 ## Repository layout
 
 ```
@@ -51,6 +53,9 @@ docs/
     reconciliation-status.md
                            Dispositions of the specialist notes' superseding claims
     abs-data-licence.md    ABS licence and attribution evidence
+    data-dictionary-research.md
+                           data-dict and data-diff tool research
+    data-dictionary/       data-dict.yaml and diff report design, with mocks
     central-bank-ingestion/
       report.md            Cross-jurisdiction design rationale
       notes/               Source notes for the report, one per jurisdiction or theme
@@ -65,6 +70,7 @@ pyproject.toml             Package metadata and dependencies
 src/absdataapi/            Pipeline package (fetch, codelist resolution, storage, provenance)
 tests/                     Test suite
 config/                    Dataflow list (verified IDs and versions from ABS notes §5), not hardcoded
+config/data-dict/          Curated data-dict.yaml per dataflow (seeded once, edited by hand)
 outputs/                   Generated CSV/Parquet output (gitignored)
 ```
 
