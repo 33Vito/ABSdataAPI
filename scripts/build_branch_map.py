@@ -204,6 +204,19 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged. Keep the branch as a record of the wording review."],
     ),
+    Branch(
+        "bmdiff", "docs/branch-map-diff-summary", "main", "docs",
+        "Adds three-dot diff summaries (vs <code>main</code> and vs parent) to this page's summary table "
+        "and branch cards.",
+        [
+            "Computes per-file diff stats (<code>--numstat</code> and <code>--name-status</code> with "
+            "<code>-M -z</code>) in <code>scripts/build_branch_map.py</code>.",
+            "Adds <code>Diff vs parent</code> and <code>Diff vs main</code> columns to the summary table "
+            "and collapsible changed-file lists with reproducible <code>git diff --stat</code> commands "
+            "to each branch card.",
+        ],
+        ["Awaiting Tony's yes to merge into <code>main</code>."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
