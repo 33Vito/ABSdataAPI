@@ -188,7 +188,7 @@ BRANCHES: list[Branch] = [
             "Separates \"eligible to merge\" from \"approved\", and records the exception that routine "
             "branch-map updates are committed directly on <code>main</code>.",
         ],
-        ["Merged. The branch can be deleted; remove this entry when it is."],
+        ["Merged. The branch is kept on purpose, as a record of this rewrite; do not delete it."],
     ),
 ]
 
