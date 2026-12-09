@@ -1,5 +1,7 @@
 # ABS API Ecosystem — Research Notes (Ver. 3 — Corrected 2026-11-23)
 
+> **Reconciliation status, 2026-12-04:** The superseded claims listed in the continuity note §7 and published-table reconciliation §8 are reconciled below. The [claim register](reconciliation-status.md) records every disposition and source. These are integrations of recorded 2026-11-23 probes, not new live checks. Use the corrected text and register instead of the former claims. Historical test logs remain historical.
+
 > Date: 2026-11-23  
 > Corrections applied per Orca review (orchestration msg_55257aa55d90)  
 > All endpoint tests run live on 2026-11-23 UTC  
@@ -134,11 +136,15 @@ Both `CPI` (2.0.0) and `CPI_Q` (1.0.0) are **active** — they serve different s
 
 | Dataflow | Ver | Status | Scope | Q3 2026 row count | Historical depth |
 |---|---|---|---|---|---|
-| **CPI** | 2.0.0 | **Active — primary monthly feed** | Monthly (FREQ=M) and quarterly (FREQ=Q) combined. 87 expenditure classes by state. **Base: September 2025 = 100** (per ABS Updates). | 24,165 M + 412 Q rows | 1972+ |
-| **CPI_Q** | 1.0.0 | **Active — reinstated April 2026** (per ABS API Updates). Dedicated quarterly feed. Different scope from CPI(2.0.0): 96 Q rows vs 412 Q rows for same Q3. | Quarterly only. More selective dimension set than CPI(2.0.0) quarterly subset. | 96 Q rows | 1972+ |
-| **CPI_M** | 1.2.0 | **CEASED** — description: "CEASED - Dataset: CPI_M". NonProductionDataflow flag. | Monthly CPI Indicator (Cat 6484.0). Superseded by CPI(2.0.0) which covers the same monthly data. | N/A | 2017-09 onward (historical) |
+| **CPI** | 2.0.0 | **Active in the recorded probes** | Monthly (FREQ=M) and quarterly (FREQ=Q). Headline original CPI uses September 2025 = 100. Do not apply this base to every SA series. See continuity F6. | 24,165 M + 412 Q rows | Quarterly All groups: 1948-Q3; monthly: 2024-04, per continuity F1 |
+| **CPI_Q** | 1.0.0 | **Active — reinstated April 2026** (per ABS API Updates). Dedicated quarterly feed. Different scope from CPI(2.0.0): 96 Q rows vs 412 Q rows for same Q3. | Quarterly only. More selective dimension set than CPI(2.0.0) quarterly subset. | 96 Q rows | Earliest required-series periods unresolved; see C9 below |
+| **CPI_M** | 1.2.0 | **CEASED** — description: "CEASED - Dataset: CPI_M". | Monthly CPI Indicator (Cat 6484.0). Replaced operationally by complete monthly CPI, but the histories are different statistics, not interchangeable or a simple rebase. See continuity F3. | N/A | 2017-09 onward (historical) |
 
-**Recommendation:** Use `CPI_Q(1.0.0)` for dedicated quarterly tables (more focused scope, fewer rows). Use `CPI(2.0.0)` for consolidated queries where M+Q data is needed together.
+**Recommendation, reconciled 2026-12-04:** Use `CPI(2.0.0)` `FREQ=Q`, `TSEST=10` for headline original quarterly CPI. Use `CPI_Q(1.0.0)` for the pre-October-2025-basis quarterly SA and underlying measures. A pipeline needing both must ingest both flows. See [continuity F3](abs-series-continuity.md#f3-the-same-series-key-in-a-successor-dataflow-is-a-different-statistic) and [published-table reconciliation §4](published-table-reconciliation.md#4-case-study-2--consumer-price-index-cpi-200--cpi_q-100-vs-64010-excel-vs-rba-tables-g1--g4).
+
+**Base qualification:** The continuity F6 probes recorded 18 monthly SA series anchored at April 2024 despite `BASE_PERIOD=25` labels. Do not infer the base from a label or one observation equal to 100. Apply base-type-aware checks. Supersedes the blanket September 2025 base claim in §4 and §5.
+
+**CPI_Q history:** The former blanket `1972+` entry is not a verified earliest period for each series. Unresolved: query each required `CPI_Q(1.0.0)` key with `firstNObservations=1` and record its earliest period before asserting coverage. See register C9.
 
 ---
 
@@ -149,16 +155,16 @@ Both `CPI` (2.0.0) and `CPI_Q` (1.0.0) are **active** — they serve different s
 ### Verified (metadata endpoint returned 200)
 | Dataset | Dataflow ID | Ver | Cat No. | Freq | Notes |
 |---|---|---|---|---|---|
-| Consumer Price Index (monthly+quarterly combined) | `CPI` | 2.0.0 | 6401.0 | M+Q | Index, MoM%, YoY%, contribution pts by 87 expenditure classes, by state. **Base: September 2025 = 100** (per ABS Updates). |
+| Consumer Price Index (monthly+quarterly combined) | `CPI` | 2.0.0 | 6401.0 | M+Q | Headline original base: September 2025 = 100. Monthly SA exceptions and the quarterly source-selection rule are in §4. |
 | Consumer Price Index (quarterly only) | `CPI_Q` | 1.0.0 | 6401.0 | Q | Quarterly index, reinstated April 2026 (per ABS Updates), different scope from CPI(2.0.0). |
 | Labour Force | `LF` | 1.0.0 | 6202.0 | M | Employed/Unemployed (000s), participation rate %, unemployment rate %, underemployment rate %, hours worked, by sex/state/age. |
 | National Accounts Key Aggregates (GDP) | `ANA_AGG` | 1.0.0 | 5206.0 | Q | Independent HTTP 200 data observation: 2026-Q1 via `ANA_AGG/M1.GPM.20.AUS.Q`. |
 | Wage Price Index | `WPI` | 1.2.0 | 6345.0 | Q | Independent HTTP 200 data observation: 2026-Q1 via `WPI/all` (bounded). |
 | International Trade in Goods | `ITGS` | 1.2.0 | 5368.0 | M | Independent HTTP 200 data observation: Jan 2026 via `ITGS/all` (bounded). |
-| Balance of Payments | `BOP` | 1.0.0 | 5302.0 | Q | Current account, capital/financial account. NonProductionDataflow flag present — verify currentness. |
-| Business Indicators | `QBIS` | 1.0.0 | 5676.0 | Q | Profits, sales, wages, inventories by industry. NonProductionDataflow flag present — verify currentness. |
-| Private New Capital Expenditure | `CAPEX` | 1.0.0 | 5625.0 | Q | Actual + expected capex by asset type, industry. NonProductionDataflow flag present — verify currentness. |
-| Labour Account Australia | `LABOUR_ACCT_Q` | 1.1 | 6150.0.55.003 | Q | Jobs, Persons, Hours, Payments by industry. NonProductionDataflow flag present — verify currentness. |
+| Balance of Payments | `BOP` | 1.0.0 | 5302.0 | Q | Current account, capital/financial account. Recorded data through 2026-Q2 in reconciliation §8. The NonProductionDataflow flag does not establish currentness. |
+| Business Indicators | `QBIS` | 1.0.0 | 5676.0 | Q | Profits, sales, wages, inventories by industry. Check served periods for currentness, not the NonProductionDataflow flag. |
+| Private New Capital Expenditure | `CAPEX` | 1.0.0 | 5625.0 | Q | Actual + expected capex by asset type, industry. Check served periods for currentness, not the NonProductionDataflow flag. |
+| Labour Account Australia | `LABOUR_ACCT_Q` | 1.1 | 6150.0.55.003 | Q | Jobs, Persons, Hours, Payments by industry. Check served periods for currentness, not the NonProductionDataflow flag. |
 
 ### Candidates (Data API IDs to verify before use)
 Entries below use IDs drawn from the Indicator API spec or community sources. **Provenance: unverified.** Query `/rest/dataflow/ABS/{ID}?format=json-structure-2.0.0` before relying on them.
@@ -217,14 +223,17 @@ URL: `https://dataexplorer.abs.gov.au/`
 ## 8. Known Limitations & Pitfalls
 
 1. **Data API is Beta** — no SLA, performance may degrade under load. **30-second timeout and 10 MB response size** gateway limits documented on ABS troubleshooting page.
-2. **Dimension codes are numeric** — `MEASURE=3`, `REGION=50`, `INDEX=20004` — must resolve via codelist metadata API for human readability. Codelist endpoint not yet verified.
+2. **Dimension codes require metadata resolution.** Codes can be numeric or textual. Inline CSV labels, referenced codelists and a direct codelist endpoint were verified in the recorded probes. See [reconciliation §2](published-table-reconciliation.md#absence-of-abs-series-ids-and-verified-codelist-resolution) for exact requests. Codelist membership does not prove that observations exist. Validate key arity and availability using a bounded data probe or `availableconstraint` as described in reconciliation §8.
 3. **Version numbers differ by dataflow** — e.g. `ABS,CPI,2.0.0` vs `ABS,LF,1.0.0`; discover via `/rest/dataflow/ABS/{ID}?format=json-structure-2.0.0`.
 4. **1M obs cap and CSV requirement** — community-reported but **not ABS-documented**. The 10MB gateway limit may be the actual constraint. Test empirically.
 5. **`updatedAfter` is unreliable** — initial test passed but independent probe found mid-transfer failures and inconsistent results. Do not rely on it for production. Use bounded time-slice snapshots and value comparison instead.
 6. **Indicator API needs bureaucratic key request** — ~week turnaround from email to provisioned key.
 7. **Time Series Directory API returns only XML metadata** — not usable for bulk data retrieval.
 8. **Data may lag the ABS website** — published Excel files arrive first, API updated within hours (community report, unverified).
-9. **NonProductionDataflow flag** — present on CPI_M, BUSINESS_TURNOVER and RT. CPI_Q was **reinstated in April 2026** (per ABS API Updates); it is active and its scope differs from CPI(2.0.0). The NonProductionDataflow flag's exact semantics are undocumented.
+9. **NonProductionDataflow is not a currentness test.** Continuity F7 recorded it on all 15 audited flows, including live and ceased flows. Its exact semantics remain undocumented. Check actual served periods and release context.
+
+10. **Versions do not establish continuity.** The versions in §5 are the selected recorded versions, not an exhaustive version inventory. Continuity F1 records five flows with multiple available versions and old versions that stop silently. F8 records continuous headline LF keys through 2026-10 but LF_EDU stopping after 2026-03. These observations are dated 2026-11-23. Re-check metadata and served periods before use.
+11. **DECIMALS is not a general rounding rule.** Reconciliation §8 records it populated only in LF within the audited scope. Preserve source precision and use documented, comparison-specific rounding rules.
 
 ---
 
@@ -242,10 +251,11 @@ URL: `https://dataexplorer.abs.gov.au/`
        ▼
   Poll Data API using bounded time-slice snapshots (NOT updatedAfter)
     ├── CPI(2.0.0): startPeriod=YYYY-MM&endPeriod=YYYY-MM (monthly)
-    ├── CPI_Q(1.0.0): startPeriod=YYYY&endPeriod=YYYY     (quarterly — prefer for quarterly tables)
+    ├── CPI(2.0.0) FREQ=Q: headline original quarterly CPI
+    ├── CPI_Q(1.0.0): quarterly SA and underlying measures on the older basis
     ├── LF(1.0.0):   startPeriod=YYYY-MM&endPeriod=YYYY-MM (monthly)
     ├── ANA_AGG(1.0.0): startPeriod=YYYY&endPeriod=YYYY    (quarterly)
-    └── WPI(1.0.0):  startPeriod=YYYY&endPeriod=YYYY       (quarterly)
+    └── WPI(1.2.0):  startPeriod=YYYY&endPeriod=YYYY       (quarterly)
        │
        ▼
   Resolve codelists → human-readable labels
