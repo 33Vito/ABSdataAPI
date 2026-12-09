@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABSdataAPI branch map (snapshot 2026-12-09)</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff;
+    --main: #3b5bdb; --docs: #6b7280; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
+    --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126;
+      --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+      --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 48px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 0 0 4px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { font: 0.88em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg);
+         padding: 1px 5px; border-radius: 4px; }
+  .lede { font-size: 1.05rem; }
+  .callout { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem; color: var(--muted); margin: 8px 0 16px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+                         margin-right: 6px; background: var(--c); vertical-align: 0; }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+  .diagram svg { display: block; min-width: 760px; width: 100%; height: auto; }
+  .diagram text { fill: var(--fg); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .diagram .meta { fill: var(--muted); font-size: 11.5px; }
+  .diagram .edge { stroke: var(--line); stroke-width: 2; fill: none; }
+  .cards { display: grid; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c);
+          border-radius: 8px; padding: 14px 18px; }
+  .card .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+  .card .name { font: 600 0.98rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tag { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.local { border-color: var(--warn-line); color: var(--fg); background: var(--warn-bg); }
+  .card .purpose { color: var(--muted); margin: 2px 0 6px; }
+  .card ul { margin: 6px 0 0; padding-left: 20px; }
+  .card li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; background: var(--card); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num { font-variant-numeric: tabular-nums; }
+  ol li { margin: 4px 0; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>ABSdataAPI branch map</h1>
+<p class="sub">Snapshot taken 2026-12-09 at <code>main</code> = <code>6e2704e</code>. This is a record of that day: run the commands at the end of this page to see the current state.</p>
+
+<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia. It polls the ABS Data API (SDMX 2.1), turns codelist codes into readable labels, and writes CSV/Parquet with provenance metadata. <code>main</code> holds only the research that started the project. <strong>All code and specs live on feature branches that build on each other in a chain. None of them has been merged into <code>main</code> yet.</strong></p>
+
+<div class="callout">
+  <strong>New here? Where to start reading.</strong> For the working pipeline, check out <code>feat/phase1-pipeline</code>. For the latest work, check out <code>feat/data-dictionary</code>, which contains everything below it in the chain. For the Phase 2 design, read <code>docs/spec/ingestion-pipeline.md</code> on <code>spec/multi-channel-ingestion</code>.
+</div>
+
+<h2>1. How the branches depend on each other</h2>
+<div class="legend">
+  <span style="--c: var(--main)">main</span>
+  <span style="--c: var(--docs)">docs (agent rules)</span>
+  <span style="--c: var(--feat)">feature (code)</span>
+  <span style="--c: var(--spec)">spec (design)</span>
+  <span style="--c: var(--res)">research</span>
+</div>
+<div class="diagram" role="img" aria-label="Branch dependency tree. main, then docs/agents-md-v0.1, which has two children: research/readrba-review and feat/phase1-pipeline. feat/phase1-pipeline leads to spec/multi-channel-ingestion, which has three children: research/data-dictionary-research, research/data-dictionary-design and research/data-dictionary-prototype. The prototype leads to feat/data-dictionary.">
+<svg viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">
+  <!-- edges -->
+  <path class="edge" d="M40 40 V100 H70"/>
+  <path class="edge" d="M90 110 V160 H120"/>
+  <path class="edge" d="M90 110 V220 H120"/>
+  <path class="edge" d="M140 230 V280 H170"/>
+  <path class="edge" d="M190 290 V330 H220"/>
+  <path class="edge" d="M190 290 V370 H220"/>
+  <path class="edge" d="M190 290 V410 H220"/>
+  <path class="edge" d="M240 420 V450 H270"/>
+  <!-- nodes -->
+  <g><circle cx="40" cy="30" r="9" fill="var(--main)"/><text x="58" y="34">main</text><text class="meta" x="110" y="34">6e2704e · research docs only</text></g>
+  <g><circle cx="90" cy="100" r="9" fill="var(--docs)"/><text x="108" y="104">docs/agents-md-v0.1</text><text class="meta" x="300" y="104">+5 · Dec 4 · pushed</text></g>
+  <g><circle cx="140" cy="160" r="9" fill="var(--res)"/><text x="158" y="164">research/readrba-review</text><text class="meta" x="380" y="164">+2 · Dec 4 · pushed · ends here</text></g>
+  <g><circle cx="140" cy="220" r="9" fill="var(--feat)"/><text x="158" y="224">feat/phase1-pipeline</text><text class="meta" x="380" y="224">+17 · Dec 4 · pushed · main code</text></g>
+  <g><circle cx="190" cy="280" r="9" fill="var(--spec)"/><text x="208" y="284">spec/multi-channel-ingestion</text><text class="meta" x="470" y="284">+4 · Dec 4 · pushed · tip 58f250b</text></g>
+  <g><circle cx="240" cy="330" r="9" fill="var(--res)"/><text x="258" y="334">research/data-dictionary-research</text><text class="meta" x="560" y="334">+2 · Dec 9 · LOCAL ONLY</text></g>
+  <g><circle cx="240" cy="370" r="9" fill="var(--res)"/><text x="258" y="374">research/data-dictionary-design</text><text class="meta" x="560" y="374">+3 · Dec 9 · LOCAL ONLY</text></g>
+  <g><circle cx="240" cy="410" r="9" fill="var(--res)"/><text x="258" y="414">research/data-dictionary-prototype</text><text class="meta" x="560" y="414">+4 · Dec 9 · pushed</text></g>
+  <g><circle cx="290" cy="450" r="9" fill="var(--feat)"/><text x="308" y="454">feat/data-dictionary</text><text class="meta" x="560" y="454">+10 · Dec 9 · pushed · newest</text></g>
+</svg>
+</div>
+<p>"+N" is the number of commits added on top of the parent branch. Each child branch contains all of its parent's history, so <code>feat/data-dictionary</code> is 40 commits ahead of <code>main</code>. No branch is behind <code>main</code>.</p>
+
+<h2>2. What each branch is for and how far it has got</h2>
+<div class="cards">
+
+  <div class="card" style="--c: var(--main)">
+    <div class="head"><span class="name">main</span><span class="tag">base</span></div>
+    <p class="purpose">The research that started the project. There is no code here yet.</p>
+    <ul>
+      <li>ABS API implementation evidence: <code>docs/research/abs-api-research.md</code> (verified dataflows and the Phase 1 architecture).</li>
+      <li>How five central banks design data ingestion: <code>docs/research/central-bank-ingestion/</code>.</li>
+      <li>Research on ABS series continuity and on reconciling with published tables.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--docs)">
+    <div class="head"><span class="name">docs/agents-md-v0.1</span><span class="tag">Dec 4</span><span class="tag">pushed</span></div>
+    <p class="purpose">The base rules for coding agents. Every other branch builds on this one.</p>
+    <ul>
+      <li>Rewrote <code>AGENTS.md</code> as the v0.1 agent instructions.</li>
+      <li>Reconciled the ABS evidence and recorded the licence conditions.</li>
+      <li>Pointed the release-timing rule at its research note. <code>CLAUDE.md</code> now links to the research notes.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--res)">
+    <div class="head"><span class="name">research/readrba-review</span><span class="tag">Dec 4</span><span class="tag">pushed</span></div>
+    <p class="purpose">What we can learn from how the <code>readrba</code> R package ingests RBA data. A side branch that nothing else builds on.</p>
+    <ul>
+      <li><code>docs/research/readrba-ingestion-review.md</code> (136 lines), plus a commit fixing three accuracy statements in it.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--feat)">
+    <div class="head"><span class="name">feat/phase1-pipeline</span><span class="tag">Dec 4</span><span class="tag">pushed</span></div>
+    <p class="purpose">The Phase 1 ingestion pipeline: the core codebase.</p>
+    <ul>
+      <li>Python package <code>src/absdataapi/</code>: <code>fetch</code>, <code>structure</code>, <code>codelist</code> (labels), <code>config</code>, <code>periods</code>, <code>invariants</code>, <code>manifest</code>, <code>store</code>, <code>revisions</code>, <code>pipeline</code>.</li>
+      <li>It started as a single CPI 2.0.0 monthly slice and now covers 5 dataflows, listed in <code>config/dataflows.yaml</code>: <code>CPI</code>, <code>CPI_Q</code>, <code>LF</code>, <code>ANA_AGG</code> and <code>WPI</code>.</li>
+      <li>A revision store that also records revisions where only the metadata changed. Also <code>base_period_status</code>, completeness checks and series lineage in <code>config/lineage.yaml</code>.</li>
+      <li>About 11.6k lines added, including tests and fixtures. Research sub-branches with live API probes were merged in, and fixes from Critic review rounds were applied.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--spec)">
+    <div class="head"><span class="name">spec/multi-channel-ingestion</span><span class="tag">Dec 4</span><span class="tag">pushed</span></div>
+    <p class="purpose">The Phase 2 design, built on top of the Phase 1 pipeline. Phase 1 is merged into this branch.</p>
+    <ul>
+      <li><code>docs/spec/ingestion-pipeline.md</code> (about 400 lines): a spec for ingesting from more than one channel.</li>
+      <li>The last fix covers the RBA lag alert trigger and staleness of alerts and refresh schedules.</li>
+      <li>Its tip, <code>58f250b</code>, is where all the data-dictionary work starts.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--res)">
+    <div class="head"><span class="name">research/data-dictionary-research</span><span class="tag">Dec 9</span><span class="tag local">local only</span></div>
+    <p class="purpose">Background research on data dictionaries and on watching ABS for changes.</p>
+    <ul><li><code>docs/research/data-dictionary-research.md</code> (76 lines), including a clarification on string observation types and unit constraints.</li></ul>
+  </div>
+
+  <div class="card" style="--c: var(--res)">
+    <div class="head"><span class="name">research/data-dictionary-design</span><span class="tag">Dec 9</span><span class="tag local">local only</span></div>
+    <p class="purpose">Design for <code>data-dict.yaml</code> and the per-release data-diff report.</p>
+    <ul>
+      <li><code>design.md</code>, a mock CPI-monthly <code>data-dict.yaml</code>, and a mock release diff report in Markdown and HTML.</li>
+      <li>Fixes from the UI review (B1, N1–N6) and from Critic R1 (the no-change gate and the config boundary) are applied.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--res)">
+    <div class="head"><span class="name">research/data-dictionary-prototype</span><span class="tag">Dec 9</span><span class="tag">pushed</span></div>
+    <p class="purpose">A working prototype of the data-dict and data-diff tools.</p>
+    <ul>
+      <li><code>datadict.py</code> (generate and validate), <code>datadiff.py</code>, <code>snapshots.py</code> and command-line hooks: about 1.6k lines with tests.</li>
+      <li>The write-up records a run against the live ABS API.</li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c: var(--feat)">
+    <div class="head"><span class="name">feat/data-dictionary</span><span class="tag">Dec 9</span><span class="tag">pushed</span><span class="tag">newest</span></div>
+    <p class="purpose">Turns the prototype into a pipeline feature.</p>
+    <ul>
+      <li>The data dictionary is seeded once, then only checked. <code>cpi-monthly</code> and <code>lf-monthly</code> are seeded and curated by hand.</li>
+      <li>Checks and diffs only report problems; they never block a run. The revision store gives a "no change" verdict when nothing has changed.</li>
+      <li>A new <code>typedview.py</code> publishes a typed Parquet view as pipeline output. Regenerating it reads the live view from the outputs directory you pass in.</li>
+      <li>Spec §4.3 (storage layout) and the prototype doc are updated to match.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>3. Summary table</h2>
+<table>
+  <thead><tr><th>Branch</th><th>Parent</th><th>Ahead of parent</th><th>Ahead of main</th><th>Tip</th><th>Remote</th></tr></thead>
+  <tbody>
+    <tr><td><code>docs/agents-md-v0.1</code></td><td>main</td><td class="num">5</td><td class="num">5</td><td><code>58ddf7b</code></td><td>pushed</td></tr>
+    <tr><td><code>research/readrba-review</code></td><td>docs/agents-md-v0.1</td><td class="num">2</td><td class="num">7</td><td><code>c280fdd</code></td><td>pushed</td></tr>
+    <tr><td><code>feat/phase1-pipeline</code></td><td>docs/agents-md-v0.1</td><td class="num">17</td><td class="num">22</td><td><code>53767aa</code></td><td>pushed</td></tr>
+    <tr><td><code>spec/multi-channel-ingestion</code></td><td>feat/phase1-pipeline</td><td class="num">4</td><td class="num">26</td><td><code>58f250b</code></td><td>pushed</td></tr>
+    <tr><td><code>research/data-dictionary-research</code></td><td>spec/multi-channel-ingestion</td><td class="num">2</td><td class="num">28</td><td><code>466f408</code></td><td>local only</td></tr>
+    <tr><td><code>research/data-dictionary-design</code></td><td>spec/multi-channel-ingestion</td><td class="num">3</td><td class="num">29</td><td><code>a9f878f</code></td><td>local only</td></tr>
+    <tr><td><code>research/data-dictionary-prototype</code></td><td>spec/multi-channel-ingestion</td><td class="num">4</td><td class="num">30</td><td><code>5931397</code></td><td>pushed</td></tr>
+    <tr><td><code>feat/data-dictionary</code></td><td>research/data-dictionary-prototype</td><td class="num">10</td><td class="num">40</td><td><code>8cb60d8</code></td><td>pushed</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Things to watch</h2>
+<div class="callout">
+  <ul style="margin:0; padding-left:20px">
+    <li><strong>Two branches exist only on one machine.</strong> <code>research/data-dictionary-research</code> and <code>research/data-dictionary-design</code> have never been pushed.</li>
+    <li><strong>The design branch was copied, not merged.</strong> <code>feat/data-dictionary</code> contains the design branch's mock files, but neither design branch is in its history. Merging those branches later may cause duplicate-file conflicts.</li>
+    <li><strong>Stray checkpoint commits.</strong> Some agent <code>orca checkpoint</code> commits sit off <code>58f250b</code>, <code>5931397</code> and <code>882c40f</code>. They aren't on any branch and can be ignored.</li>
+    <li><strong>No pull requests</strong> had been opened by the date of this snapshot.</li>
+  </ul>
+</div>
+
+<h2>5. Merging into main</h2>
+<p>Because each branch sits on top of the one before, merge them in chain order:</p>
+<ol>
+  <li><code>docs/agents-md-v0.1</code></li>
+  <li><code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> can be merged at any point after step 1.</li>
+  <li><code>spec/multi-channel-ingestion</code></li>
+  <li><code>research/data-dictionary-prototype</code></li>
+  <li><code>feat/data-dictionary</code></li>
+  <li>Then decide whether the two local-only research branches should be pushed and merged, or kept as background only.</li>
+</ol>
+
+<h2>6. Checking the current state</h2>
+<p>This page is a snapshot. To see the live picture:</p>
+<p><code>git fetch --all --prune</code><br>
+<code>git log --all --graph --oneline --decorate</code><br>
+<code>git branch -a -vv</code><br>
+<code>git worktree list</code></p>
+
+<footer>Snapshot of ABSdataAPI branches, recorded 2026-12-09. Shows the state on that date and is not kept up to date.</footer>
+</main>
+</body>
+</html>

@@ -34,6 +34,7 @@ README.md                  Human entry point; canonical layout, naming and evide
 AGENTS.md                  Short instructions for coding agents
 CLAUDE.md                  Claude Code–specific instructions
 docs/
+  branch-map.html          Snapshot of branches, their dependencies and progress (2026-12-09)
   research/
     abs-api-research.md    ABS API implementation evidence
     central-bank-ingestion/
