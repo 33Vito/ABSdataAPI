@@ -180,15 +180,15 @@ BRANCHES: list[Branch] = [
     ),
     Branch(
         "guide", "docs/branch-map-guide", "main", "docs",
-        "A content rewrite of this page for newcomers, reviewed by Codex before it is merged.",
+        "A content rewrite of this page for newcomers, reviewed by Codex in two rounds. "
+        "Merged into <code>main</code> on 2026-12-09.",
         [
             "Purpose and status-at-a-glance at the top; the 12 configured series with date ranges; "
             "what a run prints and where its files land; terms explained at first use.",
             "Separates \"eligible to merge\" from \"approved\", and records the exception that routine "
             "branch-map updates are committed directly on <code>main</code>.",
         ],
-        ["Merge into <code>main</code> after the Codex content review (needs Tony's yes). "
-         "Delete the branch once merged."],
+        ["Merged. The branch can be deleted; remove this entry when it is."],
     ),
 ]
 
