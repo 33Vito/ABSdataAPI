@@ -498,11 +498,12 @@ def github_compare_url(gh_url: str | None, base: str, head: str) -> str | None:
     return f"{gh_url}/compare/{quote(base, safe='/')}...{quote(head, safe='/')}"
 
 
-def github_commit_url(gh_url: str | None, commit: str | None) -> str | None:
-    """GitHub commit URL when the commit is reachable on origin/main."""
-    if not gh_url or not commit or not exists("refs/remotes/origin/main"):
+def github_commit_url(gh_url: str | None, commit: str | None, remote_branch: str = "main") -> str | None:
+    """GitHub commit URL when the commit is reachable on origin/<remote_branch>."""
+    remote_ref = f"refs/remotes/origin/{remote_branch}"
+    if not gh_url or not commit or not exists(remote_ref):
         return None
-    if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "refs/remotes/origin/main"],
+    if subprocess.run(["git", "merge-base", "--is-ancestor", commit, remote_ref],
                       cwd=REPO).returncode != 0:
         return None
     return f"{gh_url}/commit/{quote(commit, safe='')}"
@@ -562,12 +563,28 @@ def branch_facts() -> list[dict]:
             f["parent_name"] = parent
             f["parent_ok"] = subprocess.run(["git", "merge-base", "--is-ancestor", pref, r],
                                             cwd=REPO).returncode == 0
+            f["merged_into_parent"] = (not f["merged"] and pid != "main" and subprocess.run(
+                ["git", "merge-base", "--is-ancestor", r, pref], cwd=REPO).returncode == 0)
+            f["parent_merge_commit"], f["parent_merge_date"] = (
+                merge_into(r, pref) if f["merged_into_parent"] else (None, None))
             f["ahead_parent"] = count(f"{pref}..{r}")
             f["behind_parent"] = count(f"{r}..{pref}")
             f["ahead_main"] = count(f"{main_ref}..{r}")
             f["commits"] = commits(f"{pref}..{r}")
             f["ref"], f["parent_ref"], f["main_ref"] = r, pref, main_ref
-            if not f["merged"]:
+            if f["merged_into_parent"]:
+                f["status"] = f"merged into {parent}" + ("" if f["status_kind"] == "ok" else f", {f['status']}")
+                f["diff_main"] = diff_summary(main_ref, r)
+                f["gh_diff_main"] = github_compare_url(gh_url, "main", b.name)
+                if f["parent_merge_commit"]:
+                    pmc = f["parent_merge_commit"]
+                    own = f"{pmc}^1..{r}"
+                    f["brought_parent"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
+                    f["diff_parent"] = diff_summary(f"{pmc}^1", r)
+                    f["gh_diff_parent"] = github_commit_url(gh_url, pmc, parent)
+                else:
+                    f["diff_parent"] = f["gh_diff_parent"] = None
+            elif not f["merged"]:
                 f["diff_main"] = diff_summary(main_ref, r)
                 f["diff_parent"] = diff_summary(pref, r) if parent != "main" else None
                 f["gh_diff_main"] = github_compare_url(gh_url, "main", b.name)
@@ -582,6 +599,7 @@ def branch_facts() -> list[dict]:
                 f["diff_main"] = f["diff_parent"] = None
                 f["gh_diff_main"] = f["gh_diff_parent"] = None
         else:
+            f["merged_into_parent"] = False
             f["commits"] = commits(r)[:15]
             f["diff_main"] = f["diff_parent"] = None
             f["gh_diff_main"] = f["gh_diff_parent"] = None
@@ -811,7 +829,12 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
                        f'<path class="tick" d="M{cx - 4} {cy} l3 3 l5 -6"/>')
             else:
                 if x["pid"]:
-                    meta = f"+{x['ahead_parent']} · {x['date'][5:]} · {x['status']}"
+                    if x.get("merged_into_parent"):
+                        when = f" on {x['parent_merge_date'][5:]}" if x.get("parent_merge_date") else ""
+                        bp = x.get("brought_parent", 0)
+                        meta = f"✓ merged into {x['parent_name']}{when}" + (f" · {bp} commits" if bp else "")
+                    else:
+                        meta = f"+{x['ahead_parent']} · {x['date'][5:]} · {x['status']}"
                 else:
                     inc = [f["b"].name for f in facts if f.get("merged")]
                     meta = f"{x['tip']} · base" + (f" · includes {', '.join(inc)}" if inc else "")
@@ -938,6 +961,21 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
                 gh = gh_link(f.get("gh_diff_main"), "GitHub commit ↗",
                              f"View merge commit {f['merge_commit']} on GitHub", sep=" · ")
                 dl.append(f"<dt>Diff brought in</dt><dd>{fmt_diff_stat(f['diff_main'])}{gh}</dd>")
+        elif f.get("merged_into_parent"):
+            dl.append(f"<dt>Commits</dt><dd>{f.get('brought_parent', 0)} brought into {E(f['parent_name'])}; "
+                      f"{f['ahead_main']} ahead of main</dd>")
+            same_as_main = f.get("diff_parent") is not None and f["diff_parent"] == f.get("diff_main")
+            if f.get("diff_parent") is not None and not same_as_main:
+                gh_p = (gh_link(f.get("gh_diff_parent"), "GitHub commit ↗",
+                                f"View merge commit {f['parent_merge_commit']} on GitHub", sep=" · ")
+                        if f["diff_parent"]["count"] else "")
+                dl.append(f"<dt>Diff brought into parent</dt><dd>{fmt_diff_stat(f['diff_parent'])}{gh_p}</dd>")
+            if f.get("diff_main") is not None:
+                note = f' <span class="d">(same as brought into {E(f["parent_name"])})</span>' if same_as_main else ""
+                gh_m = (gh_link(f.get("gh_diff_main"), "GitHub diff ↗",
+                                f"Compare main...{b.name} on GitHub", sep=" · ")
+                        if f["diff_main"]["count"] else "")
+                dl.append(f"<dt>Diff vs main</dt><dd>{fmt_diff_stat(f['diff_main'])}{note}{gh_m}</dd>")
         else:
             dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
                       f"{f['ahead_main']} ahead of main{warn}</dd>")
@@ -956,6 +994,9 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     if f.get("merged"):
         mc = f" by <code>{f['merge_commit']}</code> on {f['merge_date']}" if f["merge_commit"] else ""
         dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into main{mc}</dd>')
+    elif f.get("merged_into_parent"):
+        pmc = f" by <code>{f['parent_merge_commit']}</code> on {f['parent_merge_date']}" if f.get("parent_merge_commit") else ""
+        dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into <code>{E(f["parent_name"])}</code>{pmc}</dd>')
     dl.append(f"<dt>Tip</dt><dd><code>{f['tip']}</code> · {f['date']}</dd>")
     if f["pid"]:
         dl.append(f"<dt>Check out</dt><dd><code>git switch {E(b.name)}</code><br>"
@@ -974,6 +1015,18 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
                 "Files brought into main",
                 f.get("diff_main"),
                 f"git diff --stat {f['merge_commit']}^1...{f['ref']}",
+            )
+        elif f.get("merged_into_parent"):
+            if f.get("parent_merge_commit") and f.get("diff_parent") is not None and f["diff_parent"] != f.get("diff_main"):
+                diff_blocks += render_diff_details(
+                    f"Files brought into {f['parent_name']}",
+                    f["diff_parent"],
+                    f"git diff --stat {f['parent_merge_commit']}^1...{f['ref']}",
+                )
+            diff_blocks += render_diff_details(
+                "Changed files vs main",
+                f.get("diff_main"),
+                f"git diff --stat {f['main_ref']}...{f['ref']}",
             )
         elif not f.get("merged"):
             if f.get("diff_parent") is not None and f["diff_parent"] != f.get("diff_main"):
@@ -1006,7 +1059,11 @@ def render_summary_rows(facts: list[dict]) -> str:
         if not f["pid"]:
             continue
         cls = ' class="warn"' if f["status_kind"] == "local" else ""
-        status = f["status"] + (f" ({f['brought']} commits)" if f.get("brought") else "")
+        status = f["status"] + (
+            f" ({f['brought']} commits)" if f.get("brought")
+            else f" ({f['brought_parent']} commits)" if f.get("brought_parent")
+            else ""
+        )
         if f.get("merged"):
             dp_cell = '<span class="d">—</span>'
             dm = f.get("diff_main")
@@ -1017,6 +1074,19 @@ def render_summary_rows(facts: list[dict]) -> str:
                            f'{E(fmt_diff_stat(dm, compact=True, html_spans=False))}</span>{gh_m}')
             else:
                 dm_cell = '<span class="d">—</span>'
+        elif f.get("merged_into_parent"):
+            dp = f.get("diff_parent")
+            if dp and dp["count"]:
+                gh_p = gh_link(f.get("gh_diff_parent"), "↗",
+                               f"View merge commit {f['parent_merge_commit']} on GitHub", sep="")
+                dp_cell = (f'<span class="d" title="Brought into {E(f["parent_name"])}">brought: '
+                           f'{E(fmt_diff_stat(dp, compact=True, html_spans=False))}</span>{gh_p}')
+            else:
+                dp_cell = '<span class="d">—</span>'
+            dm = f.get("diff_main")
+            gh_m = gh_link(f.get("gh_diff_main"), "↗",
+                           f"Compare main...{b.name} on GitHub", sep="") if dm and dm["count"] else ""
+            dm_cell = fmt_diff_stat(dm, compact=True) + gh_m
         else:
             dp = f["diff_parent"] if f.get("diff_parent") is not None else f.get("diff_main")
             gh_p = gh_link(f.get("gh_diff_parent"), "↗",
@@ -1183,7 +1253,7 @@ def build() -> str:
         if f["reparented"]:
             watch.insert(0, f"<strong><code>{E(b.name)}</code>: its listed parent was not found</strong>, so it is "
                          f"shown under <code>{E(f.get('parent_name', 'main'))}</code>. Update <code>BRANCHES</code>.")
-        if f["pid"] and not f["parent_ok"] and f["pid"] != "main":
+        if f["pid"] and not f["parent_ok"] and f["pid"] != "main" and not f["merged"] and not f.get("merged_into_parent"):
             watch.insert(0, f"<strong><code>{E(b.name)}</code> is {f['behind_parent']} commit(s) behind its "
                          f"parent <code>{E(f['parent_name'])}</code>.</strong> Merge or rebase it before "
                          "merging it into main.")
