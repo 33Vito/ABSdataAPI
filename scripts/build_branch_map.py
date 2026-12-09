@@ -289,7 +289,7 @@ DECISIONS = [
     ("Codes are the data, labels are derived", "Labels come from the pinned codelist version, never \"latest\".", "AGENTS.md invariant 5"),
     ("Append-only revisions", "A revision is a new row; earlier rows are never rewritten.", "AGENTS.md invariant 7"),
     ("Data dictionary seeded once, curated by hand", "Runs only check against the committed file; they never regenerate it.", "Decision 2026-12-09, prototype §0"),
-    ("Checks and diffs report, never block", "A failing dict check still publishes the run and raises no alert.", "Decision 2026-12-09, prototype §0"),
+    ("Dictionary checks and diffs report, never block", "Ingestion checks still quarantine the run; dictionary checks, snapshots and diffs only report and raise no alert.", "Decision 2026-12-09, prototype §0"),
     ("Separate typed Parquet view", "The string Parquet and its <code>content_hash</code> stay unchanged; typed values go in their own file.", "Decision 2026-12-09, prototype §0"),
 ]
 
