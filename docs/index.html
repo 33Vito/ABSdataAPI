@@ -2,11 +2,67 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ABSdataAPI</title>
-<meta http-equiv="refresh" content="0; url=branch-map.html">
-<link rel="canonical" href="branch-map.html">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec; --accent: #3b5bdb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30; --accent: #748ffc; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 20px 0 8px; }
+  p { margin: 8px 0; }
+  .lede { color: var(--muted); }
+  a { color: var(--accent); }
+  ul.cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  ul.cards a { display: block; padding: 12px 16px; background: var(--card); border: 1px solid var(--line);
+               border-radius: 8px; text-decoration: none; color: var(--fg); }
+  ul.cards a:hover { background: var(--hover); }
+  ul.cards strong { display: block; color: var(--accent); font-weight: 600; }
+  ul.cards span { font-size: 0.9rem; color: var(--muted); }
+  footer { margin-top: 56px; font-size: 0.85rem; color: var(--muted); }
+</style>
 </head>
 <body>
-<p><a href="branch-map.html">ABSdataAPI branch map and newcomer guide</a></p>
+<main>
+  <h1>ABSdataAPI</h1>
+  <p class="lede">Proof of concept for automated ingestion of Australian Bureau of Statistics data for Reserve Bank of Australia economists. The pipeline polls the ABS Data API for core indicators, resolves codes to readable labels and writes CSV/Parquet with provenance metadata.</p>
+
+  <h2>Start here</h2>
+  <ul class="cards">
+    <li><a href="branch-map.html"><strong>Branch map and newcomer guide</strong><span>What each branch holds, how they relate, and where to begin.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI"><strong>Repository on GitHub</strong><span>Code, README, naming and evidence rules.</span></a></li>
+  </ul>
+
+  <h2>Research notes</h2>
+  <h3>ABS Data API</h3>
+  <ul class="cards">
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md"><strong>ABS API research notes</strong><span>Live-tested endpoints, verified dataflows and the Phase 1 architecture.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-series-continuity.md"><strong>Series continuity across metadata changes</strong><span>Dataflow versions, codelists and lineage, including the 2025 CPI transition.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/published-table-reconciliation.md"><strong>Reconciling with published ABS and RBA tables</strong><span>Parity with ABS workbooks and RBA tables, and the decision taxonomy.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/reconciliation-status.md"><strong>Reconciliation status</strong><span>Claim register: dispositions of superseded claims and unresolved probes.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-data-licence.md"><strong>ABS data licence and attribution</strong><span>CC BY 4.0 terms, exclusions, citation and modification notices.</span></a></li>
+  </ul>
+
+  <h3>Central bank ingestion practice</h3>
+  <ul class="cards">
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/report.md"><strong>How central banks build statistical pipelines</strong><span>Design rationale for the pipeline, drawn from five central banks.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/australia-rba.md"><strong>Australia: RBA and ABS</strong><span>Source note.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/united-states-fed.md"><strong>United States: Federal Reserve</strong><span>Source note: BEA, BLS, Census, FAME, Haver and FRED.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/germany-bundesbank.md"><strong>Germany: Deutsche Bundesbank</strong><span>Source note: Destatis, Eurostat and Eurosystem infrastructure.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/south-korea-bok.md"><strong>South Korea: Bank of Korea</strong><span>Source note: ECOS architecture and inter-agency arrangements.</span></a></li>
+    <li><a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/global-standards-and-methods.md"><strong>Global standards and methods</strong><span>Source note: technical architectures and industry surveys.</span></a></li>
+  </ul>
+
+  <footer>Research notes open in GitHub, which formats Markdown. This site is published from <code>docs/</code> on the main branch.</footer>
+</main>
 </body>
 </html>
