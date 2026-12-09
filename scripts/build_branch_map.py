@@ -1223,15 +1223,29 @@ TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ABSdataAPI branch map and newcomer guide ({{SNAPSHOT}})</title>
-<script>document.documentElement.classList.add('js');</script>
+<script>
+  document.documentElement.classList.add('js');
+  try {
+    const t = localStorage.getItem('absdataapi-branch-map-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
 <style>
   :root {
+    color-scheme: light;
     --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
     --main: #3b5bdb; --docs: #6b7280; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
     --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
+    --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+    --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
+  }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
       --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
       --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
@@ -1243,10 +1257,12 @@ TEMPLATE = r"""<!DOCTYPE html>
          font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   nav.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
             backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
-  nav.top div { max-width: 1160px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 0.88rem; }
+  nav.top div { max-width: 1160px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; font-size: 0.88rem; }
   nav.top a { color: var(--muted); text-decoration: none; }
   nav.top a:hover, nav.top a.on { color: var(--fg); }
   nav.top a.on { font-weight: 600; }
+  .theme-btn { margin-left: auto; font-size: 0.8rem; padding: 2px 9px; line-height: 1.4; }
+  html:not(.js) .theme-btn { display: none; }
   main { max-width: 1160px; margin: 0 auto; padding: 36px 24px 80px; }
   h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
   h2 { font-size: 1.3rem; margin: 52px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
@@ -1429,6 +1445,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <a href="#coverage">Coverage</a><a href="#setup">Getting started</a><a href="#history">History</a>
   <a href="#questions">Open questions</a><a href="#glossary">Glossary</a><a href="#merge">Merging</a>
   <a href="#regen">Regenerate</a>
+  <button type="button" id="theme-toggle" class="theme-btn" aria-label="Toggle dark or light theme">☾ Dark</button>
 </div></nav>
 <main>
 
@@ -1631,6 +1648,27 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     wasOpen.forEach(([d]) => { d.open = true; });
   });
   window.addEventListener('afterprint', () => wasOpen.forEach(([d, o]) => { d.open = o; }));
+
+  // Dark / light theme toggle.
+  const themeBtn = document.getElementById('theme-toggle');
+  const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const effectiveTheme = () => document.documentElement.dataset.theme || (mqDark && mqDark.matches ? 'dark' : 'light');
+  function syncThemeBtn() {
+    const dark = effectiveTheme() === 'dark';
+    themeBtn.textContent = dark ? '☀ Light' : '☾ Dark';
+    themeBtn.setAttribute('aria-pressed', String(dark));
+    themeBtn.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  }
+  themeBtn.addEventListener('click', () => {
+    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('absdataapi-branch-map-theme', next); } catch (e) {}
+    syncThemeBtn();
+  });
+  if (mqDark && mqDark.addEventListener) {
+    mqDark.addEventListener('change', () => { if (!document.documentElement.dataset.theme) syncThemeBtn(); });
+  }
+  syncThemeBtn();
 
   // Follow #branch in the address bar, on load and on later changes (back/forward, edited URL).
   function fromHash(initial) {
