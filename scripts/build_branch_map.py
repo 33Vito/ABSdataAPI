@@ -190,6 +190,20 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged. The branch is kept on purpose, as a record of this rewrite; do not delete it."],
     ),
+    Branch(
+        "bmrules", "docs/agents-md-branch-map-wording", "main", "docs",
+        "Tighter wording of the two branch-map rules in <code>AGENTS.md</code>, fact-checked against this "
+        "script in three rounds. Merged into <code>main</code> on 2026-12-09.",
+        [
+            "Branch-map updates run in the worktree that has <code>main</code> checked out, after "
+            "<code>git fetch --all --prune</code> and <code>git pull --ff-only</code>; a stale local "
+            "<code>CONTENT_REF</code> or <code>SPEC_REF</code> is fast-forwarded and the page rebuilt.",
+            "Defines which updates are routine on <code>main</code> (branch events with their "
+            "<code>MERGE_ORDER</code>, <code>WATCH</code> and <code>TIMELINE</code> entries, ref changes, "
+            "output-neutral crash fixes) and which need a branch and Tony's yes.",
+        ],
+        ["Merged. Keep the branch as a record of the wording review."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
@@ -273,6 +287,7 @@ TIMELINE = [
     ("4442264", "Data-dict decisions applied", "Seed once and check only; typed view; report only; no-change verdict."),
     ("1be79ec", "Typed view published", "The typed Parquet view becomes a pipeline output."),
     ("1149fff", "Agent rules merged into main", "docs/agents-md-v0.1 merged; main now carries the v0.1 AGENTS.md. The first merge into main."),
+    ("60cc193", "Branch-map rules tightened", "docs/agents-md-branch-map-wording merged; AGENTS.md now says where and how to update this page and what is routine on main."),
 ]
 
 DECISIONS = [
@@ -326,6 +341,7 @@ WATCH = [
 
 MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
+    "<code>docs/agents-md-branch-map-wording</code> (done, 2026-12-09; a rules side branch outside the chain)",
     "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
