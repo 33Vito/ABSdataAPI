@@ -178,12 +178,30 @@ BRANCHES: list[Branch] = [
             "<code>wpi-quarterly</code>.",
         ],
     ),
+    Branch(
+        "guide", "docs/branch-map-guide", "main", "docs",
+        "A content rewrite of this page for newcomers, reviewed by Codex before it is merged.",
+        [
+            "Purpose and status-at-a-glance at the top; the 12 configured series with date ranges; "
+            "what a run prints and where its files land; terms explained at first use.",
+            "Separates \"eligible to merge\" from \"approved\", and records the exception that routine "
+            "branch-map updates are committed directly on <code>main</code>.",
+        ],
+        ["Merge into <code>main</code> after the Codex content review (needs Tony's yes). "
+         "Delete the branch once merged."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
 # keyed by the short hash of the line's first commit.
 SUB_NAMES = {
     "f21241b": "research/(unnamed) ABS-P1-4 probes",
+}
+
+# Plain-language replacements for spec defaults that only point elsewhere in the spec.
+SPEC_DEFAULTS = {
+    "Q4": "Treat \u201cmanual\u201d as the ABS Excel downloads (C2); use HTML scraping (C6) only for scheduling "
+          "and workbook links (spec \u00a73).",
 }
 
 KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research"}
@@ -217,20 +235,22 @@ GETTING_STARTED = [
      "git fetch --all --prune\ngit switch feat/data-dictionary\ngit worktree list    # where each branch is checked out"),
     ("Install", "Python 3.11 or later. Dependencies are <code>httpx</code>, <code>pyarrow</code> and <code>pyyaml</code>.",
      "python3 -m venv .venv && source .venv/bin/activate\npip install -e '.[dev]'"),
-    ("Run the tests", "Offline by default. Tests that call the live ABS API are marked <code>live</code> and are optional.",
-     "pytest              # offline tests\npytest -m live      # optional: also call the live ABS Data API"),
+    ("Run the tests", "Offline: no network needed.", "pytest"),
+    ("Live API tests (optional)", "Tests marked <code>live</code> call the real ABS Data API. They are skipped by default.",
+     "pytest -m live"),
     ("Run one dataflow", "From the root of the checkout. Names come from <code>config/dataflows.yaml</code>. "
      "It prints <code>run_id=…</code>, <code>status=</code> <code>published</code>, <code>quarantined</code> or "
      "<code>unresolved</code> (exit code 0, 2 or 3) and the manifest path.",
      "python -m absdataapi run --dataflow cpi-monthly"),
     ("Look at the result", "Files go under <code>outputs/</code>, which is never committed. For CPI monthly the stem is "
-     "<code>abs-cpi-2.0.0-m-RUN_ID</code>: a <code>.csv</code>, a string <code>.parquet</code>, a "
-     "<code>.typed.parquet</code> with real decimals, and a <code>.manifest.json</code> saying exactly what was fetched. "
-     "Open the CSV in Excel, or with pandas (not a project dependency). Values are kept exactly as the ABS delivered "
-     "them, so read them as text.",
-     "ls outputs/data/            # published files\nls outputs/raw/RUN_ID/      # the raw API responses\n"
-     "python -c \"import pandas as pd; print(pd.read_csv('outputs/data/abs-cpi-2.0.0-m-RUN_ID.csv', dtype=str)"
-     "[['series_key', 'time_period', 'obs_value']].tail())\""),
+     "<code>abs-cpi-2.0.0-m-RUN_ID</code>. After <code>status=published</code>, expect a <code>.csv</code> and a string "
+     "<code>.parquet</code>, plus a <code>.typed.parquet</code> with real decimals when that conversion succeeds. "
+     "A <code>.manifest.json</code> saying exactly what was fetched is always written: for a quarantined or unresolved "
+     "run, read it to see why. Open the CSV in Excel, or preview it with the standard library. Values are kept "
+     "exactly as the ABS delivered them, so read them as text.",
+     "ls outputs/data/            # published files and the manifest\nls outputs/raw/RUN_ID/      # the raw API responses\n"
+     "python -c \"import csv; rows = list(csv.DictReader(open('outputs/data/abs-cpi-2.0.0-m-RUN_ID.csv'))); "
+     "[print(r['series_key'], r['time_period'], r['obs_value']) for r in rows[-5:]]\""),
     ("Rebuild a run offline (optional)", "Reprocesses the raw responses of an earlier run with the network disabled and "
      "checks the output matches. Use the <code>run_id</code> printed by <code>run</code>.",
      "python -m absdataapi regenerate --dataflow cpi-monthly --run-id RUN_ID"),
@@ -595,7 +615,8 @@ def open_questions() -> dict[str, list[tuple[str, str, str]]]:
         for line in sec[1].splitlines():
             m = re.match(r"^\| (Q\d+) \| (.+?) \| (.+?) \|$", line)
             if m:
-                out["spec"].append(("Spec " + m[1], md_inline(m[2]), md_inline(m[3])))
+                default = SPEC_DEFAULTS.get(m[1])
+                out["spec"].append(("Spec " + m[1], md_inline(m[2]), default or md_inline(m[3])))
         out["spec_closed"] = [md_inline(c) for c in re.findall(r"(?m)^(Q\d+ \(.*?\) is closed:.*)$", sec[1])]
     proto = show(required_ref(CONTENT_REF), PROTOTYPE_PATH) or ""
     sec = re.split(r"(?m)^## 6\. Open questions.*$", proto, maxsplit=1)
