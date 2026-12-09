@@ -15,297 +15,777 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
-    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
-    --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
+    --bg: #fbfaf7;
+    --surface: #ffffff;
+    --surface-2: #f4f2ec;
+    --fg: #14171c;
+    --muted: #5a6270;
+    --line: #e2dfd7;
+    --line-strong: #cbc6bc;
+    --accent: #3b5bdb;
+    --accent-soft: rgba(59, 91, 219, 0.10);
+    --ok: #2b8a3e;
+    --ok-soft: rgba(43, 138, 62, 0.11);
+    --spec: #862e9c;
+    --res: #d9480f;
+    --res-soft: rgba(217, 72, 15, 0.11);
+    --warn-bg: #fff4e5;
+    --warn-line: #f0b25a;
+    --code-bg: #f1efe9;
+    --hover: #f3f1ec;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -14px rgba(15, 23, 42, 0.08);
+    --dot: rgba(20, 23, 28, 0.085);
+    --glow: rgba(59, 91, 219, 0.09);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
-    --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
+    --bg: #111317;
+    --surface: #181b21;
+    --surface-2: #1f232b;
+    --fg: #eef0f4;
+    --muted: #939ba8;
+    --line: #272c36;
+    --line-strong: #373e4c;
+    --accent: #748ffc;
+    --accent-soft: rgba(116, 143, 252, 0.14);
+    --ok: #69db7c;
+    --ok-soft: rgba(105, 219, 124, 0.14);
+    --spec: #da77f2;
+    --res: #ffa94d;
+    --res-soft: rgba(255, 169, 77, 0.14);
+    --warn-bg: #261f14;
+    --warn-line: #8a6a2f;
+    --code-bg: #20242d;
+    --hover: #222630;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -14px rgba(0, 0, 0, 0.55);
+    --dot: rgba(238, 240, 244, 0.07);
+    --glow: rgba(116, 143, 252, 0.13);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
-      --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
+      --bg: #111317;
+      --surface: #181b21;
+      --surface-2: #1f232b;
+      --fg: #eef0f4;
+      --muted: #939ba8;
+      --line: #272c36;
+      --line-strong: #373e4c;
+      --accent: #748ffc;
+      --accent-soft: rgba(116, 143, 252, 0.14);
+      --ok: #69db7c;
+      --ok-soft: rgba(105, 219, 124, 0.14);
+      --spec: #da77f2;
+      --res: #ffa94d;
+      --res-soft: rgba(255, 169, 77, 0.14);
+      --warn-bg: #261f14;
+      --warn-line: #8a6a2f;
+      --code-bg: #20242d;
+      --hover: #222630;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -14px rgba(0, 0, 0, 0.55);
+      --dot: rgba(238, 240, 244, 0.07);
+      --glow: rgba(116, 143, 252, 0.13);
     }
   }
+
   * { box-sizing: border-box; }
-  html { scroll-padding-top: 68px; }
+  html { scroll-padding-top: 72px; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    position: relative;
   }
 
-  /* Sticky top navigation */
+  /* Subtle top atmospheric dot-grid + radial glow */
+  .backdrop {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 560px;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(ellipse 68% 55% at 62% 12%, var(--glow), transparent 72%),
+      radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 100% 100%, 22px 22px;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 62%, transparent 100%);
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 62%, transparent 100%);
+  }
+
+  /* Sticky translucent header */
   nav.top {
     position: sticky;
     top: 0;
-    z-index: 10;
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
-    backdrop-filter: blur(6px);
+    z-index: 20;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
   }
   nav.top .nav-inner {
-    max-width: 1120px;
+    max-width: 1140px;
     margin: 0 auto;
-    padding: 8px 24px;
+    padding: 10px 24px;
     display: flex;
-    gap: 6px 16px;
+    gap: 8px 18px;
     flex-wrap: wrap;
     align-items: center;
-    font-size: 0.88rem;
+    font-size: 0.87rem;
   }
-  nav.top .brand {
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-weight: 700;
     color: var(--fg);
-    letter-spacing: -0.01em;
-    margin-right: 6px;
+    text-decoration: none;
+    letter-spacing: -0.02em;
+    margin-right: 4px;
   }
-  nav.top .nav-links {
+  .brand-mark {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 60%, var(--spec)) 100%);
+    display: inline-grid;
+    place-items: center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  }
+  .brand-mark::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 1.5px;
+    background: #ffffff;
+  }
+  .nav-links {
     display: flex;
-    gap: 4px 14px;
+    gap: 2px 4px;
     flex-wrap: wrap;
     align-items: center;
   }
-  nav.top .nav-right {
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    transition: color .15s, background .15s;
+  }
+  .nav-links a:hover { color: var(--fg); background: var(--surface-2); }
+  .nav-links a.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .nav-right {
     margin-left: auto;
     display: flex;
     gap: 6px 12px;
     align-items: center;
     flex-wrap: wrap;
   }
-  nav.top a {
+  .nav-right a {
     color: var(--muted);
     text-decoration: none;
-    padding: 2px 0;
+    font-weight: 500;
   }
-  nav.top a:hover, nav.top a.on { color: var(--fg); }
-  nav.top a.on { font-weight: 600; color: var(--accent); }
-  nav.top a.ext { color: var(--accent); font-weight: 500; }
+  .nav-right a:hover { color: var(--fg); }
+  .nav-right a.ext { color: var(--accent); font-weight: 600; }
 
   button {
     font: inherit;
     font-size: 0.85rem;
     color: var(--fg);
-    background: var(--card);
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 4px 10px;
+    border-radius: 7px;
+    padding: 5px 11px;
     cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
   }
-  button:hover { background: var(--hover); }
-  .theme-btn { font-size: 0.8rem; padding: 2px 9px; line-height: 1.4; }
+  button:hover { background: var(--hover); border-color: var(--line-strong); }
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .theme-btn { font-size: 0.8rem; padding: 3px 10px; line-height: 1.4; border-radius: 999px; }
   html:not(.js) .theme-btn,
-  html:not(.js) .lib-tools { display: none; }
+  html:not(.js) .js-only { display: none !important; }
 
-  main { max-width: 1120px; margin: 0 auto; padding: 36px 24px 80px; }
-  section { margin-top: 52px; }
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 44px 24px 88px;
+  }
+  section { margin-top: 72px; }
   section:first-of-type { margin-top: 0; }
 
-  h1 { font-size: 2.25rem; line-height: 1.18; margin: 10px 0 12px; letter-spacing: -0.02em; }
-  h2 { font-size: 1.35rem; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); letter-spacing: -0.01em; }
-  h3 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 24px 0 10px; }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 24px;
+    margin-bottom: 18px;
+  }
+  .section-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin: 0 0 4px;
+  }
+  h2 {
+    font-size: 1.55rem;
+    line-height: 1.22;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  .section-sub {
+    color: var(--muted);
+    font-size: 0.94rem;
+    max-width: 680px;
+    margin: 6px 0 0;
+  }
+  h3 {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 26px 0 10px;
+  }
   p { margin: 8px 0; }
   a { color: var(--accent); }
   code {
-    font: 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 0.85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
     background: var(--code-bg);
     padding: 1px 5px;
     border-radius: 4px;
   }
 
   /* Hero */
-  .eyebrow {
-    display: inline-block;
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--card));
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
-    border-radius: 999px;
-    padding: 3px 11px;
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 28px 36px;
+    align-items: center;
   }
-  .lede { font-size: 1.08rem; max-width: 820px; color: var(--fg); margin: 0 0 20px; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 24px; }
+  .eyebrow-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 12px;
+    box-shadow: var(--shadow);
+  }
+  .eyebrow-pill .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  h1 {
+    font-size: clamp(2.1rem, 4vw, 3.05rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin: 16px 0 14px;
+  }
+  h1 .accent-line {
+    display: block;
+    color: var(--accent);
+  }
+  .lede {
+    font-size: 1.03rem;
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 0 22px;
+  }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    align-items: center;
+    margin-bottom: 26px;
+  }
   .btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     padding: 9px 16px;
     border-radius: 8px;
     text-decoration: none;
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: 0.91rem;
     border: 1px solid var(--line);
-    background: var(--card);
+    background: var(--surface);
     color: var(--fg);
-    transition: background .15s, border-color .15s;
+    box-shadow: var(--shadow);
+    transition: transform .14s, background .15s, border-color .15s;
   }
-  .btn:hover { background: var(--hover); }
+  .btn:hover { background: var(--hover); border-color: var(--line-strong); transform: translateY(-1px); }
   .btn.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: #ffffff;
   }
-  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
-  .hero-link { font-size: 0.92rem; text-decoration: none; margin-left: 4px; font-weight: 500; }
+  .btn.primary:hover { filter: brightness(1.07); background: var(--accent); border-color: var(--accent); }
+  .hero-link {
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    padding: 4px 4px;
+  }
   .hero-link:hover { text-decoration: underline; }
 
-  /* Status at a glance */
-  .glance-grid {
+  .stats-bar {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
     gap: 12px;
   }
-  .glance-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-top: 3px solid var(--c, var(--accent));
-    border-radius: 8px;
-    padding: 13px 15px;
-  }
-  .glance-card .k {
-    display: inline-block;
-    font-size: 0.76rem;
+  .stat { border-right: 1px solid var(--line); padding-right: 12px; }
+  .stat:last-child { border-right: none; padding-right: 0; }
+  .stat .val {
+    display: block;
+    font-size: 1.38rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--c, var(--muted));
-    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
   }
-  .glance-card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
-  .glance-card p strong { color: var(--fg); }
+  .stat .lbl {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
 
-  .hint { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; max-width: 860px; }
+  /* Hero Contract Preview Inspector */
+  .inspector {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .inspector-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .win-dots { display: flex; gap: 6px; align-items: center; }
+  .win-dots span {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line-strong);
+  }
+  .inspector-title {
+    font: 500 0.76rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted);
+  }
+  .inspector-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .inspector-tabs button {
+    font-size: 0.79rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .inspector-tabs button:hover { color: var(--fg); background: var(--surface-2); }
+  .inspector-tabs button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .inspector-body {
+    padding: 14px 16px;
+    min-height: 248px;
+    font-size: 0.83rem;
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  html:not(.js) .tab-pane { display: block; margin-bottom: 12px; }
+  .code-block {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    font: 0.8rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--fg);
+  }
+  .tok-m { color: var(--accent); font-weight: 700; }
+  .tok-k { color: var(--spec); }
+  .tok-v { color: var(--ok); }
+  .tok-c { color: var(--muted); }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .mini-pill {
+    font-size: 0.74rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .mini-pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+  .mini-pill.warn { color: var(--res); border-color: color-mix(in srgb, var(--res) 35%, var(--line)); }
 
-  /* Pipeline diagram */
-  .diagram {
-    background: var(--card);
+  .kv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font: 0.79rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .kv-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .kv-table tr:last-child td { border-bottom: none; }
+  .kv-table td:first-child { color: var(--muted); width: 43%; }
+  .kv-table td:last-child { color: var(--fg); font-weight: 500; word-break: break-word; }
+  .inspector-foot {
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface-2);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* 4-tile Bento Status Strip */
+  .bento-status {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .status-tile {
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 10px;
-    padding: 14px;
-    overflow-x: auto;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
   }
-  .diagram svg { display: block; width: 100%; height: auto; min-width: 780px; }
-  .stage-box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
-  .stage-box.gate { stroke: var(--accent); }
-  .stage-num { fill: var(--accent); font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .stage-title { fill: var(--fg); font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .stage-sub { fill: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .flow-line { stroke: var(--muted); stroke-width: 1.6; fill: none; }
-  .flow-line.dashed { stroke-dasharray: 4 4; stroke: var(--ok); }
-  .flow-line.warn { stroke-dasharray: 4 3; stroke: var(--res); }
-  .flow-head { fill: var(--muted); }
-  .flow-head.ok { fill: var(--ok); }
-  .flow-head.warn { fill: var(--res); }
-  .lane-label { fill: var(--muted); font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .lane-label.ok { fill: var(--ok); }
-  .lane-label.warn { fill: var(--res); }
+  .status-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg);
+    margin-bottom: 6px;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c, var(--accent));
+    flex-shrink: 0;
+  }
+  .status-tile p {
+    margin: 0;
+    font-size: 0.87rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .status-tile p strong { color: var(--fg); }
 
-  /* Facts strip */
-  .facts-grid {
+  /* Interactive 6-Stage Pipeline */
+  .stepper {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-    gap: 12px;
-    margin-top: 14px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
   }
-  .fact-card {
-    background: var(--card);
+  .stage-btn {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 12px 13px;
+    border-radius: 10px;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px 15px;
-    font-size: 0.9rem;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    position: relative;
+    transition: border-color .15s, background .15s, transform .14s;
   }
-  .fact-card .label {
+  .stage-btn:hover { transform: translateY(-1px); border-color: var(--line-strong); background: var(--surface); }
+  .stage-btn.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+  }
+  .stage-top {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
+    align-items: center;
+    width: 100%;
+    gap: 6px;
+  }
+  .stage-idx {
+    font: 700 0.74rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .stage-gate {
+    font-size: 0.68rem;
     font-weight: 600;
-    margin-bottom: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .stage-gate.q { color: var(--res); }
+  .stage-btn strong { font-size: 0.9rem; line-height: 1.25; color: var(--fg); }
+  .stage-btn span.sub { font-size: 0.79rem; color: var(--muted); line-height: 1.35; }
+
+  .stage-detail {
+    margin-top: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 12px 24px;
+    align-items: center;
+  }
+  .stage-detail h3 {
+    margin: 0 0 4px;
+    font-size: 1.02rem;
+    text-transform: none;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+  }
+  .stage-detail p { margin: 0; font-size: 0.91rem; color: var(--muted); }
+  .detail-meta {
+    display: grid;
+    gap: 8px;
+    padding-left: 18px;
+    border-left: 1px solid var(--line);
+    font-size: 0.85rem;
+  }
+  .detail-meta div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .detail-meta dt, .detail-meta .k { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .detail-meta .v { font-weight: 600; text-align: right; color: var(--fg); }
+
+  .rails {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .rail {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .rail.warn { border-color: color-mix(in srgb, var(--res) 38%, var(--line)); background: color-mix(in srgb, var(--res-soft) 45%, var(--surface)); }
+  .rail.ok { border-color: color-mix(in srgb, var(--ok) 38%, var(--line)); background: color-mix(in srgb, var(--ok-soft) 45%, var(--surface)); }
+  .rail strong { white-space: nowrap; }
+  .rail span { color: var(--muted); }
+
+  .constraints-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .constraint-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .constraint-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .constraint-head strong {
+    font: 600 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--fg);
   }
   .badge {
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     font-weight: 600;
-    padding: 1px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     border: 1px solid var(--line);
     color: var(--muted);
     white-space: nowrap;
   }
-  .badge.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
-  .badge.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--fg); }
-  .fact-card p { margin: 0; color: var(--muted); }
+  .badge.ok { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+  .badge.warn { color: var(--res); background: var(--res-soft); border-color: color-mix(in srgb, var(--res) 35%, var(--line)); }
+  .constraint-card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
 
-  /* Tables */
+  /* Coverage Table + Visual Timeline */
+  .cov-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .seg-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg-pills button {
+    font-size: 0.82rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .seg-pills button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+  }
   .scroll {
     overflow-x: auto;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--card);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
   }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: none; }
-  th {
-    font-weight: 600;
+  table.cov { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
+  table.cov th, table.cov td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  table.cov tr:last-child td { border-bottom: none; }
+  table.cov th {
+    font-weight: 700;
     color: var(--muted);
-    font-size: 0.76rem;
+    font-size: 0.73rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    background: color-mix(in srgb, var(--hover) 55%, var(--card));
+    letter-spacing: 0.06em;
+    background: var(--surface-2);
   }
+  table.cov tbody tr { transition: background .12s; }
+  table.cov tbody tr:hover { background: var(--hover); }
+  table.cov tbody tr.hide { display: none; }
   td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   td.mono { white-space: nowrap; }
 
-  .callout {
-    background: var(--warn-bg);
-    border-left: 4px solid var(--warn-line);
-    padding: 11px 15px;
-    border-radius: 6px;
-    margin-top: 14px;
-    font-size: 0.9rem;
+  .span-cell { min-width: 190px; }
+  .span-dates {
+    display: flex;
+    justify-content: space-between;
+    font: 500 0.78rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    margin-bottom: 5px;
   }
-  .callout p { margin: 4px 0; }
+  .span-track {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .span-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 65%, var(--ok)));
+  }
 
-  /* Invariants grid */
+  .cov-foot {
+    margin-top: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    display: grid;
+    gap: 10px;
+    font-size: 0.87rem;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip-row .lbl { font-weight: 600; color: var(--fg); margin-right: 4px; }
+  .chip {
+    font: 500 0.77rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--fg);
+  }
+  .chip.ceased { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+
+  /* Editorial Invariants Grid */
   .inv-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
   .inv-card {
-    background: var(--card);
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px 15px;
-  }
-  .inv-card .inv-head {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 4px;
+    border-radius: 10px;
+    padding: 15px 18px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
   }
   .inv-num {
-    font: 700 0.78rem ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--card));
-    padding: 1px 6px;
-    border-radius: 4px;
-    flex-shrink: 0;
+    font: 700 1.25rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: color-mix(in srgb, var(--accent) 72%, var(--muted));
+    font-variant-numeric: tabular-nums;
+    padding-top: 2px;
   }
-  .inv-card strong { font-size: 0.95rem; }
-  .inv-card p { margin: 0; font-size: 0.89rem; color: var(--muted); }
-  .section-foot { margin-top: 12px; font-size: 0.9rem; color: var(--muted); }
+  .inv-card strong { display: block; font-size: 0.96rem; margin-bottom: 3px; }
+  .inv-card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+  .section-foot { margin-top: 14px; font-size: 0.9rem; color: var(--muted); }
 
-  /* Research library & filters */
+  /* Research Library */
   .lib-tools {
     display: flex;
     flex-wrap: wrap;
@@ -314,29 +794,18 @@
     justify-content: space-between;
     margin: 14px 0 8px;
   }
-  .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .filter-tabs button {
-    font-size: 0.84rem;
-    padding: 4px 11px;
-    border-radius: 999px;
-  }
-  .filter-tabs button.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #ffffff;
-    font-weight: 600;
-  }
+  .lib-search-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .lib-count { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .lib-search {
     font: inherit;
-    font-size: 0.88rem;
-    padding: 5px 11px;
+    font-size: 0.87rem;
+    padding: 6px 12px;
     border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--card);
+    border-radius: 8px;
+    background: var(--surface);
     color: var(--fg);
-    width: min(300px, 100%);
+    width: min(290px, 100%);
   }
-
   ul.cards {
     list-style: none;
     padding: 0;
@@ -349,53 +818,121 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 6px;
+    gap: 10px;
     height: 100%;
-    padding: 13px 15px;
-    background: var(--card);
+    padding: 15px 16px;
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     text-decoration: none;
     color: var(--fg);
-    transition: background .15s, border-color .15s;
+    box-shadow: var(--shadow);
+    transition: transform .14s, background .15s, border-color .15s;
   }
-  ul.cards a:hover { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-  ul.cards strong { display: block; color: var(--accent); font-weight: 600; font-size: 0.97rem; }
-  ul.cards .desc { display: block; font-size: 0.88rem; color: var(--muted); margin-top: 3px; }
-  ul.cards .meta { font-size: 0.78rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  ul.cards a:hover {
+    transform: translateY(-2px);
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .card-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .card-cat::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cat-c, var(--accent));
+  }
+  .card-arrow {
+    color: var(--muted);
+    font-size: 0.95rem;
+    transition: transform .15s, color .15s;
+    flex-shrink: 0;
+  }
+  ul.cards a:hover .card-arrow { transform: translate(2px, -2px); color: var(--accent); }
+  ul.cards strong { display: block; color: var(--fg); font-weight: 600; font-size: 0.98rem; line-height: 1.3; }
+  ul.cards a:hover strong { color: var(--accent); }
+  ul.cards .desc { display: block; font-size: 0.87rem; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  ul.cards .meta {
+    font-size: 0.76rem;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line);
+  }
   .lib-group.hide, ul.cards li.hide { display: none; }
-  #lib-empty { display: none; color: var(--muted); font-size: 0.92rem; margin: 16px 0; }
+  #lib-empty { display: none; color: var(--muted); font-size: 0.92rem; margin: 18px 0; }
   #lib-empty.show { display: block; }
 
+  /* Footer */
   footer {
-    margin-top: 64px;
-    padding-top: 16px;
+    margin-top: 76px;
+    padding-top: 24px;
     border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+    gap: 20px 36px;
     font-size: 0.85rem;
     color: var(--muted);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
   }
-  footer p { margin: 0; }
-  .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  footer p { margin: 0 0 8px; }
+  .footer-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-content: flex-start;
+    justify-content: flex-end;
+  }
+  .footer-nav a { text-decoration: none; font-weight: 500; }
+  .footer-nav a:hover { text-decoration: underline; }
 
+  @media (max-width: 1020px) {
+    .hero { grid-template-columns: 1fr; }
+    .bento-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .constraints-grid { grid-template-columns: 1fr; }
+  }
   @media (max-width: 720px) {
-    main { padding: 24px 16px 64px; }
+    main { padding: 28px 16px 64px; }
     nav.top .nav-inner { padding: 8px 16px; }
-    h1 { font-size: 1.85rem; }
+    .stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat:nth-child(2) { border-right: none; padding-right: 0; }
+    .bento-status, .stepper, .rails, .inv-grid, .stage-detail, footer { grid-template-columns: 1fr; }
+    .detail-meta { padding-left: 0; border-left: none; padding-top: 10px; border-top: 1px solid var(--line); }
+    .footer-nav { justify-content: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
   @media print {
-    nav.top, .lib-tools { display: none !important; }
-    .lib-group.hide, ul.cards li.hide { display: block !important; }
-    ul.cards li.hide { display: list-item !important; }
+    .backdrop, nav.top, .lib-tools, .seg-pills, .inspector-tabs { display: none !important; }
+    .tab-pane { display: block !important; margin-bottom: 10px; }
+    .lib-group.hide, ul.cards li.hide, table.cov tbody tr.hide { display: revert !important; }
+    .btn, .inspector, .status-tile, .stage-btn, .stage-detail, .constraint-card, .inv-card, ul.cards a, .scroll { box-shadow: none !important; }
   }
 </style>
 </head>
 <body>
+<div class="backdrop" aria-hidden="true"></div>
+
 <nav class="top" aria-label="Primary">
   <div class="nav-inner">
-    <a class="brand" href="#overview">ABSdataAPI</a>
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true"></span>ABSdataAPI</a>
     <div class="nav-links">
       <a href="#overview">Overview</a>
       <a href="#pipeline">Pipeline</a>
@@ -413,271 +950,403 @@
 
 <main>
   <section id="overview">
-    <span class="eyebrow">Proof of concept · ABS SDMX 2.1 Data API → RBA Economics</span>
-    <h1>ABSdataAPI</h1>
-    <p class="lede">
-      Automated, bounded ingestion of Australian Bureau of Statistics (ABS) indicators for Reserve Bank of Australia (RBA) economists.
-      It polls the keyless ABS Data API (<code>https://data.api.abs.gov.au/rest/</code>), verifies pinned structures and codelists, resolves codes to verbatim official labels, and writes CSV and Parquet files with reproducible provenance manifests.
-    </p>
-    <div class="hero-actions">
-      <a class="btn primary" href="branch-map.html">Branch map &amp; newcomer guide</a>
-      <a class="btn" href="https://github.com/33Vito/ABSdataAPI">Repository on GitHub</a>
-      <a class="hero-link" href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md">ABS API research notes →</a>
+    <div class="hero">
+      <div>
+        <span class="eyebrow-pill"><span class="pulse" aria-hidden="true"></span>Proof of concept · ABS SDMX 2.1 → RBA Economics</span>
+        <h1>Auditable ABS data,<span class="accent-line">built for central-bank rigour.</span></h1>
+        <p class="lede">
+          Bounded, versioned ingestion of Australian Bureau of Statistics indicators from the keyless ABS Data API (<code>https://data.api.abs.gov.au/rest/</code>) for Reserve Bank of Australia economists—resolving DSD-pinned codelists and writing CSV and Parquet outputs with immutable provenance manifests.
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary" href="branch-map.html">Branch map &amp; newcomer guide →</a>
+          <a class="btn" href="https://github.com/33Vito/ABSdataAPI">GitHub repository</a>
+          <a class="hero-link" href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md">ABS API notes</a>
+        </div>
+        <div class="stats-bar" aria-label="Phase 1 summary metrics">
+          <div class="stat"><span class="val">5</span><span class="lbl">Phase 1 dataflows</span></div>
+          <div class="stat"><span class="val">12</span><span class="lbl">Configured series</span></div>
+          <div class="stat"><span class="val">8</span><span class="lbl">Fail-closed invariants</span></div>
+          <div class="stat"><span class="val">0</span><span class="lbl">API keys required</span></div>
+        </div>
+      </div>
+
+      <aside class="inspector" aria-label="Illustrative contract preview">
+        <div class="inspector-bar">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span class="inspector-title">Contract preview · illustrative</span>
+        </div>
+        <div class="inspector-tabs" role="tablist" aria-label="Contract views">
+          <button type="button" class="active" data-tab="req" role="tab" aria-selected="true">SDMX Request</button>
+          <button type="button" data-tab="row" role="tab" aria-selected="false">Output Row</button>
+          <button type="button" data-tab="manifest" role="tab" aria-selected="false">Run Manifest</button>
+        </div>
+        <div class="inspector-body">
+          <div class="tab-pane active" data-pane="req">
+<pre class="code-block"><span class="tok-m">GET</span> https://data.api.abs.gov.au/rest/
+  data/<span class="tok-k">ABS,CPI,2.0.0</span>/1.10001.10.50.M
+  ?<span class="tok-v">startPeriod=2024-04</span>
+  &amp;<span class="tok-v">endPeriod=2026-10</span>
+  &amp;format=csv</pre>
+            <div class="pill-row">
+              <span class="mini-pill ok">Exact version pinned</span>
+              <span class="mini-pill">30s / 10 MB limits</span>
+              <span class="mini-pill warn">No updatedAfter</span>
+            </div>
+          </div>
+
+          <div class="tab-pane" data-pane="row">
+            <table class="kv-table">
+              <tbody>
+                <tr><td>agency_id</td><td>ABS</td></tr>
+                <tr><td>dataflow_id / version</td><td>CPI / 2.0.0</td></tr>
+                <tr><td>series_key</td><td>1.10001.10.50.M</td></tr>
+                <tr><td>time_period</td><td>2026-10</td></tr>
+                <tr><td>obs_value / obs_status</td><td>delivered string / (empty or m)</td></tr>
+                <tr><td>base_period_status</td><td>verified | quarantined | not_stated</td></tr>
+                <tr><td>paired labels</td><td>verbatim ABS *_label columns</td></tr>
+                <tr><td>run_id</td><td>resolves unambiguously to manifest</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="tab-pane" data-pane="manifest">
+<pre class="code-block">{
+  <span class="tok-k">"fetched_utc"</span>: <span class="tok-v">"&lt;UTC timestamp&gt;"</span>,
+  <span class="tok-k">"raw_sha256"</span>: <span class="tok-v">"&lt;response digest&gt;"</span>,
+  <span class="tok-k">"dsd_version"</span>: <span class="tok-v">"ABS:CPI(2.0.0)"</span>,
+  <span class="tok-k">"codelist_versions"</span>: <span class="tok-v">"DSD-pinned"</span>,
+  <span class="tok-k">"quarantine_gate"</span>: <span class="tok-v">"fail-closed"</span>,
+  <span class="tok-k">"licence"</span>: <span class="tok-v">"CC BY 4.0 (with exclusions)"</span>,
+  <span class="tok-k">"offline_rebuild_match"</span>: <span class="tok-v">true</span>
+}</pre>
+          </div>
+        </div>
+        <div class="inspector-foot">
+          Illustrative contract example from <code>AGENTS.md</code> &amp; <code>config/dataflows.yaml</code> — not live release data.
+        </div>
+      </aside>
     </div>
 
-    <div class="glance-grid" aria-label="Project status at a glance">
-      <div class="glance-card" style="--c: var(--docs)">
-        <span class="k">On main</span>
-        <p><strong>Research &amp; rules.</strong> ABS API probes, continuity &amp; reconciliation studies, central-bank design rationale, licence record, and <code>AGENTS.md</code> v0.1. No pipeline code merged to <code>main</code> yet.</p>
+    <div class="bento-status" aria-label="Project status at a glance">
+      <div class="status-tile">
+        <span class="status-tag"><span class="status-dot" style="--c: var(--accent)"></span>On main</span>
+        <p><strong>Research &amp; governance.</strong> Empirical ABS API notes, continuity &amp; parity studies, central-bank design report, licence record, and <code>AGENTS.md</code> v0.1. No pipeline code merged to <code>main</code> yet.</p>
       </div>
-      <div class="glance-card" style="--c: var(--ok)">
-        <span class="k">Built on branches</span>
-        <p><strong>Phase 1 pipeline.</strong> Implemented on <code>feat/phase1-pipeline</code> through <code>feat/data-dictionary</code>: 5 ABS dataflows, 12 series, structural checks, append-only revisions, manifests, and typed Parquet views.</p>
+      <div class="status-tile">
+        <span class="status-tag"><span class="status-dot" style="--c: var(--ok)"></span>Built on branches</span>
+        <p><strong>Phase 1 pipeline.</strong> Built across <code>feat/phase1-pipeline</code> → <code>feat/data-dictionary</code>: 5 ABS dataflows, 12 series, structural checks, append-only revisions, manifests, and typed Parquet views.</p>
       </div>
-      <div class="glance-card" style="--c: var(--spec)">
-        <span class="k">Planned (Phase 2)</span>
-        <p><strong>Multi-channel spec.</strong> Draft design on <code>spec/multi-channel-ingestion</code> adding ABS Excel workbooks as the reconciliation baseline, RBA table cross-checks, release calendar, and series mapping.</p>
+      <div class="status-tile">
+        <span class="status-tag"><span class="status-dot" style="--c: var(--spec)"></span>Planned · Phase 2</span>
+        <p><strong>Multi-channel spec.</strong> Draft design on <code>spec/multi-channel-ingestion</code> adding ABS Excel baselines, RBA table cross-checks, release calendar, and series mapping.</p>
       </div>
-      <div class="glance-card" style="--c: var(--res)">
-        <span class="k">Not yet observed</span>
-        <p><strong>Release-day run.</strong> Live behaviour across an actual ABS release embargo lift is untested. The next monthly CPI or Labour Force release is the first end-to-end check.</p>
+      <div class="status-tile">
+        <span class="status-tag"><span class="status-dot" style="--c: var(--res)"></span>Not yet observed</span>
+        <p><strong>Release-day run.</strong> Live behaviour across a real ABS release embargo lift is untested. The next monthly CPI or Labour Force release is the first real test.</p>
       </div>
     </div>
   </section>
 
   <section id="pipeline">
-    <h2>How the pipeline works</h2>
-    <p class="hint">
-      Phase 1 replaces ad-hoc workbook downloads with a bounded, versioned SDMX 2.1 pull. Structural mismatches, unexpected coverage gaps, unverified base periods, or unclassified reconciliation issues quarantine the run rather than publishing silent errors.
-    </p>
-    <div class="diagram">
-      <svg viewBox="0 0 960 218" role="img" aria-label="Six-stage ABSdataAPI ingestion pipeline from pinned config to published CSV, Parquet, and manifest">
-        <title>ABSdataAPI Phase 1 Ingestion Flow</title>
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" class="flow-head" />
-          </marker>
-          <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" class="flow-head ok" />
-          </marker>
-          <marker id="arr-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" class="flow-head warn" />
-          </marker>
-        </defs>
-
-        <!-- Stage 1 -->
-        <rect x="12" y="22" width="138" height="86" rx="8" class="stage-box" />
-        <text x="24" y="42" class="stage-num">1. PINNED CONFIG</text>
-        <text x="24" y="61" class="stage-title">Dataflows &amp; keys</text>
-        <text x="24" y="79" class="stage-sub">agency, id, version</text>
-        <text x="24" y="95" class="stage-sub">series &amp; bounds</text>
-        <path d="M 150 65 L 170 65" class="flow-line" marker-end="url(#arr)" />
-
-        <!-- Stage 2 -->
-        <rect x="172" y="22" width="138" height="86" rx="8" class="stage-box gate" />
-        <text x="184" y="42" class="stage-num">2. STRUCTURE GATE</text>
-        <text x="184" y="61" class="stage-title">DSD &amp; codelists</text>
-        <text x="184" y="79" class="stage-sub">alert newer version</text>
-        <text x="184" y="95" class="stage-sub">snapshot metadata</text>
-        <path d="M 310 65 L 330 65" class="flow-line" marker-end="url(#arr)" />
-
-        <!-- Stage 3 -->
-        <rect x="332" y="22" width="138" height="86" rx="8" class="stage-box" />
-        <text x="344" y="42" class="stage-num">3. BOUNDED FETCH</text>
-        <text x="344" y="61" class="stage-title">Sliced SDMX-CSV</text>
-        <text x="344" y="79" class="stage-sub">start/endPeriod</text>
-        <text x="344" y="95" class="stage-sub">raw + SHA-256</text>
-        <path d="M 470 65 L 490 65" class="flow-line" marker-end="url(#arr)" />
-
-        <!-- Stage 4 -->
-        <rect x="492" y="22" width="138" height="86" rx="8" class="stage-box gate" />
-        <text x="504" y="42" class="stage-num">4. CODELISTS &amp; BASE</text>
-        <text x="504" y="61" class="stage-title">Labels &amp; semantics</text>
-        <text x="504" y="79" class="stage-sub">DSD-pinned labels</text>
-        <text x="504" y="95" class="stage-sub">base_period_status</text>
-        <path d="M 630 65 L 650 65" class="flow-line" marker-end="url(#arr)" />
-
-        <!-- Stage 5 -->
-        <rect x="652" y="22" width="138" height="86" rx="8" class="stage-box gate" />
-        <text x="664" y="42" class="stage-num">5. QUALITY &amp; STORE</text>
-        <text x="664" y="61" class="stage-title">Checks &amp; revisions</text>
-        <text x="664" y="79" class="stage-sub">OBS_STATUS=m split</text>
-        <text x="664" y="95" class="stage-sub">append-only + rebase</text>
-        <path d="M 790 65 L 810 65" class="flow-line" marker-end="url(#arr)" />
-
-        <!-- Stage 6 -->
-        <rect x="812" y="22" width="136" height="86" rx="8" class="stage-box" />
-        <text x="824" y="42" class="stage-num">6. PUBLISH</text>
-        <text x="824" y="61" class="stage-title">Outputs &amp; manifest</text>
-        <text x="824" y="79" class="stage-sub">CSV, Parquet, typed</text>
-        <text x="824" y="95" class="stage-sub">hashes &amp; CC BY 4.0</text>
-
-        <!-- Quarantine lane -->
-        <path d="M 241 108 L 241 140 L 721 140" class="flow-line warn" />
-        <path d="M 561 108 L 561 140" class="flow-line warn" />
-        <path d="M 721 108 L 721 140 L 748 140" class="flow-line warn" marker-end="url(#arr-warn)" />
-        <text x="480" y="158" text-anchor="middle" class="lane-label warn">Quarantine gate: fail closed on structural, completeness, base-period, or unclassified parity defects</text>
-
-        <!-- Offline rebuild lane -->
-        <path d="M 401 108 L 401 184 L 880 184 L 880 112" class="flow-line dashed" marker-end="url(#arr-ok)" />
-        <text x="640" y="202" text-anchor="middle" class="lane-label ok">Deterministic offline rebuild from retained raw + metadata snapshots (matching content hash)</text>
-      </svg>
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Architecture</p>
+        <h2>How the Phase 1 pipeline works</h2>
+        <p class="section-sub">
+          Click any stage to inspect its checks and failure policy. Stages 02–05 enforce fail-closed quarantine so defective metadata or coverage gaps never publish silently.
+        </p>
+      </div>
     </div>
 
-    <div class="facts-grid">
-      <div class="fact-card">
-        <div class="label">
-          <span>Endpoint &amp; Auth</span>
+    <div class="stepper" role="tablist" aria-label="Pipeline stages">
+      <button type="button" class="stage-btn active" data-stage="0" role="tab" aria-selected="true">
+        <span class="stage-top"><span class="stage-idx">01</span><span class="stage-gate">Config</span></span>
+        <strong>Pinned Config</strong>
+        <span class="sub">config/dataflows.yaml</span>
+      </button>
+      <button type="button" class="stage-btn" data-stage="1" role="tab" aria-selected="false">
+        <span class="stage-top"><span class="stage-idx">02</span><span class="stage-gate q">Gate</span></span>
+        <strong>Structure Gate</strong>
+        <span class="sub">DSD &amp; codelist snapshots</span>
+      </button>
+      <button type="button" class="stage-btn" data-stage="2" role="tab" aria-selected="false">
+        <span class="stage-top"><span class="stage-idx">03</span><span class="stage-gate">Snapshot</span></span>
+        <strong>Bounded Fetch</strong>
+        <span class="sub">Sliced CSV + raw SHA-256</span>
+      </button>
+      <button type="button" class="stage-btn" data-stage="3" role="tab" aria-selected="false">
+        <span class="stage-top"><span class="stage-idx">04</span><span class="stage-gate q">Gate</span></span>
+        <strong>Codelists &amp; Base</strong>
+        <span class="sub">DSD-pinned labels &amp; base</span>
+      </button>
+      <button type="button" class="stage-btn" data-stage="4" role="tab" aria-selected="false">
+        <span class="stage-top"><span class="stage-idx">05</span><span class="stage-gate q">Gate</span></span>
+        <strong>Quality &amp; Store</strong>
+        <span class="sub">OBS_STATUS=m &amp; revisions</span>
+      </button>
+      <button type="button" class="stage-btn" data-stage="5" role="tab" aria-selected="false">
+        <span class="stage-top"><span class="stage-idx">06</span><span class="stage-gate">Output</span></span>
+        <strong>Publish + Manifest</strong>
+        <span class="sub">CSV, Parquet &amp; hashes</span>
+      </button>
+    </div>
+
+    <div id="stage-detail" class="stage-detail" aria-live="polite">
+      <div>
+        <h3 id="sd-title">01 · Pinned Config — config/dataflows.yaml</h3>
+        <p id="sd-desc">Loads agency, dataflow ID, exact version, series keys, period bounds, limits, and tolerances exclusively from config/. Every entry carries its research evidence locator and verified_on date.</p>
+      </div>
+      <div class="detail-meta">
+        <div><span class="k">Verification</span><span class="v" id="sd-check">Rejects missing evidence or verified_on</span></div>
+        <div><span class="k">On failure</span><span class="v" id="sd-policy">Fail fast before any network call</span></div>
+        <div><span class="k">Invariant</span><span class="v" id="sd-inv">Invariants 01 &amp; 02</span></div>
+      </div>
+    </div>
+
+    <div class="rails">
+      <div class="rail warn">
+        <strong>Quarantine gate (02–05)</strong>
+        <span>Incompatible metadata, unexplained missing rows, contradicted bases, or unclassified parity defects block publication.</span>
+      </div>
+      <div class="rail ok">
+        <strong>Offline rebuild (03 → 06)</strong>
+        <span>Every run can be rebuilt from its retained raw &amp; metadata snapshots with matching deterministic content hash.</span>
+      </div>
+    </div>
+
+    <div class="constraints-grid">
+      <div class="constraint-card">
+        <div class="constraint-head">
+          <strong>Keyless SDMX 2.1</strong>
           <span class="badge ok">Verified</span>
         </div>
-        <p>Keyless SDMX 2.1 REST service at <code>https://data.api.abs.gov.au/rest/</code>. No API key required; Indicator API keys are separate and not used in Phase 1.</p>
+        <p>Polls <code>https://data.api.abs.gov.au/rest/</code> with no authentication key. Indicator API keys are separate and unused in Phase 1.</p>
       </div>
-      <div class="fact-card">
-        <div class="label">
-          <span>Gateway Limits &amp; Querying</span>
+      <div class="constraint-card">
+        <div class="constraint-head">
+          <strong>30s timeout · 10 MB cap</strong>
           <span class="badge warn">Verified / Unreliable</span>
         </div>
-        <p>ABS documents a 30-second timeout and 10 MB response limit; hit slices split automatically. Never use <code>updatedAfter</code> (unreliable); community 1M-observation cap is unverified.</p>
+        <p>Slices split automatically on ABS gateway limits. Never uses <code>updatedAfter</code> (unreliable); community 1M-observation cap remains unverified.</p>
       </div>
-      <div class="fact-card">
-        <div class="label">
-          <span>Release Timing</span>
+      <div class="constraint-card">
+        <div class="constraint-head">
+          <strong>11:30am → 12:00pm+ ACT</strong>
           <span class="badge warn">Not guaranteed</span>
         </div>
-        <p>ABS website &amp; Indicator API release generally at 11:30am Canberra time. Data API arrival time varies and is undocumented; poll from 12:00pm Canberra time on release days.</p>
+        <p>ABS website &amp; Indicator API release generally at 11:30am Canberra time. Data API latency varies and is undocumented; poll from 12:00pm on release days.</p>
       </div>
     </div>
   </section>
 
   <section id="coverage">
-    <h2>Dataflow coverage</h2>
-    <p class="hint">
-      Phase 1 (built on <code>feat/phase1-pipeline</code> and <code>feat/data-dictionary</code>, not yet merged to <code>main</code>) pulls <strong>12 selected series across 5 verified ABS dataflows</strong>—a bounded proof-of-concept sample, not whole datasets.
-    </p>
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Configured scope</p>
+        <h2>Dataflow coverage</h2>
+        <p class="section-sub">
+          Built on <code>feat/phase1-pipeline</code> and <code>feat/data-dictionary</code> (not yet merged to <code>main</code>). Pulls <strong>12 selected series across 5 verified ABS dataflows</strong>—not whole datasets.
+        </p>
+      </div>
+      <div class="seg-pills js-only" role="tablist" aria-label="Filter dataflows by frequency">
+        <button type="button" class="active" data-freq="all" role="tab" aria-selected="true">All (5)</button>
+        <button type="button" data-freq="M" role="tab" aria-selected="false">Monthly (2)</button>
+        <button type="button" data-freq="Q" role="tab" aria-selected="false">Quarterly (3)</button>
+      </div>
+    </div>
+
     <div class="scroll">
-      <table>
+      <table class="cov" id="cov-table">
         <thead>
           <tr>
             <th>Config name</th>
             <th>ABS dataflow</th>
-            <th>Cat. no.</th>
+            <th>Cat.</th>
             <th>Freq</th>
             <th>Series</th>
-            <th>Configured scope &amp; period range</th>
+            <th>Configured scope</th>
+            <th>Period span (2008–2026)</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr data-freq="M">
             <td class="mono"><code>cpi-monthly</code></td>
             <td class="mono"><code>ABS:CPI</code> <code>2.0.0</code></td>
             <td class="num">6401.0</td>
             <td>Monthly</td>
             <td class="num">2</td>
-            <td>All groups Original &amp; Trimmed Mean Seasonally Adjusted (<code>2024-04</code> – <code>2026-10</code>)</td>
+            <td>All groups Original &amp; Trimmed Mean Seasonally Adjusted</td>
+            <td class="span-cell">
+              <div class="span-dates"><span>2024-04</span><span>2026-10</span></div>
+              <div class="span-track" title="2024-04 to 2026-10"><div class="span-fill" style="left: 85.5%; width: 13.6%;"></div></div>
+            </td>
           </tr>
-          <tr>
+          <tr data-freq="Q">
             <td class="mono"><code>cpi-quarterly</code></td>
             <td class="mono"><code>ABS:CPI_Q</code> <code>1.0.0</code></td>
             <td class="num">6401.0</td>
             <td>Quarterly</td>
             <td class="num">2</td>
-            <td>Dedicated quarterly feed (reinstated Apr 2026); Trimmed Mean SA &amp; All groups SA (<code>2011-Q3</code> – <code>2026-Q3</code>)</td>
+            <td>Dedicated quarterly feed (reinstated Apr 2026); Trimmed Mean SA &amp; All groups SA</td>
+            <td class="span-cell">
+              <div class="span-dates"><span>2011-Q3</span><span>2026-Q3</span></div>
+              <div class="span-track" title="2011-Q3 to 2026-Q3"><div class="span-fill" style="left: 18.4%; width: 80.3%;"></div></div>
+            </td>
           </tr>
-          <tr>
+          <tr data-freq="M">
             <td class="mono"><code>lf-monthly</code></td>
             <td class="mono"><code>ABS:LF</code> <code>1.0.0</code></td>
             <td class="num">6202.0</td>
             <td>Monthly</td>
             <td class="num">3</td>
-            <td>Unemployment rate (SA &amp; Original) and Employed persons SA (<code>2024-11</code> – <code>2026-10</code>)</td>
+            <td>Unemployment rate (SA &amp; Original) and Employed persons SA</td>
+            <td class="span-cell">
+              <div class="span-dates"><span>2024-11</span><span>2026-10</span></div>
+              <div class="span-track" title="2024-11 to 2026-10"><div class="span-fill" style="left: 88.6%; width: 10.5%;"></div></div>
+            </td>
           </tr>
-          <tr>
+          <tr data-freq="Q">
             <td class="mono"><code>ana-agg-quarterly</code></td>
             <td class="mono"><code>ABS:ANA_AGG</code> <code>1.0.0</code></td>
             <td class="num">5206.0</td>
             <td>Quarterly</td>
             <td class="num">3</td>
-            <td>GDP Chain Volume (SA &amp; Original) &amp; Current Prices Original companion for CVM base check (<code>2024-Q3</code> – <code>2026-Q3</code>)</td>
+            <td>GDP Chain Volume (SA &amp; Original) &amp; Current Prices Original companion</td>
+            <td class="span-cell">
+              <div class="span-dates"><span>2024-Q3</span><span>2026-Q3</span></div>
+              <div class="span-track" title="2024-Q3 to 2026-Q3"><div class="span-fill" style="left: 86.8%; width: 11.8%;"></div></div>
+            </td>
           </tr>
-          <tr>
+          <tr data-freq="Q">
             <td class="mono"><code>wpi-quarterly</code></td>
             <td class="mono"><code>ABS:WPI</code> <code>1.2.0</code></td>
             <td class="num">6345.0</td>
             <td>Quarterly</td>
             <td class="num">2</td>
-            <td>Total hourly rates of pay excluding bonuses, Original &amp; SA (<code>2008-Q3</code> – <code>2026-Q3</code>)</td>
+            <td>Total hourly rates of pay excluding bonuses, Original &amp; SA</td>
+            <td class="span-cell">
+              <div class="span-dates"><span>2008-Q3</span><span>2026-Q3</span></div>
+              <div class="span-track" title="2008-Q3 to 2026-Q3"><div class="span-fill" style="left: 2.6%; width: 96.1%;"></div></div>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div class="callout">
-      <p>
-        <strong>Verified expansion &amp; ceased flows:</strong> Five additional dataflows are verified in <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md#5-rba-core-data-coverage--tested-vs-candidate-dataflows">abs-api-research.md §5</a> (<code>ITGS 1.2.0</code>, <code>BOP 1.0.0</code>, <code>QBIS 1.0.0</code>, <code>CAPEX 1.0.0</code>, <code>LABOUR_ACCT_Q 1.1</code>). Ceased flows (<code>CPI_M 1.2.0</code>, <code>RT 1.0.0</code>) are tracked in lineage and never spliced across versions or successor flows.
-      </p>
-      <p>
-        See the <a href="branch-map.html#coverage">dataflow coverage section</a> of the branch map for exact series keys and per-flow capabilities, or <a href="branch-map.html#setup">Getting started</a> for local CLI commands.
-      </p>
+
+    <div class="cov-foot">
+      <div class="chip-row">
+        <span class="lbl">Verified expansion (<a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md#5-rba-core-data-coverage--tested-vs-candidate-dataflows">§5</a>):</span>
+        <span class="chip">ITGS 1.2.0</span>
+        <span class="chip">BOP 1.0.0</span>
+        <span class="chip">QBIS 1.0.0</span>
+        <span class="chip">CAPEX 1.0.0</span>
+        <span class="chip">LABOUR_ACCT_Q 1.1</span>
+      </div>
+      <div class="chip-row">
+        <span class="lbl">Ceased (lineage only, never spliced):</span>
+        <span class="chip ceased">CPI_M 1.2.0</span>
+        <span class="chip ceased">RT 1.0.0</span>
+        <span>· Full series keys &amp; CLI setup in <a href="branch-map.html#coverage">Branch map coverage</a> and <a href="branch-map.html#setup">Getting started</a>.</span>
+      </div>
     </div>
   </section>
 
   <section id="invariants">
-    <h2>Ingestion invariants</h2>
-    <p class="hint">
-      Eight non-negotiable engineering rules defined in <code>AGENTS.md</code> that hold from the first line of pipeline code, each backed by automated checks.
-    </p>
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Engineering contract</p>
+        <h2>Eight ingestion invariants</h2>
+        <p class="section-sub">
+          Non-negotiable rules enforced from the first line of pipeline code in <code>AGENTS.md</code>, each backed by automated checks.
+        </p>
+      </div>
+    </div>
+
     <div class="inv-grid">
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">01</span><strong>Source to config</strong></div>
-        <p>Only dataflows listed as verified in the research notes enter <code>config/</code>, each with an evidence locator, <code>verified_on</code> date, DSD key-arity check, and bounded data probe.</p>
+        <span class="inv-num">01</span>
+        <div>
+          <strong>Source to config</strong>
+          <p>Only dataflows verified in the research notes enter <code>config/</code>, each with an evidence locator, <code>verified_on</code> date, DSD key-arity validation, and bounded data probe.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">02</span><strong>Config, not code</strong></div>
-        <p>Dataflow IDs, versions, series keys, period bounds, request limits, tolerances, canaries, and lineage live in <code>config/</code>—never hardcoded as literals in <code>src/</code>.</p>
+        <span class="inv-num">02</span>
+        <div>
+          <strong>Config, not code</strong>
+          <p>Dataflow IDs, versions, series keys, period bounds, gateway limits, tolerances, canaries, and lineage live in <code>config/</code>—never hardcoded as literals in <code>src/</code>.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">03</span><strong>Structural checks</strong></div>
-        <p>Available versions, DSD, and codelist snapshots are checked before every pull. Newer available versions raise an alert without switching; incompatible in-place changes quarantine.</p>
+        <span class="inv-num">03</span>
+        <div>
+          <strong>Structural checks</strong>
+          <p>Available versions, DSD, and codelist snapshots are verified before fetch. Newer available versions raise an alert without switching; incompatible in-place changes quarantine.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">04</span><strong>Bounded, versioned fetch</strong></div>
-        <p>Every request specifies agency, dataflow ID, exact version, <code>startPeriod</code>, and <code>endPeriod</code>. Raw responses are retained alongside the request, UTC fetch time, and SHA-256.</p>
+        <span class="inv-num">04</span>
+        <div>
+          <strong>Bounded, versioned fetch</strong>
+          <p>Every request pins agency, ID, exact version, <code>startPeriod</code>, and <code>endPeriod</code>. Raw responses are stored with exact request, UTC fetch time, and SHA-256 digest.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">05</span><strong>DSD-pinned codelists</strong></div>
-        <p>Codes are canonical join and diff keys; verbatim ABS labels resolve strictly by <code>(codelist_id, codelist_version)</code> referenced by the pinned DSD, never "latest".</p>
+        <span class="inv-num">05</span>
+        <div>
+          <strong>DSD-pinned codelists</strong>
+          <p>Codes are canonical join and diff keys; verbatim ABS labels resolve strictly by <code>(codelist_id, codelist_version)</code> referenced by the pinned DSD, never "latest".</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">06</span><strong>Completeness gating</strong></div>
-        <p>Populated and explicitly missing (<code>OBS_STATUS=m</code>) rows are counted separately and never turned into zero. Unexplained missing observations, duplicates, or wrong-period rows block publication.</p>
+        <span class="inv-num">06</span>
+        <div>
+          <strong>Completeness gating</strong>
+          <p>Populated and explicitly missing (<code>OBS_STATUS=m</code>) rows are counted separately and never turned into zero. Unexplained gaps, duplicates, or wrong-period rows block publication.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">07</span><strong>Append-only revisions &amp; lineage</strong></div>
-        <p>Series identity is <code>(agency, id, version, series_key)</code>. Revisions append with fetch timestamps without overwriting; bulk shifts flag in-place rebases; versions are never spliced.</p>
+        <span class="inv-num">07</span>
+        <div>
+          <strong>Append-only revisions &amp; lineage</strong>
+          <p>Series identity is <code>(agency, id, version, series_key)</code>. Revisions append without overwriting; bulk shifts flag in-place rebases; versions and flows are never spliced.</p>
+        </div>
       </div>
       <div class="inv-card">
-        <div class="inv-head"><span class="inv-num">08</span><strong>Classified reconciliation</strong></div>
-        <p>Parity against published ABS workbooks and RBA tables compares aligned periods, units, and bases using documented rules. Any unclassified comparability problem blocks publication.</p>
+        <span class="inv-num">08</span>
+        <div>
+          <strong>Classified reconciliation</strong>
+          <p>Parity against published ABS workbooks and RBA tables compares aligned periods, units, and bases. Any unclassified comparability defect blocks publication.</p>
+        </div>
       </div>
     </div>
     <p class="section-foot">
-      Full output contract, provenance manifest schema, and delivery rules: <a href="https://github.com/33Vito/ABSdataAPI/blob/main/AGENTS.md">AGENTS.md on GitHub</a>.
+      Output schema, manifest requirements, and delivery rules: <a href="https://github.com/33Vito/ABSdataAPI/blob/main/AGENTS.md">AGENTS.md on GitHub →</a>
     </p>
   </section>
 
   <section id="research">
-    <h2>Guides &amp; research library</h2>
-    <p class="hint">
-      All empirical evidence, central-bank case studies, licence records, and project governance live on <code>main</code>. Research notes open in GitHub's Markdown viewer.
-    </p>
+    <div class="section-head">
+      <div>
+        <p class="section-eyebrow">Documentation</p>
+        <h2>Guides &amp; research library</h2>
+        <p class="section-sub">
+          All empirical evidence, central-bank case studies, licence records, and governance live on <code>main</code>. Markdown notes open in GitHub's formatted viewer.
+        </p>
+      </div>
+    </div>
 
-    <div class="lib-tools" role="region" aria-label="Filter library">
-      <div class="filter-tabs" role="tablist" aria-label="Document categories">
+    <div class="lib-tools js-only" role="region" aria-label="Filter library">
+      <div class="seg-pills filter-tabs" role="tablist" aria-label="Document categories">
         <button type="button" class="active" data-cat="all" role="tab" aria-selected="true">All (14)</button>
         <button type="button" data-cat="guides" role="tab" aria-selected="false">Guides (3)</button>
         <button type="button" data-cat="api" role="tab" aria-selected="false">ABS Data API (5)</button>
         <button type="button" data-cat="banks" role="tab" aria-selected="false">Central Banks (6)</button>
       </div>
-      <input type="search" id="lib-search" class="lib-search" placeholder="Filter guides and research…" aria-label="Filter guides and research">
+      <div class="lib-search-wrap">
+        <span id="lib-count" class="lib-count">14 of 14</span>
+        <input type="search" id="lib-search" class="lib-search" placeholder="Filter guides and research…" aria-label="Filter guides and research">
+      </div>
     </div>
 
     <div class="lib-group" data-group="guides">
@@ -686,15 +1355,23 @@
         <li>
           <a href="branch-map.html">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--accent)">Guide</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Branch map and newcomer guide</strong>
               <span class="desc">Interactive branch tree, diff summaries, module flow, configured series keys, quick-start commands, open questions, and glossary.</span>
             </div>
-            <span class="meta">docs/branch-map.html · interactive page</span>
+            <span class="meta">docs/branch-map.html</span>
           </a>
         </li>
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/README.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--accent)">Governance</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>README: layout, naming &amp; evidence rules</strong>
               <span class="desc">Human entry point: verified API facts summary, release-window polling guidance, planned Python layout, and naming rules.</span>
             </div>
@@ -704,6 +1381,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/AGENTS.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--accent)">Governance</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>AGENTS.md: invariants &amp; output contract</strong>
               <span class="desc">Engineering invariants, provenance manifest requirements, role routing, branch conventions, and definition of done.</span>
             </div>
@@ -719,6 +1400,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-api-research.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--ok)">ABS API</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>ABS API research notes</strong>
               <span class="desc">Live-tested SDMX 2.1 endpoints, verified vs candidate dataflows (§5), release timing (§6), known pitfalls (§8), and Phase 1 architecture (§9).</span>
             </div>
@@ -728,6 +1413,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-series-continuity.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--ok)">Continuity</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Series continuity across metadata changes</strong>
               <span class="desc">Dataflow versions, codelist versions, reference base exceptions (including the 2025 CPI transition), and ceased or frozen series lineage.</span>
             </div>
@@ -737,6 +1426,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/published-table-reconciliation.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--ok)">Parity</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Reconciling with published ABS &amp; RBA tables</strong>
               <span class="desc">Parity checks against ABS Excel workbooks and RBA tables, rounding rules, missing-value handling, and the §6 decision taxonomy.</span>
             </div>
@@ -746,6 +1439,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/reconciliation-status.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--ok)">Register</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Reconciliation status register</strong>
               <span class="desc">Claim disposition register tracing how superseding findings from specialist notes were reconciled and which probes remain unresolved.</span>
             </div>
@@ -755,6 +1452,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-data-licence.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--ok)">Licence</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>ABS data licence and attribution</strong>
               <span class="desc">CC BY 4.0 website licence terms, excluded materials, citation format, and modification-notice requirements for distributed outputs.</span>
             </div>
@@ -770,8 +1471,12 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/report.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--spec)">Synthesis</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>How central banks build statistical pipelines</strong>
-              <span class="desc">Cross-jurisdiction synthesis explaining why central banks pair automated API pulls with hybrid controls and auditable provenance.</span>
+              <span class="desc">Cross-jurisdiction report explaining why central banks pair automated API pulls with hybrid controls and auditable provenance.</span>
             </div>
             <span class="meta">docs/research/central-bank-ingestion/report.md</span>
           </a>
@@ -779,6 +1484,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/australia-rba.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--res)">Australia</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Australia: RBA and ABS</strong>
               <span class="desc">Source note on ABS pre-release embargo arrangements, RBA table dissemination, and domestic statistical plumbing.</span>
             </div>
@@ -788,6 +1497,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/united-states-fed.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--res)">United States</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>United States: Federal Reserve</strong>
               <span class="desc">Source note covering BEA, BLS, Census, FAME, Haver Analytics, and FRED ingestion patterns.</span>
             </div>
@@ -797,6 +1510,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/germany-bundesbank.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--res)">Germany</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Germany: Deutsche Bundesbank</strong>
               <span class="desc">Source note covering Destatis, Eurostat, and Eurosystem SDMX statistical infrastructure.</span>
             </div>
@@ -806,6 +1523,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/south-korea-bok.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--res)">South Korea</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>South Korea: Bank of Korea</strong>
               <span class="desc">Source note covering BoK statistical compilation, ECOS architecture, and inter-agency data arrangements.</span>
             </div>
@@ -815,6 +1536,10 @@
         <li>
           <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/central-bank-ingestion/notes/global-standards-and-methods.md">
             <div>
+              <div class="card-head">
+                <span class="card-cat" style="--cat-c: var(--res)">Global</span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+              </div>
               <strong>Global standards and methods</strong>
               <span class="desc">Source note synthesising SDMX, BIS/IFC surveys, technical architectures, and industry benchmarks (including Bank of England).</span>
             </div>
@@ -827,15 +1552,20 @@
   </section>
 
   <footer>
-    <p>Research notes open in GitHub's Markdown viewer. This site is published from <code>docs/</code> on the <code>main</code> branch.</p>
-    <p>
-      ABS website material is provided under CC BY 4.0 with exclusions (logos, trademarks, microdata, third-party content); product-level rights are checked per dataset. See <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-data-licence.md">ABS data licence and attribution</a>.
-    </p>
-    <div class="footer-links">
-      <a href="branch-map.html">Branch map &amp; newcomer guide</a>
-      <a href="https://github.com/33Vito/ABSdataAPI">GitHub repository</a>
-      <a href="#overview">Back to top</a>
+    <div>
+      <p>Research notes open in GitHub's Markdown viewer. This site is published from <code>docs/</code> on the <code>main</code> branch.</p>
+      <p>
+        ABS website material is provided under CC BY 4.0 with exclusions (logos, trademarks, microdata, third-party content); product-level rights are checked per dataset. See <a href="https://github.com/33Vito/ABSdataAPI/blob/main/docs/research/abs-data-licence.md">ABS data licence and attribution</a>.
+      </p>
     </div>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="branch-map.html">Branch map</a>
+      <a href="branch-map.html#coverage">Dataflow coverage</a>
+      <a href="branch-map.html#setup">Getting started</a>
+      <a href="https://github.com/33Vito/ABSdataAPI">GitHub repository</a>
+      <a href="https://github.com/33Vito/ABSdataAPI/blob/main/AGENTS.md">AGENTS.md</a>
+      <a href="#overview">Back to top</a>
+    </nav>
   </footer>
 </main>
 
@@ -871,18 +1601,120 @@
           navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
         }
       });
-    }, { rootMargin: '-20% 0px -65% 0px' });
+    }, { rootMargin: '-18% 0px -65% 0px' });
     navLinks.forEach(a => {
       const target = document.querySelector(a.getAttribute('href'));
       if (target) io.observe(target);
     });
   }
 
+  // Hero Contract Preview tabs.
+  const tabBtns = [...document.querySelectorAll('.inspector-tabs button')];
+  const panes = [...document.querySelectorAll('.inspector-body .tab-pane')];
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.tab;
+      tabBtns.forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      panes.forEach(p => p.classList.toggle('active', p.dataset.pane === id));
+    });
+  });
+
+  // Interactive 6-stage Pipeline Stepper.
+  const STAGES = [
+    {
+      title: '01 · Pinned Config — config/dataflows.yaml',
+      desc: 'Loads agency, dataflow ID, exact version, series keys, period bounds, limits, and tolerances exclusively from config/. Every entry carries its research evidence locator and verified_on date.',
+      check: 'Rejects missing evidence or verified_on',
+      policy: 'Fail fast before any network call',
+      inv: 'Invariants 01 & 02'
+    },
+    {
+      title: '02 · Structure Gate — Versions, DSD & Codelist Snapshots',
+      desc: 'Compares available dataflow versions and status markers, plus the selected version\'s DSD and referenced codelist snapshots, before requesting observations.',
+      check: 'DSD & referenced codelist match pinned state',
+      policy: 'Alert newer version; Quarantine incompatible change',
+      inv: 'Invariant 03'
+    },
+    {
+      title: '03 · Bounded Fetch — Sliced SDMX-CSV + Raw Snapshot',
+      desc: 'Requests exact agency, ID, version, startPeriod, and endPeriod (never updatedAfter). Retains every raw response alongside exact request, UTC fetch time, and SHA-256 digest.',
+      check: 'Exact bounds + gateway limit guard (30s / 10 MB)',
+      policy: 'Split slice automatically on limit hit',
+      inv: 'Invariant 04'
+    },
+    {
+      title: '04 · Codelists & Base — Verbatim Labels & Base Semantics',
+      desc: 'Keeps codes as join/diff keys and resolves *_label columns strictly by (codelist_id, codelist_version). Records base_period_status as verified, quarantined, or not_stated—never invented.',
+      check: 'Versioned codelist lookup + base check',
+      policy: 'Quarantine contradicted base period',
+      inv: 'Invariant 05 & Output Contract'
+    },
+    {
+      title: '05 · Quality & Store — Completeness & Append-Only Revisions',
+      desc: 'Counts populated and explicitly missing (OBS_STATUS=m) rows separately. Appends revisions within (agency, id, version, series_key) without overwriting and flags in-place bulk shifts as rebases.',
+      check: 'Transport, bounds, duplicates & coverage basis',
+      policy: 'Quarantine unexplained coverage defects',
+      inv: 'Invariants 06 & 07'
+    },
+    {
+      title: '06 · Publish + Manifest — CSV, Parquet & Reproducible Provenance',
+      desc: 'Writes CSV, Parquet, and typed Parquet views linked by run_id to an immutable manifest recording requests, snapshot hashes, DSD/codelist versions, CC BY 4.0 notices, and producing commit.',
+      check: 'Deterministic offline rebuild equals content hash',
+      policy: 'Only publish runs passing all gates',
+      inv: 'Invariant 08 & Delivery Rules'
+    }
+  ];
+  const stageBtns = [...document.querySelectorAll('.stepper .stage-btn')];
+  const sdTitle = document.getElementById('sd-title');
+  const sdDesc = document.getElementById('sd-desc');
+  const sdCheck = document.getElementById('sd-check');
+  const sdPolicy = document.getElementById('sd-policy');
+  const sdInv = document.getElementById('sd-inv');
+
+  function selectStage(idx) {
+    const s = STAGES[idx];
+    if (!s) return;
+    stageBtns.forEach((b, i) => {
+      const on = i === idx;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    sdTitle.textContent = s.title;
+    sdDesc.textContent = s.desc;
+    sdCheck.textContent = s.check;
+    sdPolicy.textContent = s.policy;
+    sdInv.textContent = s.inv;
+  }
+  stageBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => selectStage(idx));
+  });
+
+  // Coverage frequency filter pills.
+  const freqBtns = [...document.querySelectorAll('[data-freq]')].filter(el => el.tagName === 'BUTTON');
+  const covRows = [...document.querySelectorAll('#cov-table tbody tr')];
+  freqBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.freq;
+      freqBtns.forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      covRows.forEach(tr => tr.classList.toggle('hide', f !== 'all' && tr.dataset.freq !== f));
+    });
+  });
+
   // Library category tabs + search filter.
-  const tabs = [...document.querySelectorAll('.filter-tabs button')];
+  const libTabs = [...document.querySelectorAll('.filter-tabs button')];
   const groups = [...document.querySelectorAll('.lib-group')];
   const searchInput = document.getElementById('lib-search');
   const emptyNote = document.getElementById('lib-empty');
+  const countEl = document.getElementById('lib-count');
+  const totalItems = document.querySelectorAll('.lib-group ul.cards li').length;
   let activeCat = 'all';
 
   function applyLibraryFilter() {
@@ -901,13 +1733,14 @@
       group.classList.toggle('hide', groupVisible === 0);
       totalVisible += groupVisible;
     });
+    countEl.textContent = `${totalVisible} of ${totalItems}`;
     emptyNote.classList.toggle('show', totalVisible === 0);
   }
 
-  tabs.forEach(tab => {
+  libTabs.forEach(tab => {
     tab.addEventListener('click', () => {
       activeCat = tab.dataset.cat;
-      tabs.forEach(t => {
+      libTabs.forEach(t => {
         const on = t === tab;
         t.classList.toggle('active', on);
         t.setAttribute('aria-selected', String(on));
