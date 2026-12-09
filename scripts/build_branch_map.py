@@ -555,7 +555,8 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     kids = [x["b"] for x in facts_by_id.values() if x["pid"] == b.id]
     link = lambda bid: f'<a href="#{bid}" data-go="{bid}">{E(facts_by_id[bid]["b"].name)}</a>'  # noqa: E731
     tags = f'<span class="tag">{f["date"]}</span><span class="tag">{KIND_LABEL[b.kind]}</span>'
-    tags += f'<span class="tag {"warn" if f["status_kind"] == "local" else ""}">{E(f["status"])}</span>'
+    if b.id != "main":
+        tags += f'<span class="tag {"warn" if f["status_kind"] == "local" else ""}">{E(f["status"])}</span>'
     done = "".join(f"<li>{x}</li>" for x in b.done)
     nxt = "".join(f"<li>{x}</li>" for x in b.next)
     moved = ' <span class="tag warn">listed parent not found</span>' if f["reparented"] else ""
@@ -719,7 +720,8 @@ def build() -> str:
     extra = unmapped_branches()
     main_tip = git("rev-parse", "--short", required_ref("main"))
     today = dt.date.today().isoformat()
-    local = [f["b"].name for f in facts if f["status_kind"] == "local"]
+    # main is left out: the page is always built before its own commit is pushed.
+    local = [f["b"].name for f in facts if f["status_kind"] == "local" and f["b"].id != "main"]
 
     watch = list(WATCH)
     if local:
@@ -737,11 +739,12 @@ def build() -> str:
             watch.insert(0, f"<strong><code>{E(b.name)}</code> is {f['behind_parent']} commit(s) behind its "
                          f"parent <code>{E(f['parent_name'])}</code>.</strong> Merge or rebase it before "
                          "merging it into main.")
-    roots = [f for f in facts if f["pid"] == "main"]
-    new_on_main = max((f["behind_parent"] for f in roots), default=0)
+    main_ref = required_ref("main")
+    open_refs = [ref(f["b"].name) for f in facts if f["pid"] and not f["merged"]]
+    new_on_main = max((count(f"{r}..{main_ref}") for r in open_refs), default=0)
     if new_on_main:
-        watch.append(f"<strong><code>main</code> has {new_on_main} commit(s) the branches do not have</strong> "
-                     "(documentation added after the branches were made, such as this page). Check <code>README.md</code> "
+        watch.append(f"<strong><code>main</code> has {new_on_main} commit(s) the unmerged branches do not have</strong> "
+                     "(merges and documentation added after the branches were made, such as this page). Check <code>README.md</code> "
                      "for conflicts when merging, because both sides edit it.")
 
     gs = "".join(
