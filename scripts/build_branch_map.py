@@ -54,7 +54,7 @@ class Branch:
 BRANCHES: list[Branch] = [
     Branch(
         "main", "main", None, "main",
-        "The research that started the project, plus this page. There is no pipeline code here yet.",
+        "The research that started the project, the v0.1 agent rules and this page. There is no pipeline code here yet.",
         [
             "ABS API implementation evidence: <code>docs/research/abs-api-research.md</code> "
             "(verified dataflows and the Phase 1 architecture).",
@@ -65,15 +65,18 @@ BRANCHES: list[Branch] = [
     ),
     Branch(
         "docs", "docs/agents-md-v0.1", "main", "docs",
-        "The base rules for coding agents. Every other branch builds on this one.",
+        "The base rules for coding agents. Every other branch builds on this one. "
+        "Merged into <code>main</code> on 2026-12-09.",
         [
             "Rewrote <code>AGENTS.md</code> as the v0.1 agent instructions: ingestion invariants, "
             "output contract, roles and routing.",
             "Reconciled the ABS evidence and recorded the licence conditions.",
             "Pointed the release-timing rule at its research note. <code>CLAUDE.md</code> now links "
             "to the research notes.",
+            "Added research notes on the ABS data licence and on reconciliation status.",
         ],
-        ["Ready to merge first: everything else depends on it."],
+        ["Merged. New rules go into <code>AGENTS.md</code> on <code>main</code>. Keep the branch until the "
+         "branches built on it are merged."],
     ),
     Branch(
         "readrba", "research/readrba-review", "docs", "res",
@@ -83,7 +86,7 @@ BRANCHES: list[Branch] = [
             "<code>docs/research/readrba-ingestion-review.md</code>, plus a commit fixing three "
             "accuracy statements in it.",
         ],
-        ["Can be merged any time after <code>docs/agents-md-v0.1</code>."],
+        ["Can be merged into <code>main</code> any time: its parent is merged."],
     ),
     Branch(
         "phase1", "feat/phase1-pipeline", "docs", "feat",
@@ -275,8 +278,8 @@ WATCH = [
 ]
 
 MERGE_ORDER = [
-    "<code>docs/agents-md-v0.1</code>",
-    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> can be merged at any point after step 1.",
+    "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
+    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> can be merged at any time now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
     "<code>feat/data-dictionary</code>",
@@ -379,6 +382,10 @@ def branch_facts() -> list[dict]:
         date = git("log", "-1", "--format=%ad", "--date=short", r)
         f = {"b": b, "tip": tip, "date": date, "local": exists(f"refs/heads/{b.name}")}
         f["status"], f["status_kind"] = push_status(b.name)
+        f["merged"] = b.name != "main" and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", r, main_ref], cwd=REPO).returncode == 0
+        if f["merged"]:
+            f["status"] = "merged into main" + ("" if f["status_kind"] == "ok" else f", {f['status']}")
         # A missing parent is skipped: hang the branch on its nearest available ancestor.
         pid = b.parent
         while pid and pid not in avail:
