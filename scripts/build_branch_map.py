@@ -182,47 +182,19 @@ BRANCHES: list[Branch] = [
     Branch(
         "guide", "docs/branch-map-guide", "main", "docs",
         "Integration branch for changes to this page and <code>scripts/build_branch_map.py</code>. "
-        "Initial newcomer rewrite was merged into <code>main</code> on 2026-12-09 (<code>d955193</code>); "
-        "now carries follow-up branch-map work merged back from child branches.",
+        "Merged into <code>main</code> on 2026-12-09 (<code>d955193</code> and <code>3ae0167</code>).",
         [
             "Purpose and status-at-a-glance at the top; the 12 configured series with date ranges; "
             "what a run prints and where its files land; terms explained at first use.",
             "Separates \"eligible to merge\" from \"approved\", and records the exception that routine "
             "branch-map updates are committed directly on <code>main</code>.",
-            "Fast-forwarded with <code>main</code> (including <code>docs/agents-md-branch-map-wording</code>) "
-            "and merged <code>docs/branch-map-diff-summary</code> (<code>a2d78da</code>).",
+            "Adds per-branch diff summaries (vs parent and vs <code>main</code>), GitHub compare and "
+            "commit links, a top-right dark/light theme toggle, and merged-into-parent support.",
+            "Follow-up branches <code>docs/agents-md-branch-map-wording</code> and "
+            "<code>docs/branch-map-diff-summary</code> were merged and deleted (visible under "
+            "<em>Show sub-branches</em>).",
         ],
-        ["Awaiting Tony's yes to merge into <code>main</code>."],
-    ),
-    Branch(
-        "bmrules", "docs/agents-md-branch-map-wording", "guide", "docs",
-        "Tighter wording of the two branch-map rules in <code>AGENTS.md</code>, fact-checked against this "
-        "script in three rounds. Merged into <code>main</code> on 2026-12-09 (<code>60cc193</code>) and "
-        "included in <code>docs/branch-map-guide</code>.",
-        [
-            "Branch-map updates run in the worktree that has <code>main</code> checked out, after "
-            "<code>git fetch --all --prune</code> and <code>git pull --ff-only</code>; a stale local "
-            "<code>CONTENT_REF</code> or <code>SPEC_REF</code> is fast-forwarded and the page rebuilt.",
-            "Defines which updates are routine on <code>main</code> (branch events with their "
-            "<code>MERGE_ORDER</code>, <code>WATCH</code> and <code>TIMELINE</code> entries, ref changes, "
-            "output-neutral crash fixes) and which need a branch and Tony's yes.",
-        ],
-        ["Merged. Keep the branch as a record of the wording review."],
-    ),
-    Branch(
-        "bmdiff", "docs/branch-map-diff-summary", "guide", "docs",
-        "Adds branch diff summaries (vs <code>main</code> and vs parent), GitHub compare links, and a "
-        "dark/light theme toggle to this page.",
-        [
-            "Computes per-file diff stats (<code>--numstat</code> and <code>--name-status</code> with "
-            "<code>-M -z</code>) in <code>scripts/build_branch_map.py</code>.",
-            "Adds <code>Diff vs parent</code> and <code>Diff vs main</code> columns with GitHub compare "
-            "links to the summary table, collapsible changed-file lists to each branch card, and a "
-            "top-right dark/light theme toggle.",
-            "Merged into <code>docs/branch-map-guide</code> (<code>a2d78da</code>).",
-        ],
-        ["Merged into <code>docs/branch-map-guide</code>; lands in <code>main</code> when "
-         "<code>docs/branch-map-guide</code> is merged."],
+        ["Merged. The branch and its Orca worktree are kept on purpose for future branch-map work; do not delete."],
     ),
 ]
 
@@ -308,6 +280,7 @@ TIMELINE = [
     ("1be79ec", "Typed view published", "The typed Parquet view becomes a pipeline output."),
     ("1149fff", "Agent rules merged into main", "docs/agents-md-v0.1 merged; main now carries the v0.1 AGENTS.md. The first merge into main."),
     ("60cc193", "Branch-map rules tightened", "docs/agents-md-branch-map-wording merged; AGENTS.md now says where and how to update this page and what is routine on main."),
+    ("3ae0167", "Branch map diff summaries and theme toggle merged", "docs/branch-map-guide merged into main with diff summaries, GitHub compare links, dark/light toggle, and its child branches folded in as sub-branches."),
 ]
 
 DECISIONS = [
@@ -361,7 +334,7 @@ WATCH = [
 
 MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
-    "<code>docs/agents-md-branch-map-wording</code> (done, 2026-12-09; a rules side branch outside the chain)",
+    "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/agents-md-branch-map-wording</code> and <code>docs/branch-map-diff-summary</code> as merged sub-branches)",
     "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
