@@ -195,6 +195,19 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged. The branch and its Orca worktree are kept on purpose for future branch-map work; do not delete."],
     ),
+    Branch(
+        "newcomer", "fix/newcomer-docs", "main", "docs",
+        "Fixes from the newcomer review of this page, <code>README.md</code> and <code>AGENTS.md</code>. "
+        "Merged into <code>main</code> on 2026-12-10.",
+        [
+            "Sub-branches: a merge on <code>main</code>'s own first-parent line is no longer shown as a "
+            "sub-branch of another branch.",
+            "<code>AGENTS.md</code> output contract adds <code>declared_only</code> to "
+            "<code>base_period_status</code>, matching <code>feat/data-dictionary</code>.",
+            "The dictionary-checks decision now says ingestion checks still quarantine the run.",
+        ],
+        ["Merged. Keep the branch as a record of the review fixes."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
@@ -280,6 +293,7 @@ TIMELINE = [
     ("1149fff", "Agent rules merged into main", "docs/agents-md-v0.1 merged; main now carries the v0.1 AGENTS.md. The first merge into main."),
     ("60cc193", "Branch-map rules tightened", "docs/agents-md-branch-map-wording merged; AGENTS.md now says where and how to update this page and what is routine on main."),
     ("3ae0167", "Branch map diff summaries and theme toggle merged", "docs/branch-map-guide merged into main with diff summaries, GitHub compare links, dark/light toggle, and its child branches folded in as sub-branches."),
+    ("74fe9d4", "Newcomer review fixes merged", "fix/newcomer-docs merged: sub-branch attribution fixed, declared_only base status, dictionary checks report only."),
 ]
 
 DECISIONS = [
@@ -334,6 +348,7 @@ WATCH = [
 MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
     "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/branch-map-diff-summary</code> as a merged sub-branch)",
+    "<code>fix/newcomer-docs</code> (done, 2026-12-10; review fixes outside the chain)",
     "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
