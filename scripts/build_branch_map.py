@@ -86,7 +86,8 @@ BRANCHES: list[Branch] = [
             "<code>docs/research/readrba-ingestion-review.md</code>, plus a commit fixing three "
             "accuracy statements in it.",
         ],
-        ["Can be merged into <code>main</code> any time: its parent is merged."],
+        ["Eligible to merge into <code>main</code> now, because its parent is merged. Merging needs Tony's yes "
+         "(<a href=\"../AGENTS.md#repo-conventions\">AGENTS.md</a>)."],
     ),
     Branch(
         "phase1", "feat/phase1-pipeline", "docs", "feat",
@@ -216,20 +217,34 @@ GETTING_STARTED = [
      "git fetch --all --prune\ngit switch feat/data-dictionary\ngit worktree list    # where each branch is checked out"),
     ("Install", "Python 3.11 or later. Dependencies are <code>httpx</code>, <code>pyarrow</code> and <code>pyyaml</code>.",
      "python3 -m venv .venv && source .venv/bin/activate\npip install -e '.[dev]'"),
-    ("Run the tests", "Offline by default. Tests that call the live ABS API are marked <code>live</code>.",
-     "pytest              # offline tests\npytest -m live      # also call the live ABS Data API"),
-    ("Run one dataflow", "Names come from <code>config/dataflows.yaml</code>. Output goes to <code>outputs/</code> (never committed).",
-     "python -m absdataapi run --dataflow cpi-monthly\npython -m absdataapi run --dataflow cpi-monthly --snapshot   # also check and diff"),
-    ("Rebuild a run offline", "Reprocesses the raw snapshot with the network disabled and compares hashes.",
+    ("Run the tests", "Offline by default. Tests that call the live ABS API are marked <code>live</code> and are optional.",
+     "pytest              # offline tests\npytest -m live      # optional: also call the live ABS Data API"),
+    ("Run one dataflow", "From the root of the checkout. Names come from <code>config/dataflows.yaml</code>. "
+     "It prints <code>run_id=…</code>, <code>status=</code> <code>published</code>, <code>quarantined</code> or "
+     "<code>unresolved</code> (exit code 0, 2 or 3) and the manifest path.",
+     "python -m absdataapi run --dataflow cpi-monthly"),
+    ("Look at the result", "Files go under <code>outputs/</code>, which is never committed. For CPI monthly the stem is "
+     "<code>abs-cpi-2.0.0-m-RUN_ID</code>: a <code>.csv</code>, a string <code>.parquet</code>, a "
+     "<code>.typed.parquet</code> with real decimals, and a <code>.manifest.json</code> saying exactly what was fetched. "
+     "Open the CSV in Excel, or with pandas (not a project dependency). Values are kept exactly as the ABS delivered "
+     "them, so read them as text.",
+     "ls outputs/data/            # published files\nls outputs/raw/RUN_ID/      # the raw API responses\n"
+     "python -c \"import pandas as pd; print(pd.read_csv('outputs/data/abs-cpi-2.0.0-m-RUN_ID.csv', dtype=str)"
+     "[['series_key', 'time_period', 'obs_value']].tail())\""),
+    ("Rebuild a run offline (optional)", "Reprocesses the raw responses of an earlier run with the network disabled and "
+     "checks the output matches. Use the <code>run_id</code> printed by <code>run</code>.",
      "python -m absdataapi regenerate --dataflow cpi-monthly --run-id RUN_ID"),
-    ("Read the rules", "Before changing anything, read <code>README.md</code> (layout, naming, evidence rules) "
-     "and <code>AGENTS.md</code> (ingestion invariants and output contract).", ""),
+    ("Check and diff against the last run (optional)", "Keeps a snapshot of the published run, checks it against the "
+     "data dictionary and diffs it with the previous snapshot. It only reports; it never blocks the run.",
+     "python -m absdataapi run --dataflow cpi-monthly --snapshot"),
+    ("Read the rules", "Before changing anything, read <a href=\"../README.md\">README.md</a> (layout, naming, evidence rules) "
+     "and <a href=\"../AGENTS.md\">AGENTS.md</a> (ingestion invariants, output contract, who decides what).", ""),
 ]
 
 # Dated milestones. Date and subject are read from git for the commit named.
 TIMELINE = [
-    ("6e2704e", "Research complete on main", "ABS API evidence, central-bank design study, series continuity and reconciliation research."),
-    ("6e1a9c1", "Agent rules v0.1", "AGENTS.md rewritten with the ingestion invariants every later change follows."),
+    ("6e2704e", "Research baseline recorded", "ABS API evidence, central-bank design study, series continuity and reconciliation research."),
+    ("6e1a9c1", "Agent rules v0.1 written", "AGENTS.md rewritten, on its own branch, with the ingestion invariants every later change follows."),
     ("4686534", "First pipeline slice", "Phase 1 thin slice for CPI 2.0.0 monthly."),
     ("37d2ac2", "Metadata-only revisions", "The revision store records a change even when only the metadata moved."),
     ("5ce04c0", "Five dataflows", "Pipeline extended to CPI_Q, LF, ANA_AGG and WPI."),
@@ -237,6 +252,7 @@ TIMELINE = [
     ("c82ba84", "Data-dict prototype", "Prototype of data-dict.yaml generate/validate, snapshot store and data diff."),
     ("4442264", "Data-dict decisions applied", "Seed once and check only; typed view; report only; no-change verdict."),
     ("1be79ec", "Typed view published", "The typed Parquet view becomes a pipeline output."),
+    ("1149fff", "Agent rules merged into main", "docs/agents-md-v0.1 merged; main now carries the v0.1 AGENTS.md. The first merge into main."),
 ]
 
 DECISIONS = [
@@ -251,13 +267,18 @@ DECISIONS = [
 ]
 
 GLOSSARY = [
-    ("SDMX", "Statistical Data and Metadata eXchange: the standard behind the ABS Data API. Data is requested by dataflow and series key."),
+    ("SDMX", "Statistical Data and Metadata eXchange: the international standard behind the ABS Data API. Data is requested by dataflow and series key."),
+    ("Provenance", "The record of where each number came from: the exact request, fetch time, dataflow and codelist versions, and hashes. It is written to the manifest."),
+    ("Parquet", "A compressed, column-based file format for tables, readable from Python, R and most data tools. The pipeline writes it next to the CSV."),
+    ("TL", "Shorthand in the Phase 2 spec for the lead who decides its open questions and reviews milestone M6. AGENTS.md routes decisions to Tony."),
     ("Dataflow", "One ABS dataset in the API, such as <code>CPI</code> or <code>LF</code>, identified by agency, ID and exact version (e.g. <code>ABS,CPI,2.0.0</code>)."),
     ("DSD", "Data Structure Definition: the dimensions and attributes of a dataflow and which codelists they use."),
     ("Codelist", "The allowed codes for one dimension, with labels (e.g. <code>CL_TSEST</code>: 10 = Original, 20 = Seasonally adjusted). Always used at a pinned version."),
-    ("Series key", "Dot-separated codes, one per dimension, that pick out one series, e.g. <code>1.10001.10.50.M</code>."),
+    ("Series key", "Dot-separated codes, one per dimension, that pick out one series. <code>1.10001.10.50.M</code> in CPI reads: "
+     "MEASURE 1 (index numbers) · INDEX 10001 (All groups CPI) · TSEST 10 (original) · REGION 50 (Australia) · FREQ M (monthly)."),
     ("Pinned structure", "The versions and sha256 hashes of the DSD and codelists recorded in config. A change quarantines the run before fetch."),
-    ("Raw snapshot", "The exact API response bodies of a run, kept with URL, fetch time and sha256, so the run can be rebuilt offline."),
+    ("Raw snapshot", "The exact API response bodies of a run (<code>outputs/raw/RUN_ID/</code>), kept with URL, fetch time and sha256, so the run can be rebuilt offline."),
+    ("Snapshot (data dictionary)", "A different thing: a copy of a published run and its data dictionary, kept by <code>run --snapshot</code> so the next run can be diffed against it."),
     ("Regenerate", "Rebuild a run from its raw snapshot with the network disabled, and check that the output hashes match."),
     ("Quarantine", "A run that fails an invariant is held back instead of published, with the reason recorded."),
     ("Revision store", "Append-only history of every observation value per series identity, used to detect revisions."),
@@ -285,7 +306,7 @@ WATCH = [
 
 MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
-    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> can be merged at any time now.",
+    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
     "<code>feat/data-dictionary</code>",
@@ -413,7 +434,7 @@ def branch_facts() -> list[dict]:
         if f["merged"] and f["merge_commit"] and f["pid"]:
             # Once merged, parent..branch is empty: count what the branch brought into main instead.
             own = f"{f['merge_commit']}^1..{r}"
-            f["ahead_parent"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
+            f["brought"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
         facts.append(f)
     return facts
 
@@ -542,6 +563,13 @@ def dataflow_facts() -> list[dict]:
         flows.append({
             "name": name, "id": get("id"), "version": get("version"), "freq": get("frequency"),
             "series": len(re.findall(rf"(?m)^      - {q}key{q}:", block)),
+            "series_list": [
+                {"key": unq(m[1]),
+                 "desc": unq((re.search(rf"(?m)^        {q}description{q}:[ \t]*(\S.*)$", m[2]) or [None, ""])[1]),
+                 "start": unq((re.search(rf"(?m)^        {q}start_period{q}:[ \t]*(\S.*)$", m[2]) or [None, "?"])[1]),
+                 "end": unq((re.search(rf"(?m)^        {q}end_period{q}:[ \t]*(\S.*)$", m[2]) or [None, "?"])[1])}
+                for m in re.finditer(rf"(?m)^      - {q}key{q}:[ \t]*(\S.*)$((?:\n(?!      - |    \S).*)*)", block)
+            ],
             "pinned": has("pinned_structure"), "base": has("base_invariant"),
             "revisions": has("revisions"), "cadence": has("release_cadence"),
             "typed": typed, "dict": f"{name}.yaml" in dicts,
@@ -560,14 +588,15 @@ def md_inline(s: str) -> str:
 
 
 def open_questions() -> dict[str, list[tuple[str, str, str]]]:
-    out: dict[str, list[tuple[str, str, str]]] = {"spec": [], "prototype": []}
+    out: dict[str, list] = {"spec": [], "prototype": [], "spec_closed": []}
     spec = show(required_ref(SPEC_REF), SPEC_PATH) or ""
     sec = spec.split("## 12. Open questions", 1)
     if len(sec) == 2:
         for line in sec[1].splitlines():
             m = re.match(r"^\| (Q\d+) \| (.+?) \| (.+?) \|$", line)
             if m:
-                out["spec"].append((m[1], md_inline(m[2]), md_inline(m[3])))
+                out["spec"].append(("Spec " + m[1], md_inline(m[2]), md_inline(m[3])))
+        out["spec_closed"] = [md_inline(c) for c in re.findall(r"(?m)^(Q\d+ \(.*?\) is closed:.*)$", sec[1])]
     proto = show(required_ref(CONTENT_REF), PROTOTYPE_PATH) or ""
     sec = re.split(r"(?m)^## 6\. Open questions.*$", proto, maxsplit=1)
     if len(sec) == 2:
@@ -576,7 +605,7 @@ def open_questions() -> dict[str, list[tuple[str, str, str]]]:
             if "*Decided" in m[2]:
                 continue
             title, _, rest = m[2].partition("** ")
-            out["prototype"].append((f"Q{m[1]}", md_inline(title + "**" if rest else m[2]), md_inline(rest)))
+            out["prototype"].append((f"Prototype Q{m[1]}", md_inline(title + "**" if rest else m[2]), md_inline(rest)))
     return out
 
 
@@ -621,7 +650,7 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
             cls = "node merged" if x["merged"] else "node"
             if x["merged"]:
                 when = f" on {x['merge_date'][5:]}" if x["merge_date"] else ""
-                meta = f"✓ merged into main{when} · +{x['ahead_parent']} · {x['date'][5:]}"
+                meta = f"✓ merged into main{when} · {x.get('brought', 0)} commits now in main"
                 mcls = "meta ok"
                 dot = (f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--ok)"/>'
                        f'<path class="tick" d="M{cx - 4} {cy} l3 3 l5 -6"/>')
@@ -679,7 +708,8 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
         warn = ""
         behind = f", {f['behind_parent']} behind parent" if f["behind_parent"] else ""
         if f.get("merged"):
-            dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']}, all now in main</dd>")
+            dl.append(f"<dt>Commits</dt><dd>{f.get('brought', 0)} brought into main; "
+                      f"{f['ahead_parent']} not yet in main</dd>")
         else:
             dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
                       f"{f['ahead_main']} ahead of main{warn}</dd>")
@@ -715,10 +745,11 @@ def render_summary_rows(facts: list[dict]) -> str:
         if not f["pid"]:
             continue
         cls = ' class="warn"' if f["status_kind"] == "local" else ""
+        status = f["status"] + (f" ({f['brought']} commits)" if f.get("brought") else "")
         out.append(
             f'<tr data-id="{b.id}"><td><code>{E(b.name)}</code></td><td>{E(f["parent_name"])}</td>'
             f'<td class="num">{f["ahead_parent"]}</td><td class="num">{f["ahead_main"]}</td>'
-            f'<td><code>{f["tip"]}</code></td><td>{f["date"]}</td><td{cls}>{E(f["status"])}</td></tr>')
+            f'<td><code>{f["tip"]}</code></td><td>{f["date"]}</td><td{cls}>{E(status)}</td></tr>')
     return "".join(out)
 
 
@@ -784,7 +815,7 @@ def render_module_cards(mods: dict[str, dict]) -> str:
             f'<article class="mod" id="m-{key}" data-mod="{key}">'
             f'<div class="head"><span class="name">{E(label)}</span><code>{E(m["path"])}</code></div>'
             f'<p class="purpose">{summary}</p>'
-            f'<details open><summary>Module docstring ({m["lines"]} lines, from <code>{CONTENT_REF}</code>)</summary>{doc}</details>'
+            f'<details><summary>Developer notes (module docstring, <code>{E(CONTENT_REF)}</code>)</summary>{doc}</details>'
             f'<p class="meta">{since}</p></article>')
     return "".join(out)
 
@@ -800,8 +831,18 @@ def render_coverage(flows: list[dict]) -> str:
             f'<tr><td><code>{E(f["name"])}</code></td><td><code>{E(f["id"])}</code> {E(f["version"])}</td>'
             f'<td>{"Monthly" if f["freq"] == "M" else "Quarterly" if f["freq"] == "Q" else E(f["freq"])}</td>'
             f'<td class="num">{f["series"]}</td>'
-            + yes(f["pinned"]) + yes(f["base"]) + yes(f["revisions"]) + yes(f["typed"]) + yes(f["dict"], "seeded")
+            + yes(f["pinned"]) + yes(f["base"]) + yes(f["revisions"]) + yes(f["typed"]) + yes(f["dict"], "exists")
             + "</tr>")
+    return "".join(rows)
+
+
+def render_series(flows: list[dict]) -> str:
+    rows = []
+    for f in flows:
+        for i, x in enumerate(f["series_list"]):
+            first = f'<td rowspan="{len(f["series_list"])}"><code>{E(f["name"])}</code></td>' if i == 0 else ""
+            rows.append(f'<tr>{first}<td>{E(x["desc"])}</td><td><code>{E(x["key"])}</code></td>'
+                        f'<td>{E(x["start"])}</td><td>{E(x["end"])}</td></tr>')
     return "".join(rows)
 
 
@@ -826,8 +867,14 @@ def render_questions(q: dict) -> str:
         or '<tr><td colspan="3"><em>None open.</em></td></tr>'
     return (f'<h3>Phase 2 spec, §12 <span class="src">{SPEC_PATH} on {SPEC_REF}</span></h3>'
             f'<table class="q"><thead><tr><th>#</th><th>Question</th><th>Default if unanswered</th></tr></thead><tbody>{spec}</tbody></table>'
+            + "".join(f'<p class="hint">Closed: Spec {c}</p>' for c in q["spec_closed"])
+            + '<p class="hint">Defaults are the proposal the work follows until someone decides. "§" references point into the spec.</p>'
             f'<h3>Data-dictionary prototype, §6 (still open) <span class="src">{PROTOTYPE_PATH} on {CONTENT_REF}</span></h3>'
             f'<table class="q"><thead><tr><th>#</th><th>Question</th><th>Detail</th></tr></thead><tbody>{proto}</tbody></table>')
+
+
+def slug(term: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"<[^>]+>", "", term).lower()).strip("-")
 
 
 def build() -> str:
@@ -879,7 +926,7 @@ def build() -> str:
         f'<li><h4>{t}</h4><p>{p}</p>' + (f'<pre><code>{E(c)}</code></pre>' if c else "") + "</li>"
         for t, p, c in GETTING_STARTED)
     decisions = "".join(f"<li><strong>{t}.</strong> {d} <span class=\"d\">{s}</span></li>" for t, d, s in DECISIONS)
-    glossary = "".join(f'<div class="term"><dt>{t}</dt><dd>{d}</dd></div>' for t, d in GLOSSARY)
+    glossary = "".join(f'<div class="term" id="g-{slug(t)}"><dt>{t}</dt><dd>{d}</dd></div>' for t, d in GLOSSARY)
     tree = {f["b"].id: f["pid"] for f in facts} | {g["id"]: g["owner"] for g in subs}
     full = []
     for f in facts:
@@ -890,6 +937,8 @@ def build() -> str:
     body = TEMPLATE
     for k, v in {
         "LEDE_STATE": lede_state,
+        "NFLOWS": str(len(flows)), "NSERIES": str(sum(f["series"] for f in flows)),
+        "SERIES": render_series(flows),
         "SNAPSHOT": today, "MAIN_TIP": main_tip, "CONTENT_REF": E(CONTENT_REF),
         "TREE": render_tree(facts, subs, False) + render_tree(facts, subs, True),
         "NSUBS": str(len(subs)),
@@ -958,6 +1007,10 @@ TEMPLATE = r"""<!DOCTYPE html>
   .start a:hover { background: var(--hover); }
   .start strong { display: block; }
   .start span { color: var(--muted); font-size: 0.88rem; }
+  .glance { display: grid; gap: 6px; margin: 16px 0 4px; padding: 12px 16px; background: var(--card);
+            border: 1px solid var(--line); border-radius: 8px; font-size: 0.93rem; }
+  .glance .k { display: inline-block; min-width: 112px; font-weight: 700; color: var(--muted); }
+  .glance .k.ok { color: var(--ok); } .glance .k.warn { color: var(--res); }
   .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem; color: var(--muted); margin: 8px 0 12px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
                          margin-right: 6px; background: var(--c); }
@@ -1105,7 +1158,14 @@ TEMPLATE = r"""<!DOCTYPE html>
 <h1 id="start">ABSdataAPI: branch map and newcomer guide</h1>
 <p class="sub">Generated {{SNAPSHOT}} from <code>main</code> at <code>{{MAIN_TIP}}</code> by <code>scripts/build_branch_map.py</code>. A record of that day: <a href="#regen">regenerate</a> it to see the current state.</p>
 
-<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia. It polls the ABS Data API (SDMX 2.1), turns codelist codes into readable labels, and writes CSV/Parquet with provenance metadata. {{LEDE_STATE}}</p>
+<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia (RBA). It tests whether Australian Bureau of Statistics (ABS) data can be pulled from the ABS Data API, an <a href="#g-sdmx">SDMX</a> web service, instead of from the ABS Excel workbooks the existing system uses. Each run downloads a fixed set of series, turns <a href="#g-codelist">codes</a> into readable labels, and writes CSV and <a href="#g-parquet">Parquet</a> files with a <a href="#g-provenance">provenance</a> record of exactly what was fetched. {{LEDE_STATE}}</p>
+
+<div class="glance" aria-label="Status at a glance">
+  <div><span class="k ok">Built</span>ABS Data API pipeline for {{NFLOWS}} dataflows and {{NSERIES}} series, with checks, revisions and provenance (on branches, not yet in <code>main</code>).</div>
+  <div><span class="k">Planned</span>Phase 2: ABS Excel workbooks as the baseline to compare against, RBA tables as a cross-check, a release calendar and agent-assisted series mapping. Draft spec only.</div>
+  <div><span class="k warn">Not yet seen</span>Behaviour on a real ABS release day. The next CPI or Labour Force release is the first real test.</div>
+  <div><span class="k">Next decision</span>Which series the existing system uses (<a href="#questions">Spec Q2</a>); everything in Phase 2 is sized by it.</div>
+</div>
 
 <div class="start">
   <a href="#setup"><strong>Run it</strong><span>Install, test and run one dataflow on <code>feat/data-dictionary</code>.</span></a>
@@ -1142,15 +1202,21 @@ TEMPLATE = r"""<!DOCTYPE html>
 </table></div>
 
 <h2 id="pipeline">2. How the pipeline works</h2>
-<p>One live run of <code>python -m absdataapi run --dataflow NAME</code>, as built on <code>{{CONTENT_REF}}</code>. Each box is a module in <code>src/absdataapi/</code>. If an ingestion check fails (structure check, completeness, base period or the reconciliation gate), the run is quarantined instead of published. The typed view and the optional snapshot, dictionary check and diff never block publication: they record or report their outcome. Click a step to read what its module does.</p>
+<p>One live run of <code>python -m absdataapi run --dataflow NAME</code>, as built on <code>{{CONTENT_REF}}</code>. Each box is a module in <code>src/absdataapi/</code>. If an ingestion check fails (structure check, completeness, base period or the reconciliation gate), the run is quarantined instead of published. The typed view and the optional snapshot, dictionary check and diff never block publication: they record or report their outcome. Click a step to read what its module does. Where developer notes say "prototype (proposed design)", the feature is built and tested on that branch, but its design may still change.</p>
 <div class="diagram">{{FLOW}}</div>
 <div class="support">Also: <button type="button" data-mod="pipeline" aria-controls="mods" aria-pressed="false">pipeline.py</button><button type="button" data-mod="periods" aria-controls="mods" aria-pressed="false">periods.py</button><button type="button" data-mod="main" aria-controls="mods" aria-pressed="false">__main__.py</button></div>
 <div class="mods" id="mods">{{MODULES}}</div>
 
 <h2 id="coverage">3. Dataflow coverage</h2>
-<p>What is configured for each ABS dataflow on <code>{{CONTENT_REF}}</code>, read from <code>config/dataflows.yaml</code> and <code>config/data-dict/</code>.</p>
+<p><strong>The pipeline pulls {{NSERIES}} selected series from {{NFLOWS}} ABS dataflows, not whole datasets</strong>, each for a fixed period range. This is a proof-of-concept sample chosen from the research; the full list the existing system needs is still an open question (Spec Q2). Read from <code>config/dataflows.yaml</code> on <code>{{CONTENT_REF}}</code>.</p>
 <div class="scroll"><table>
-  <thead><tr><th>Name</th><th>ABS dataflow</th><th>Frequency</th><th>Series keys</th><th>Pinned structure</th><th>Base-period check</th><th>Revision store</th><th>Typed view</th><th>Data dictionary</th></tr></thead>
+  <thead><tr><th>Dataflow</th><th>Series</th><th>Series key</th><th>From</th><th>To</th></tr></thead>
+  <tbody>{{SERIES}}</tbody>
+</table></div>
+<h3>What is configured for each dataflow</h3>
+<p class="hint">A tick means the capability is configured for that dataflow, not that it has been proven on a release day. "Dictionary file" means a curated <code>config/data-dict/</code> file exists.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Name</th><th>ABS dataflow</th><th>Frequency</th><th>Series</th><th>Pinned structure</th><th>Base-period check</th><th>Revision store</th><th>Typed view</th><th>Dictionary file</th></tr></thead>
   <tbody>{{COVERAGE}}</tbody>
 </table></div>
 <p class="hint">Phase 2 adds more channels for the same series (ABS Excel, RBA tables and others); none of those are built yet.</p>
@@ -1174,6 +1240,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 
 <h2 id="merge">8. Things to watch and merging into main</h2>
 <div class="callout"><ul>{{WATCH}}</ul></div>
+<p><strong>Eligible is not approved.</strong> A merge into <code>main</code>, a pull request, a tag or a release needs Tony's yes (<a href="../AGENTS.md#repo-conventions">AGENTS.md, Repo conventions</a>). "Pushed" on this page only means the branch is stored on GitHub; it says nothing about review.</p>
 <p>Because each branch sits on top of the one before, merge them in chain order:</p>
 <ol>{{MERGE}}</ol>
 
