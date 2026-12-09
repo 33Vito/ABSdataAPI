@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build docs/branch-map.html: a newcomer guide and dated record of the repository's branches.
 
-Facts that git knows (branch tips, commit counts, dates, commit lists, push status, module
+Facts that git knows (branch tips, commit counts, diff summaries, dates, commit lists, push status, module
 docstrings, configured dataflows, data dictionaries, open questions) are read from the local
 repository each time the script runs. The prose (what each branch is for, glossary, decisions)
 is curated in this file: update it when the work changes.
@@ -408,6 +408,56 @@ def commits(rng: str) -> list[dict[str, str]]:
     return rows
 
 
+def diff_summary(base: str, head: str) -> dict:
+    """Three-dot diff summary (changes introduced on head since diverging from base)."""
+    rng = f"{base}...{head}"
+    raw_num = subprocess.run(["git", "diff", "--numstat", "-M", "-z", rng],
+                             cwd=REPO, capture_output=True, text=True)
+    raw_st = subprocess.run(["git", "diff", "--name-status", "-M", "-z", rng],
+                            cwd=REPO, capture_output=True, text=True)
+    if raw_num.returncode != 0 or raw_st.returncode != 0:
+        return {"files": [], "count": 0, "added": 0, "deleted": 0, "binary": 0}
+
+    st_parts = raw_st.stdout.split("\0")
+    statuses: list[str] = []
+    i = 0
+    while i < len(st_parts) and st_parts[i]:
+        code = st_parts[i]
+        statuses.append(code[0])
+        i += 3 if code[0] in ("R", "C") else 2
+
+    num_parts = raw_num.stdout.split("\0")
+    files: list[dict] = []
+    total_add = total_del = total_bin = 0
+    i = idx = 0
+    while i < len(num_parts) and num_parts[i]:
+        a_s, d_s, p = num_parts[i].split("\t", 2)
+        if p == "" and i + 2 < len(num_parts):
+            path = f"{num_parts[i + 1]} → {num_parts[i + 2]}"
+            i += 3
+        else:
+            path = p
+            i += 1
+        binary = a_s == "-" or d_s == "-"
+        added = 0 if binary else int(a_s)
+        deleted = 0 if binary else int(d_s)
+        total_add += added
+        total_del += deleted
+        if binary:
+            total_bin += 1
+        st = statuses[idx] if idx < len(statuses) else "M"
+        idx += 1
+        files.append({"status": st, "path": path, "added": added, "deleted": deleted, "binary": binary})
+
+    return {
+        "files": files,
+        "count": len(files),
+        "added": total_add,
+        "deleted": total_del,
+        "binary": total_bin,
+    }
+
+
 def push_status(name: str) -> tuple[str, str]:
     remote = f"origin/{name}"
     has_local, has_remote = exists(f"refs/heads/{name}"), exists(f"refs/remotes/{remote}")
@@ -465,8 +515,17 @@ def branch_facts() -> list[dict]:
             f["behind_parent"] = count(f"{r}..{pref}")
             f["ahead_main"] = count(f"{main_ref}..{r}")
             f["commits"] = commits(f"{pref}..{r}")
+            if not f["merged"]:
+                f["diff_main"] = diff_summary(main_ref, r)
+                f["diff_parent"] = diff_summary(pref, r) if parent != "main" else None
+            elif f["merge_commit"]:
+                f["diff_main"] = diff_summary(f"{f['merge_commit']}^1", r)
+                f["diff_parent"] = None
+            else:
+                f["diff_main"] = f["diff_parent"] = None
         else:
             f["commits"] = commits(r)[:15]
+            f["diff_main"] = f["diff_parent"] = None
         if f["merged"] and f["merge_commit"] and f["pid"]:
             # Once merged, parent..branch is empty: count what the branch brought into main instead.
             own = f"{f['merge_commit']}^1..{r}"
@@ -729,6 +788,66 @@ def render_sub_card(g: dict, facts_by_id: dict[str, dict]) -> str:
         "</article>")
 
 
+STATUS_LABEL = {
+    "A": "Added",
+    "M": "Modified",
+    "D": "Deleted",
+    "R": "Renamed",
+    "C": "Copied",
+    "T": "Type changed",
+}
+
+
+def fmt_diff_stat(d: dict | None, *, compact: bool = False, html_spans: bool = True) -> str:
+    if d is None:
+        return '<span class="d">—</span>' if html_spans else "—"
+    if d["count"] == 0:
+        return '<span class="d">no file changes</span>' if html_spans else "no file changes"
+    n = d["count"]
+    head = f"{n}f" if compact else f"{n} file{'s' if n != 1 else ''}"
+    parts: list[str] = []
+    if d["added"]:
+        parts.append(f'<span class="diff-add">+{d["added"]:,}</span>' if html_spans else f'+{d["added"]:,}')
+    if d["deleted"]:
+        parts.append(f'<span class="diff-del">-{d["deleted"]:,}</span>' if html_spans else f'-{d["deleted"]:,}')
+    if d["binary"]:
+        btxt = f"{d['binary']} bin" if compact else f"{d['binary']} binary"
+        parts.append(f'<span class="d">{btxt}</span>' if html_spans else btxt)
+    if not parts:
+        parts.append('<span class="d">±0</span>' if html_spans else "±0")
+    sep = " " if compact else ", "
+    return f"{head}{sep}{' '.join(parts)}"
+
+
+def render_diff_details(title: str, d: dict | None, cmd: str) -> str:
+    if not d or d["count"] == 0:
+        return ""
+    summary = fmt_diff_stat(d, html_spans=False)
+    rows = []
+    for item in d["files"]:
+        st = item["status"]
+        st_cls = {"A": "st-a", "D": "st-d", "R": "st-r", "C": "st-r"}.get(st, "st-m")
+        if item["binary"]:
+            stat = '<span class="d">binary</span>'
+        else:
+            parts = []
+            if item["added"]:
+                parts.append(f'<span class="diff-add">+{item["added"]:,}</span>')
+            if item["deleted"]:
+                parts.append(f'<span class="diff-del">-{item["deleted"]:,}</span>')
+            stat = " ".join(parts) or '<span class="d">±0</span>'
+        rows.append(
+            f'<li><span class="st {st_cls}" title="{E(STATUS_LABEL.get(st, st))}">{E(st)}</span>'
+            f'<code class="fpath">{E(item["path"])}</code>'
+            f'<span class="fstat">{stat}</span></li>'
+        )
+    return (
+        f'<details><summary>{E(title)} ({E(summary)})</summary>'
+        f'<p class="diff-cmd"><code>{E(cmd)}</code></p>'
+        f'<ul class="diff-files">{"".join(rows)}</ul></details>'
+    )
+
+
 def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     b = f["b"]
     kids = [x["b"] for x in facts_by_id.values() if x["pid"] == b.id]
@@ -747,9 +866,17 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
         if f.get("merged"):
             dl.append(f"<dt>Commits</dt><dd>{f.get('brought', 0)} brought into main; "
                       f"{f['ahead_parent']} not yet in main</dd>")
+            if f.get("diff_main"):
+                dl.append(f"<dt>Diff brought in</dt><dd>{fmt_diff_stat(f['diff_main'])}</dd>")
         else:
             dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
                       f"{f['ahead_main']} ahead of main{warn}</dd>")
+            same_as_main = f.get("diff_parent") is not None and f["diff_parent"] == f.get("diff_main")
+            if f.get("diff_parent") is not None and not same_as_main:
+                dl.append(f"<dt>Diff vs parent</dt><dd>{fmt_diff_stat(f['diff_parent'])}</dd>")
+            if f.get("diff_main") is not None:
+                note = f' <span class="d">(same as vs {E(f["parent_name"])})</span>' if same_as_main else ""
+                dl.append(f"<dt>Diff vs main</dt><dd>{fmt_diff_stat(f['diff_main'])}{note}</dd>")
     if f.get("merged"):
         mc = f" by <code>{f['merge_commit']}</code> on {f['merge_date']}" if f["merge_commit"] else ""
         dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into main{mc}</dd>')
@@ -764,6 +891,26 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
         f'{merge_tag if c["merge"] else ""}{E(c["subject"])}</li>'
         for c in f["commits"])
     label = "Commits on this branch" if f["pid"] else "Latest commits"
+    diff_blocks = ""
+    if f["pid"]:
+        if f.get("merged") and f.get("merge_commit"):
+            diff_blocks += render_diff_details(
+                "Files brought into main",
+                f.get("diff_main"),
+                f"git diff --stat {f['merge_commit']}^1...{b.name}",
+            )
+        elif not f.get("merged"):
+            if f.get("diff_parent") is not None and f["diff_parent"] != f.get("diff_main"):
+                diff_blocks += render_diff_details(
+                    f"Changed files vs {f['parent_name']}",
+                    f["diff_parent"],
+                    f"git diff --stat {f['parent_name']}...{b.name}",
+                )
+            diff_blocks += render_diff_details(
+                "Changed files vs main",
+                f.get("diff_main"),
+                f"git diff --stat main...{b.name}",
+            )
     return (
         f'<article class="card" id="b-{b.id}" data-id="{b.id}" style="--c: var(--{b.kind})">'
         f'<div class="head"><span class="name">{E(b.name)}</span>{tags}</div>'
@@ -771,7 +918,8 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
         f'<h4>Done</h4><ul>{done}</ul>'
         + (f'<h4>Next and open</h4><ul class="next">{nxt}</ul>' if nxt else "")
         + f'<dl class="facts">{"".join(dl)}</dl>'
-        f'<details><summary>{label} ({len(f["commits"])})</summary><ol class="commits">{rows}</ol></details>'
+        + diff_blocks
+        + f'<details><summary>{label} ({len(f["commits"])})</summary><ol class="commits">{rows}</ol></details>'
         "</article>")
 
 
@@ -783,9 +931,19 @@ def render_summary_rows(facts: list[dict]) -> str:
             continue
         cls = ' class="warn"' if f["status_kind"] == "local" else ""
         status = f["status"] + (f" ({f['brought']} commits)" if f.get("brought") else "")
+        if f.get("merged"):
+            dp_cell = '<span class="d">—</span>'
+            dm = f.get("diff_main")
+            dm_cell = (f'<span class="d" title="Brought into main">brought: '
+                       f'{E(fmt_diff_stat(dm, compact=True, html_spans=False))}</span>') if dm and dm["count"] else '<span class="d">—</span>'
+        else:
+            dp = f["diff_parent"] if f.get("diff_parent") is not None else f.get("diff_main")
+            dp_cell = fmt_diff_stat(dp, compact=True)
+            dm_cell = fmt_diff_stat(f.get("diff_main"), compact=True)
         out.append(
             f'<tr data-id="{b.id}"><td><code>{E(b.name)}</code></td><td>{E(f["parent_name"])}</td>'
             f'<td class="num">{f["ahead_parent"]}</td><td class="num">{f["ahead_main"]}</td>'
+            f'<td class="num diffcell">{dp_cell}</td><td class="num diffcell">{dm_cell}</td>'
             f'<td><code>{f["tip"]}</code></td><td>{f["date"]}</td><td{cls}>{E(status)}</td></tr>')
     return "".join(out)
 
@@ -1003,13 +1161,13 @@ TEMPLATE = r"""<!DOCTYPE html>
   :root {
     --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
     --main: #3b5bdb; --docs: #6b7280; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
-    --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44;
+    --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
       --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
-      --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c;
+      --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
     }
   }
   * { box-sizing: border-box; }
@@ -1115,6 +1273,18 @@ TEMPLATE = r"""<!DOCTYPE html>
   summary { cursor: pointer; color: var(--muted); }
   ol.commits { margin: 6px 0 0; padding-left: 22px; max-height: 260px; overflow-y: auto; }
   ol.commits li { margin: 2px 0; }
+  .diff-add { color: var(--ok); font-variant-numeric: tabular-nums; }
+  .diff-del { color: var(--del); font-variant-numeric: tabular-nums; }
+  .diff-cmd { margin: 6px 0 4px; font-size: 0.8rem; color: var(--muted); }
+  .card ul.diff-files { list-style: none; margin: 4px 0 0; padding: 0; max-height: 260px; overflow-y: auto;
+                        font-size: 0.82rem; border-top: 1px solid var(--line); }
+  .card ul.diff-files li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px 8px;
+                           align-items: baseline; margin: 0; padding: 3px 2px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+  .card ul.diff-files .st { font: 700 0.76rem ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+  .st-a { color: var(--ok); } .st-m { color: var(--main); } .st-d { color: var(--del); } .st-r { color: var(--spec); }
+  .card ul.diff-files .fpath { background: none; padding: 0; overflow-wrap: anywhere; }
+  .card ul.diff-files .fstat { white-space: nowrap; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+  td.diffcell { white-space: nowrap; font-size: 0.84rem; }
 
   #flow { min-width: 760px; }
   .step rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
@@ -1178,7 +1348,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     .panel { position: static; max-height: none; }
     .js .cards .card, .js .mods .mod { display: block !important; }
     .explorer { grid-template-columns: 1fr; }
-    ol.commits { max-height: none; overflow: visible; }
+    ol.commits, .card ul.diff-files { max-height: none; overflow: visible; }
     .term.hide { display: block; }
   }
 </style>
@@ -1219,7 +1389,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
 </div>
 <p class="hint"><label class="switch"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>: research side lines that were merged into a branch and then deleted, such as the probe branches used while building the Phase 1 pipeline.</p>
-<p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its commits.</p>
+<p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
 <div class="explorer">
   <div class="diagram" id="tree-wrap">{{TREE}}</div>
   <div class="panel" aria-live="polite">
@@ -1232,9 +1402,9 @@ TEMPLATE = r"""<!DOCTYPE html>
 </div>
 
 <h3>Summary</h3>
-<p class="hint">Click a row to open that branch above.</p>
+<p class="hint">Click a row to open that branch above. Diff columns use three-dot diffs (changes introduced on the branch since diverging from its parent or <code>main</code>).</p>
 <div class="scroll"><table id="summary">
-  <thead><tr><th>Branch</th><th>Parent</th><th>Ahead of parent</th><th>Ahead of main</th><th>Tip</th><th>Last commit</th><th>On GitHub</th></tr></thead>
+  <thead><tr><th>Branch</th><th>Parent</th><th>Ahead of parent</th><th>Ahead of main</th><th>Diff vs parent</th><th>Diff vs main</th><th>Tip</th><th>Last commit</th><th>On GitHub</th></tr></thead>
   <tbody>{{SUMMARY}}</tbody>
 </table></div>
 
@@ -1282,7 +1452,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <ol>{{MERGE}}</ol>
 
 <h2 id="regen">9. Regenerating this page</h2>
-<p>Facts from git (tips, counts, dates, commits, push status, module docstrings, dataflows, open questions) are read when the page is built. The descriptions, glossary and decisions are written in the script: edit <code>BRANCHES</code> and the other lists there when the work changes.</p>
+<p>Facts from git (tips, counts, diff summaries, dates, commits, push status, module docstrings, dataflows, open questions) are read when the page is built. The descriptions, glossary and decisions are written in the script: edit <code>BRANCHES</code> and the other lists there when the work changes.</p>
 <pre><code>git fetch --all --prune
 python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></pre>
 <p>To look at the live state directly: <code>git log --all --graph --oneline --decorate</code>, <code>git branch -a -vv</code>, <code>git worktree list</code>.</p>
