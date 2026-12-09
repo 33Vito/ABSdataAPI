@@ -802,7 +802,7 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
                 when = f" on {x['merge_date'][5:]}" if x["merge_date"] else ""
                 meta = f"✓ merged into main{when} · {x.get('brought', 0)} commits now in main"
                 mcls = "meta ok"
-                dot = (f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--ok)"/>'
+                dot = (f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--{b.kind})"/>'
                        f'<path class="tick" d="M{cx - 4} {cy} l3 3 l5 -6"/>')
             else:
                 if x["pid"]:
@@ -1300,20 +1300,20 @@ TEMPLATE = r"""<!DOCTYPE html>
   :root {
     color-scheme: light;
     --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
-    --main: #3b5bdb; --docs: #6b7280; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
+    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
     --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-    --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
     --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-      --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
       --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
     }
   }
@@ -1336,7 +1336,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   h3 .src { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 6px; }
   h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 12px 0 2px; }
   p { margin: 8px 0; }
-  a { color: var(--main); }
+  a { color: var(--accent); }
   .sub { color: var(--muted); margin: 0 0 24px; }
   code { font: 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg);
          padding: 1px 5px; border-radius: 4px; }
@@ -1383,7 +1383,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   .node .subdot { fill: var(--card); stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 2; }
   .node.sub text.name { fill: var(--muted); font-style: italic; }
   .okline { color: var(--ok) !important; font-weight: 600; }
-  .lg-merged::before { background: var(--ok) !important; }
+  .lg-merged::before { content: "✓"; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px;
+                       background: var(--ok) !important; color: var(--card); font-size: 9px; font-weight: 700; vertical-align: 1px; }
   .lg-sub::before { background: transparent !important; border: 2px dashed var(--muted); box-sizing: border-box; }
   .switch { cursor: pointer; color: var(--fg); font-weight: 600; }
   .switch input { vertical-align: -1px; margin-right: 4px; }
@@ -1391,19 +1392,19 @@ TEMPLATE = r"""<!DOCTYPE html>
   .node { cursor: pointer; outline: none; transition: opacity .15s; }
   .node .hit { fill: transparent; }
   .node:hover .hit, .node:focus-visible .hit { fill: var(--hover); }
-  .node:focus-visible .hit { stroke: var(--main); stroke-width: 1.5; }
+  .node:focus-visible .hit { stroke: var(--accent); stroke-width: 1.5; }
   .node circle { stroke: var(--card); stroke-width: 3; }
   .node.sel circle { r: 11; stroke: var(--fg); stroke-width: 2; }
   .node.sel text.name { font-weight: 700; }
   .dim .node:not(.lit) { opacity: .45; }
 
   .panel { position: sticky; top: 56px; max-height: calc(100vh - 72px); overflow-y: auto; }
-  .panel-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .tree-nav, .panel-nav { display: flex; justify-content: space-between; align-items: center; min-height: 30px; margin-bottom: 8px; font-size: 0.88rem; }
   button { font: inherit; font-size: 0.85rem; color: var(--fg); background: var(--card);
            border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   button:hover { background: var(--hover); }
   .cards { display: grid; gap: 14px; }
-  .card, .mod { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c, var(--main));
+  .card, .mod { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c, var(--accent));
                 border-radius: 8px; padding: 14px 18px; }
   .js .cards:not(.all) .card:not(.active), .js .mods .mod:not(.active) { display: none; }
   .js .cards:not(.all) .card.active, .js .mods .mod.active { animation: pop .18s ease-out; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
@@ -1430,7 +1431,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .card ul.diff-files li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px 8px;
                            align-items: baseline; margin: 0; padding: 3px 2px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
   .card ul.diff-files .st { font: 700 0.76rem ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
-  .st-a { color: var(--ok); } .st-m { color: var(--main); } .st-d { color: var(--del); } .st-r { color: var(--spec); }
+  .st-a { color: var(--ok); } .st-m { color: var(--accent); } .st-d { color: var(--del); } .st-r { color: var(--spec); }
   .card ul.diff-files .fpath { background: none; padding: 0; overflow-wrap: anywhere; }
   .card ul.diff-files .fstat { white-space: nowrap; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; }
   td.diffcell { white-space: nowrap; font-size: 0.84rem; }
@@ -1443,7 +1444,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .step.side rect { stroke-dasharray: 5 4; }
   .step { cursor: pointer; outline: none; }
   .step:hover rect, .step:focus-visible rect { fill: var(--hover); }
-  .step.sel rect { stroke: var(--main); stroke-width: 2.5; fill: var(--hover); }
+  .step.sel rect { stroke: var(--accent); stroke-width: 2.5; fill: var(--hover); }
   .step.missing { opacity: .5; }
   .step text { pointer-events: none; }
   .step .t1 { fill: var(--fg); font: 600 13.5px -apple-system, "Segoe UI", sans-serif; }
@@ -1467,7 +1468,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .scroll { overflow-x: auto; }
   .js #summary tbody tr { cursor: pointer; }
   .js #summary tbody tr:hover { background: var(--hover); }
-  #summary tbody tr.sel { background: var(--hover); box-shadow: inset 4px 0 0 var(--main); }
+  #summary tbody tr.sel { background: var(--hover); box-shadow: inset 4px 0 0 var(--accent); }
   table.q td:first-child { font-weight: 600; white-space: nowrap; }
 
   ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: s;
@@ -1482,7 +1483,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   ol.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; border-left: 2px solid var(--line); }
   ol.timeline li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 6px 0 10px 16px; position: relative; }
   ol.timeline li::before { content: ""; position: absolute; left: -7px; top: 13px; width: 12px; height: 12px;
-                           border-radius: 50%; background: var(--main); border: 2px solid var(--bg); }
+                           border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
   .when { color: var(--muted); font-variant-numeric: tabular-nums; }
   ul.decisions li { margin: 6px 0; }
 
@@ -1496,7 +1497,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .term.hide { display: none; }
   footer { margin-top: 56px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 12px; }
   @media print {
-    nav.top, .panel-nav, .hint, .gl-tools, .copy { display: none; }
+    nav.top, .tree-nav, .panel-nav, .hint, .gl-tools, .copy { display: none; }
     .panel { position: static; max-height: none; }
     .js .cards .card, .js .mods .mod { display: block !important; }
     .explorer { grid-template-columns: 1fr; }
@@ -1536,15 +1537,19 @@ TEMPLATE = r"""<!DOCTYPE html>
 
 <h2 id="branches">1. Branches and what each one does</h2>
 <div class="legend">
-  <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs (agent rules)</span>
+  <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs</span>
   <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
   <span style="--c: var(--res)">research</span>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
 </div>
-<p class="hint"><label class="switch"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>: side lines that were merged into a branch and then deleted, such as the probe branches merged into Phase 1 or follow-up branches merged into <code>docs/branch-map-guide</code>.</p>
 <p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
 <div class="explorer">
-  <div class="diagram" id="tree-wrap">{{TREE}}</div>
+  <div class="tree-col">
+    <div class="tree-nav">
+      <label class="switch" title="Side lines that were merged into a branch and then deleted, such as probe branches merged into Phase 1 or follow-up branches merged into docs/branch-map-guide"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>
+    </div>
+    <div class="diagram" id="tree-wrap">{{TREE}}</div>
+  </div>
   <div class="panel" aria-live="polite">
     <div class="panel-nav">
       <span><button type="button" id="prev" aria-label="Previous branch">↑ Prev</button> <button type="button" id="next" aria-label="Next branch">↓ Next</button></span>
