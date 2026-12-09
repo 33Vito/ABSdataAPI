@@ -179,6 +179,12 @@ BRANCHES: list[Branch] = [
     ),
 ]
 
+# Names for merged-and-deleted research lines whose merge commit did not record a branch name,
+# keyed by the short hash of the line's first commit.
+SUB_NAMES = {
+    "f21241b": "research/(unnamed) ABS-P1-4 probes",
+}
+
 KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research"}
 
 # Steps of one live run, in order. "module" is a file under src/absdataapi/.
@@ -384,6 +390,7 @@ def branch_facts() -> list[dict]:
         f["status"], f["status_kind"] = push_status(b.name)
         f["merged"] = b.name != "main" and subprocess.run(
             ["git", "merge-base", "--is-ancestor", r, main_ref], cwd=REPO).returncode == 0
+        f["merge_commit"], f["merge_date"] = merge_into(r, main_ref) if f["merged"] else (None, None)
         if f["merged"]:
             f["status"] = "merged into main" + ("" if f["status_kind"] == "ok" else f", {f['status']}")
         # A missing parent is skipped: hang the branch on its nearest available ancestor.
@@ -403,8 +410,71 @@ def branch_facts() -> list[dict]:
             f["commits"] = commits(f"{pref}..{r}")
         else:
             f["commits"] = commits(r)[:15]
+        if f["merged"] and f["merge_commit"] and f["pid"]:
+            # Once merged, parent..branch is empty: count what the branch brought into main instead.
+            own = f"{f['merge_commit']}^1..{r}"
+            f["ahead_parent"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
         facts.append(f)
     return facts
+
+
+def merge_into(r: str, target: str) -> tuple[str | None, str | None]:
+    """The first merge commit on target's first-parent line that brought r in, and its date."""
+    out = git("log", "--first-parent", "--merges", "--reverse", "--format=%h %ad %P", "--date=short", target)
+    for line in out.splitlines():
+        h, d, _p1, *others = line.split()
+        if any(subprocess.run(["git", "merge-base", "--is-ancestor", r, p], cwd=REPO).returncode == 0
+               for p in others):
+            return h, d
+    return None, None
+
+
+def sub_branches(facts: list[dict]) -> list[dict]:
+    """Side lines merged into a mapped branch whose own branch no longer exists.
+
+    Found from merge commits on each mapped branch's first-parent line. Merges of mapped branches
+    are left out. Successive merges that continue the same side line are grouped as one sub-branch.
+    """
+    mapped = [f for f in facts if f["b"].id != "main"]
+    names = {f["b"].name for f in facts}
+    tips = {git("rev-parse", ref(f["b"].name)) for f in facts}
+    first_parent = {f["b"].id: set(git("rev-list", "--first-parent", ref(f["b"].name)).splitlines()) for f in mapped}
+    refs = [ref(f["b"].name) for f in mapped]
+    out = git("log", "--merges", "--reverse", "--format=%H%x1f%h%x1f%ad%x1f%P%x1f%s", "--date=short", *refs)
+    groups: list[dict] = []
+    seen: set[str] = set()
+    for line in out.splitlines():
+        full, h, d, parents, subj = line.split("\x1f", 4)
+        if full in seen:
+            continue
+        seen.add(full)
+        p1, p2 = parents.split()[:2]
+        named = re.match(r"Merge (?:branch )?'?([\w.-]+/[\w./-]+?)'?(?:\s|$)", subj)
+        name = named[1] if named else None
+        if p2 in tips or (name and name in names) or any(n in subj for n in names):
+            continue
+        owner = next((f for f in mapped if full in first_parent[f["b"].id]), None)
+        if owner is None:
+            continue
+        base = git("merge-base", p1, p2)
+        side = commits(f"{p1}..{p2}")
+        merge = {"hash": h, "date": d, "subject": subj}
+        g = next((g for g in groups if g["owner"] == owner["b"].id and g["tip"] == base), None)
+        if g:
+            g["commits"] = side + g["commits"]
+            g["merges"].append(merge)
+            g["tip"] = p2
+            g["name"] = g["name"] or name
+        else:
+            groups.append({"owner": owner["b"].id, "owner_name": owner["b"].name, "tip": p2,
+                           "fork": git("rev-parse", "--short", base), "name": name,
+                           "commits": side, "merges": [merge]})
+    for g in groups:
+        first = g["commits"][-1]["hash"]
+        g["id"] = "sub-" + first
+        g["name"] = g["name"] or SUB_NAMES.get(first) or f"unnamed side line from {first}"
+        g["dates"] = (g["commits"][-1]["date"], g["merges"][-1]["date"])
+    return groups
 
 
 def unmapped_branches() -> list[str]:
@@ -517,37 +587,80 @@ def open_questions() -> dict[str, list[tuple[str, str, str]]]:
 E = html.escape
 
 
-def render_tree(facts: list[dict]) -> str:
-    pos = {}
-    depth = {}
-    for i, f in enumerate(facts):
-        b = f["b"]
-        depth[b.id] = 0 if not f["pid"] else depth.get(f["pid"], 0) + 1
-        pos[b.id] = (20 + depth[b.id] * 30, 30 + i * 54)
-    height = 30 + len(facts) * 54
-    parts = [f'<svg id="tree" viewBox="0 0 540 {height}" xmlns="http://www.w3.org/2000/svg" '
-             'role="group" aria-label="Branch dependency tree">']
+def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
+    rows: list[tuple[str, dict, bool]] = []
     for f in facts:
-        b = f["b"]
-        if f["pid"] and f["pid"] in pos:
-            (px, py), (x, y) = pos[f["pid"]], pos[b.id]
-            parts.append(f'<path class="edge" data-to="{b.id}" d="M{px} {py} V{y} H{x - 9}"/>')
-    for f in facts:
-        b = f["b"]
-        x, y = pos[b.id]
-        if f["pid"]:
-            meta = f"+{f['ahead_parent']} · {f['date'][5:]} · {f['status']}"
+        rows.append((f["b"].id, f, False))
+        if with_subs:
+            rows.extend((g["id"], g, True) for g in subs if g["owner"] == f["b"].id)
+    pos, depth = {}, {}
+    for i, (rid, x, is_sub) in enumerate(rows):
+        pid = x["owner"] if is_sub else x["pid"]
+        depth[rid] = 0 if not pid else depth.get(pid, 0) + 1
+        pos[rid] = (20 + depth[rid] * 30, 30 + i * 54)
+    height = 30 + len(rows) * 54
+    sid = "tree-full" if with_subs else "tree"
+    parts = [f'<svg id="{sid}" class="tree-svg" viewBox="0 0 540 {height}" xmlns="http://www.w3.org/2000/svg" '
+             f'role="group" aria-label="Branch dependency tree{" with sub-branches" if with_subs else ""}">']
+    for rid, x, is_sub in rows:
+        pid = x["owner"] if is_sub else x["pid"]
+        if pid and pid in pos:
+            (px, py), (cx, cy) = pos[pid], pos[rid]
+            cls = "edge sub" if is_sub else ("edge merged" if x.get("merged") else "edge")
+            parts.append(f'<path class="{cls}" data-to="{rid}" d="M{px} {py} V{cy} H{cx - 9}"/>')
+    for rid, x, is_sub in rows:
+        cx, cy = pos[rid]
+        if is_sub:
+            n = len(x["commits"])
+            meta = f"merged into {x['owner_name']} · {n} commit{'s' if n != 1 else ''} · {x['dates'][1][5:]}"
+            name, cls, mcls = x["name"], "node sub", "meta"
+            dot = f'<circle class="subdot" cx="{cx}" cy="{cy}" r="7"/>'
         else:
-            meta = f"{f['tip']} · base"
-        cls = " local" if f["status_kind"] == "local" else ""
+            b = x["b"]
+            name, mcls = b.name, "meta" + (" local" if x["status_kind"] == "local" else "")
+            cls = "node merged" if x["merged"] else "node"
+            if x["merged"]:
+                when = f" on {x['merge_date'][5:]}" if x["merge_date"] else ""
+                meta = f"✓ merged into main{when} · +{x['ahead_parent']} · {x['date'][5:]}"
+                mcls = "meta ok"
+                dot = (f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--ok)"/>'
+                       f'<path class="tick" d="M{cx - 4} {cy} l3 3 l5 -6"/>')
+            else:
+                if x["pid"]:
+                    meta = f"+{x['ahead_parent']} · {x['date'][5:]} · {x['status']}"
+                else:
+                    inc = [f["b"].name for f in facts if f.get("merged")]
+                    meta = f"{x['tip']} · base" + (f" · includes {', '.join(inc)}" if inc else "")
+                dot = f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--{b.kind})"/>'
         parts.append(
-            f'<g class="node" tabindex="0" role="button" data-id="{b.id}" aria-label="{E(b.name)}">'
-            f'<rect class="hit" x="{x - 16}" y="{y - 18}" width="{540 - x + 10}" height="44" rx="6"/>'
-            f'<circle cx="{x}" cy="{y}" r="9" fill="var(--{b.kind})"/>'
-            f'<text class="name" x="{x + 18}" y="{y + 4}">{E(b.name)}</text>'
-            f'<text class="meta{cls}" x="{x + 18}" y="{y + 20}">{E(meta)}</text></g>')
+            f'<g class="{cls}" tabindex="0" role="button" data-id="{rid}" aria-label="{E(name)}">'
+            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{540 - cx + 10}" height="44" rx="6"/>'
+            f'{dot}<text class="name" x="{cx + 18}" y="{cy + 4}">{E(name)}</text>'
+            f'<text class="{mcls}" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
     parts.append("</svg>")
     return "".join(parts)
+
+
+def render_sub_card(g: dict, facts_by_id: dict[str, dict]) -> str:
+    merges = "".join(f'<li><code>{m["hash"]}</code> <span class="d">{m["date"]}</span> {E(m["subject"])}</li>'
+                     for m in g["merges"])
+    rows = "".join(f'<li><code>{c["hash"]}</code> <span class="d">{c["date"]}</span> {E(c["subject"])}</li>'
+                   for c in g["commits"])
+    owner = f'<a href="#{g["owner"]}" data-go="{g["owner"]}">{E(g["owner_name"])}</a>'
+    n = len(g["commits"])
+    return (
+        f'<article class="card subcard" id="b-{g["id"]}" data-id="{g["id"]}" style="--c: var(--muted)">'
+        f'<div class="head"><span class="name">{E(g["name"])}</span><span class="tag">{g["dates"][1]}</span>'
+        '<span class="tag">sub-branch</span><span class="tag">merged, branch deleted</span></div>'
+        f'<p class="purpose">A side line used while building {owner}. Its work was merged in and the branch '
+        'itself no longer exists; only its commits remain, inside the parent branch.</p>'
+        f'<h4>Merged by</h4><ul>{merges}</ul>'
+        f'<dl class="facts"><dt>Merged into</dt><dd>{owner}</dd>'
+        f'<dt>Forked from</dt><dd><code>{g["fork"]}</code></dd>'
+        f'<dt>Commits</dt><dd>{n}, {g["dates"][0]} to {g["dates"][1]}</dd>'
+        f'<dt>Look at it</dt><dd><code>git log --oneline {g["fork"]}..{g["commits"][0]["hash"]}</code></dd></dl>'
+        f'<details><summary>Commits ({n})</summary><ol class="commits">{rows}</ol></details>'
+        "</article>")
 
 
 def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
@@ -565,8 +678,14 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     if f["pid"]:
         warn = ""
         behind = f", {f['behind_parent']} behind parent" if f["behind_parent"] else ""
-        dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
-                  f"{f['ahead_main']} ahead of main{warn}</dd>")
+        if f.get("merged"):
+            dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']}, all now in main</dd>")
+        else:
+            dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
+                      f"{f['ahead_main']} ahead of main{warn}</dd>")
+    if f.get("merged"):
+        mc = f" by <code>{f['merge_commit']}</code> on {f['merge_date']}" if f["merge_commit"] else ""
+        dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into main{mc}</dd>')
     dl.append(f"<dt>Tip</dt><dd><code>{f['tip']}</code> · {f['date']}</dd>")
     if f["pid"]:
         dl.append(f"<dt>Check out</dt><dd><code>git switch {E(b.name)}</code><br>"
@@ -714,6 +833,7 @@ def render_questions(q: dict) -> str:
 def build() -> str:
     facts = branch_facts()
     by_id = {f["b"].id: f for f in facts}
+    subs = sub_branches(facts)
     mods = module_facts()
     flows = dataflow_facts()
     qs = open_questions()
@@ -747,17 +867,33 @@ def build() -> str:
                      "(merges and documentation added after the branches were made, such as this page). Check <code>README.md</code> "
                      "for conflicts when merging, because both sides edit it.")
 
+    merged = [f["b"].name for f in facts if f.get("merged")]
+    lede_state = ("<strong>The pipeline code and specs live on branches that build on each other in a chain, "
+                  "and are not merged into <code>main</code> yet.</strong> ")
+    if merged:
+        lede_state += ("Merged so far: " + ", ".join(f"<code>{E(n)}</code>" for n in merged)
+                       + ", shown with a green tick in the tree.")
+    else:
+        lede_state += "No branch has been merged into <code>main</code> yet."
     gs = "".join(
         f'<li><h4>{t}</h4><p>{p}</p>' + (f'<pre><code>{E(c)}</code></pre>' if c else "") + "</li>"
         for t, p, c in GETTING_STARTED)
     decisions = "".join(f"<li><strong>{t}.</strong> {d} <span class=\"d\">{s}</span></li>" for t, d, s in DECISIONS)
     glossary = "".join(f'<div class="term"><dt>{t}</dt><dd>{d}</dd></div>' for t, d in GLOSSARY)
-    data = {"tree": {f["b"].id: f["pid"] for f in facts}, "order": [f["b"].id for f in facts]}
+    tree = {f["b"].id: f["pid"] for f in facts} | {g["id"]: g["owner"] for g in subs}
+    full = []
+    for f in facts:
+        full.append(f["b"].id)
+        full.extend(g["id"] for g in subs if g["owner"] == f["b"].id)
+    data = {"tree": tree, "order": [f["b"].id for f in facts], "full": full, "subs": [g["id"] for g in subs]}
 
     body = TEMPLATE
     for k, v in {
+        "LEDE_STATE": lede_state,
         "SNAPSHOT": today, "MAIN_TIP": main_tip, "CONTENT_REF": E(CONTENT_REF),
-        "TREE": render_tree(facts), "CARDS": "".join(render_card(f, by_id) for f in facts),
+        "TREE": render_tree(facts, subs, False) + render_tree(facts, subs, True),
+        "NSUBS": str(len(subs)),
+        "CARDS": "".join(render_card(f, by_id) for f in facts) + "".join(render_sub_card(g, by_id) for g in subs),
         "SUMMARY": render_summary_rows(facts), "FLOW": render_pipeline(mods),
         "MODULES": render_module_cards(mods), "COVERAGE": render_coverage(flows),
         "GETTING_STARTED": gs, "TIMELINE": render_timeline(), "DECISIONS": decisions,
@@ -834,12 +970,27 @@ TEMPLATE = r"""<!DOCTYPE html>
   @media (max-width: 900px) { .explorer { grid-template-columns: 1fr; } }
   .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
   .diagram svg { display: block; width: 100%; height: auto; }
-  #tree { min-width: 460px; }
-  #tree text { fill: var(--fg); font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
-  #tree text.meta { fill: var(--muted); font-size: 11.5px; }
-  #tree text.meta.local { fill: var(--res); }
+  .tree-svg { min-width: 460px; }
+  #tree-full { display: none; }
+  .subs-on #tree { display: none; } .subs-on #tree-full { display: block; }
+  .tree-svg text { fill: var(--fg); font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+  .tree-svg text.meta { fill: var(--muted); font-size: 11.5px; }
+  .tree-svg text.meta.local { fill: var(--res); }
   .edge { stroke: var(--line); stroke-width: 2; fill: none; transition: stroke .15s; }
   .edge.on { stroke: var(--fg); stroke-width: 2.5; }
+  .edge.merged { stroke: var(--ok); stroke-width: 3; }
+  .edge.sub { stroke-dasharray: 4 4; }
+  .tree-svg text.meta.ok { fill: var(--ok); font-weight: 700; }
+  .node.merged .hit { fill: color-mix(in srgb, var(--ok) 10%, transparent); }
+  .node .tick { fill: none; stroke: var(--card); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .node .subdot { fill: var(--card); stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 2; }
+  .node.sub text.name { fill: var(--muted); font-style: italic; }
+  .okline { color: var(--ok) !important; font-weight: 600; }
+  .lg-merged::before { background: var(--ok) !important; }
+  .lg-sub::before { background: transparent !important; border: 2px dashed var(--muted); box-sizing: border-box; }
+  .switch { cursor: pointer; color: var(--fg); font-weight: 600; }
+  .switch input { vertical-align: -1px; margin-right: 4px; }
+  .js #cards:not(.subs-visible) .card.subcard { display: none !important; }
   .node { cursor: pointer; outline: none; transition: opacity .15s; }
   .node .hit { fill: transparent; }
   .node:hover .hit, .node:focus-visible .hit { fill: var(--hover); }
@@ -954,7 +1105,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <h1 id="start">ABSdataAPI: branch map and newcomer guide</h1>
 <p class="sub">Generated {{SNAPSHOT}} from <code>main</code> at <code>{{MAIN_TIP}}</code> by <code>scripts/build_branch_map.py</code>. A record of that day: <a href="#regen">regenerate</a> it to see the current state.</p>
 
-<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia. It polls the ABS Data API (SDMX 2.1), turns codelist codes into readable labels, and writes CSV/Parquet with provenance metadata. <code>main</code> holds the research that started the project and this page. <strong>All code and specs live on branches that build on each other in a chain. None of them has been merged into <code>main</code> yet.</strong></p>
+<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia. It polls the ABS Data API (SDMX 2.1), turns codelist codes into readable labels, and writes CSV/Parquet with provenance metadata. {{LEDE_STATE}}</p>
 
 <div class="start">
   <a href="#setup"><strong>Run it</strong><span>Install, test and run one dataflow on <code>feat/data-dictionary</code>.</span></a>
@@ -968,10 +1119,12 @@ TEMPLATE = r"""<!DOCTYPE html>
   <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs (agent rules)</span>
   <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
   <span style="--c: var(--res)">research</span>
+  <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
 </div>
+<p class="hint"><label class="switch"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>: research side lines that were merged into a branch and then deleted, such as the probe branches used while building the Phase 1 pipeline.</p>
 <p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its commits.</p>
 <div class="explorer">
-  <div class="diagram">{{TREE}}</div>
+  <div class="diagram" id="tree-wrap">{{TREE}}</div>
   <div class="panel" aria-live="polite">
     <div class="panel-nav">
       <span><button type="button" id="prev" aria-label="Previous branch">↑ Prev</button> <button type="button" id="next" aria-label="Next branch">↓ Next</button></span>
@@ -1038,12 +1191,20 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
 (() => {
   const D = JSON.parse(document.getElementById('data').textContent);
   const ancestors = id => { const out = []; for (let p = D.tree[id]; p; p = D.tree[p]) out.push(p); return out; };
-  const svg = document.getElementById('tree'), cards = document.getElementById('cards');
+  const svg = document.getElementById('tree-wrap'), cards = document.getElementById('cards');
+  const subsBox = document.getElementById('showsubs');
+  const visible = () => (subsBox.checked ? D.full : D.order);
+  function setSubs(on) {
+    subsBox.checked = on;
+    svg.classList.toggle('subs-on', on);
+    cards.classList.toggle('subs-visible', on);
+  }
   const rows = document.querySelector('#summary tbody');
   let current = null;
 
   function select(id, { scroll = false, push = true } = {}) {
-    if (!D.order.includes(id)) return;
+    if (!D.full.includes(id)) return;
+    if (D.subs.includes(id) && !subsBox.checked) setSubs(true);
     current = id;
     const lit = new Set([id, ...ancestors(id)]);
     svg.classList.add('dim');
@@ -1058,7 +1219,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     if (push) history.replaceState(null, '', '#' + id);
     if (scroll) document.getElementById('branches').scrollIntoView({ behavior: 'smooth' });
   }
-  const from = (id, d) => D.order[(D.order.indexOf(id) + d + D.order.length) % D.order.length];
+  const from = (id, d) => { const o = visible(); return o[(o.indexOf(id) + d + o.length) % o.length]; };
   const step = d => select(from(current, d));
 
   svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && select(n.dataset.id); });
@@ -1067,7 +1228,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.dataset.id); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); select(from(n.dataset.id, e.key === 'ArrowDown' ? 1 : -1));
-      svg.querySelector(`.node[data-id="${current}"]`).focus();
+      [...svg.querySelectorAll(`.node[data-id="${current}"]`)].find(x => x.getBoundingClientRect().height > 0)?.focus();
     }
   });
   rows.addEventListener('click', e => { const r = e.target.closest('tr'); r && select(r.dataset.id, { scroll: true }); });
@@ -1077,6 +1238,10 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   });
   document.getElementById('prev').onclick = () => step(-1);
   document.getElementById('next').onclick = () => step(1);
+  subsBox.addEventListener('change', () => {
+    setSubs(subsBox.checked);
+    if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else select(current);
+  });
   const all = document.getElementById('showall');
   all.onclick = () => { const on = cards.classList.toggle('all'); all.textContent = on ? 'Show one branch' : 'Show all branches'; };
 
@@ -1127,7 +1292,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   function fromHash(initial) {
     let h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
-    if (D.order.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
+    if (D.full.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
     else if (initial) select(D.order[D.order.length - 1], { push: false });
   }
   window.addEventListener('hashchange', () => fromHash(false));
