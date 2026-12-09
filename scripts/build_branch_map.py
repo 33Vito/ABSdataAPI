@@ -180,20 +180,24 @@ BRANCHES: list[Branch] = [
     ),
     Branch(
         "guide", "docs/branch-map-guide", "main", "docs",
-        "A content rewrite of this page for newcomers, reviewed by Codex in two rounds. "
-        "Merged into <code>main</code> on 2026-12-09.",
+        "Integration branch for changes to this page and <code>scripts/build_branch_map.py</code>. "
+        "Initial newcomer rewrite was merged into <code>main</code> on 2026-12-09 (<code>d955193</code>); "
+        "now carries follow-up branch-map work merged back from child branches.",
         [
             "Purpose and status-at-a-glance at the top; the 12 configured series with date ranges; "
             "what a run prints and where its files land; terms explained at first use.",
             "Separates \"eligible to merge\" from \"approved\", and records the exception that routine "
             "branch-map updates are committed directly on <code>main</code>.",
+            "Fast-forwarded with <code>main</code> (including <code>docs/agents-md-branch-map-wording</code>) "
+            "and merged <code>docs/branch-map-diff-summary</code> (<code>a2d78da</code>).",
         ],
-        ["Merged. The branch is kept on purpose, as a record of this rewrite; do not delete it."],
+        ["Awaiting Tony's yes to merge into <code>main</code>."],
     ),
     Branch(
-        "bmrules", "docs/agents-md-branch-map-wording", "main", "docs",
+        "bmrules", "docs/agents-md-branch-map-wording", "guide", "docs",
         "Tighter wording of the two branch-map rules in <code>AGENTS.md</code>, fact-checked against this "
-        "script in three rounds. Merged into <code>main</code> on 2026-12-09.",
+        "script in three rounds. Merged into <code>main</code> on 2026-12-09 (<code>60cc193</code>) and "
+        "included in <code>docs/branch-map-guide</code>.",
         [
             "Branch-map updates run in the worktree that has <code>main</code> checked out, after "
             "<code>git fetch --all --prune</code> and <code>git pull --ff-only</code>; a stale local "
@@ -205,17 +209,19 @@ BRANCHES: list[Branch] = [
         ["Merged. Keep the branch as a record of the wording review."],
     ),
     Branch(
-        "bmdiff", "docs/branch-map-diff-summary", "main", "docs",
-        "Adds three-dot diff summaries (vs <code>main</code> and vs parent) to this page's summary table "
-        "and branch cards.",
+        "bmdiff", "docs/branch-map-diff-summary", "guide", "docs",
+        "Adds branch diff summaries (vs <code>main</code> and vs parent), GitHub compare links, and a "
+        "dark/light theme toggle to this page.",
         [
             "Computes per-file diff stats (<code>--numstat</code> and <code>--name-status</code> with "
             "<code>-M -z</code>) in <code>scripts/build_branch_map.py</code>.",
-            "Adds <code>Diff vs parent</code> and <code>Diff vs main</code> columns to the summary table "
-            "and collapsible changed-file lists with reproducible <code>git diff --stat</code> commands "
-            "to each branch card.",
+            "Adds <code>Diff vs parent</code> and <code>Diff vs main</code> columns with GitHub compare "
+            "links to the summary table, collapsible changed-file lists to each branch card, and a "
+            "top-right dark/light theme toggle.",
+            "Merged into <code>docs/branch-map-guide</code> (<code>a2d78da</code>).",
         ],
-        ["Awaiting Tony's yes to merge into <code>main</code>."],
+        ["Merged into <code>docs/branch-map-guide</code>; lands in <code>main</code> when "
+         "<code>docs/branch-map-guide</code> is merged."],
     ),
 ]
 
