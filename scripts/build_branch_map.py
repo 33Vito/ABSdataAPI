@@ -1,0 +1,1143 @@
+#!/usr/bin/env python3
+"""Build docs/branch-map.html: a newcomer guide and dated record of the repository's branches.
+
+Facts that git knows (branch tips, commit counts, dates, commit lists, push status, module
+docstrings, configured dataflows, data dictionaries, open questions) are read from the local
+repository each time the script runs. The prose (what each branch is for, glossary, decisions)
+is curated in this file: update it when the work changes.
+
+Usage (from the repository root, after `git fetch --all --prune`):
+
+    python3 scripts/build_branch_map.py            # writes docs/branch-map.html
+    python3 scripts/build_branch_map.py --out PATH
+
+Standard library only. It reads git; it never changes a branch or a remote.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import datetime as dt
+import html
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+# Ref whose files describe the most complete state of the code (modules, config, spec).
+CONTENT_REF = "feat/data-dictionary"
+SPEC_REF = "feat/data-dictionary"
+SPEC_PATH = "docs/spec/ingestion-pipeline.md"
+PROTOTYPE_PATH = "research/data-dictionary/prototype.md"
+
+# ---------------------------------------------------------------------------------------------
+# Curated content
+# ---------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Branch:
+    id: str
+    name: str
+    parent: str | None
+    kind: str  # main | docs | feat | spec | res
+    purpose: str
+    done: list[str]
+    next: list[str] = field(default_factory=list)
+
+
+BRANCHES: list[Branch] = [
+    Branch(
+        "main", "main", None, "main",
+        "The research that started the project, plus this page. There is no pipeline code here yet.",
+        [
+            "ABS API implementation evidence: <code>docs/research/abs-api-research.md</code> "
+            "(verified dataflows and the Phase 1 architecture).",
+            "How five central banks design data ingestion: <code>docs/research/central-bank-ingestion/</code>.",
+            "Research on ABS series continuity and on reconciling with published tables.",
+        ],
+        ["Merge the branch chain in order (see <a href=\"#merge\">Merging into main</a>)."],
+    ),
+    Branch(
+        "docs", "docs/agents-md-v0.1", "main", "docs",
+        "The base rules for coding agents. Every other branch builds on this one.",
+        [
+            "Rewrote <code>AGENTS.md</code> as the v0.1 agent instructions: ingestion invariants, "
+            "output contract, roles and routing.",
+            "Reconciled the ABS evidence and recorded the licence conditions.",
+            "Pointed the release-timing rule at its research note. <code>CLAUDE.md</code> now links "
+            "to the research notes.",
+        ],
+        ["Ready to merge first: everything else depends on it."],
+    ),
+    Branch(
+        "readrba", "research/readrba-review", "docs", "res",
+        "What we can learn from how the <code>readrba</code> R package ingests RBA data. "
+        "A side branch that nothing else builds on.",
+        [
+            "<code>docs/research/readrba-ingestion-review.md</code>, plus a commit fixing three "
+            "accuracy statements in it.",
+        ],
+        ["Can be merged any time after <code>docs/agents-md-v0.1</code>."],
+    ),
+    Branch(
+        "phase1", "feat/phase1-pipeline", "docs", "feat",
+        "The Phase 1 ingestion pipeline (channel C1, the ABS Data API): the core codebase.",
+        [
+            "Python package <code>src/absdataapi/</code>: see <a href=\"#pipeline\">How the pipeline "
+            "works</a> for each module.",
+            "Started as a single CPI 2.0.0 monthly slice; now covers 5 dataflows (see "
+            "<a href=\"#coverage\">Dataflow coverage</a>).",
+            "Append-only revision store, including revisions where only the metadata changed; "
+            "<code>base_period_status</code>; completeness checks; series lineage in "
+            "<code>config/lineage.yaml</code>.",
+            "Research sub-branches with live API probes were merged in, and fixes from Critic "
+            "review rounds were applied.",
+        ],
+        [
+            "Milestones M0 and M1 of the spec are done here. Phase 2 starts at M2.",
+            "Not yet observed on a real ABS release day.",
+        ],
+    ),
+    Branch(
+        "spec", "spec/multi-channel-ingestion", "phase1", "spec",
+        "The Phase 2 design, built on top of the Phase 1 pipeline. Phase 1 is merged into this branch.",
+        [
+            "<code>docs/spec/ingestion-pipeline.md</code> (Draft v0.2): channels C2–C7, series "
+            "mapping, reconciliation engine, decision matrix and milestones M2–M6.",
+            "The last fix covers the RBA lag alert trigger and staleness of alerts and refresh schedules.",
+            "Its tip is where all the data-dictionary work starts.",
+        ],
+        [
+            "Still a draft for review by the TL.",
+            "Next build milestone is M2: ABS Excel (C2) for the headline tables, "
+            "<code>series-map.yaml</code> and <code>reconcile.py</code>.",
+            "See <a href=\"#questions\">Open questions</a> (spec §12).",
+        ],
+    ),
+    Branch(
+        "ddres", "research/data-dictionary-research", "spec", "res",
+        "Background research on data dictionaries and on watching ABS for changes.",
+        [
+            "<code>docs/research/data-dictionary-research.md</code>, including a clarification on "
+            "string observation types and unit constraints.",
+        ],
+        ["Not in the history of <code>feat/data-dictionary</code>. Decide whether to merge it or keep it as background."],
+    ),
+    Branch(
+        "dddesign", "research/data-dictionary-design", "spec", "res",
+        "Design for <code>data-dict.yaml</code> and the per-release data-diff report.",
+        [
+            "<code>design.md</code>, a mock CPI-monthly <code>data-dict.yaml</code>, and a mock "
+            "release diff report in Markdown and HTML.",
+            "Fixes from the UI review (B1, N1–N6) and from Critic R1 (the no-change gate and the "
+            "config boundary) are applied.",
+        ],
+        [
+            "Its mock files were copied into <code>feat/data-dictionary</code>, but this branch "
+            "was never merged there. Merging both may give duplicate-file conflicts.",
+        ],
+    ),
+    Branch(
+        "ddproto", "research/data-dictionary-prototype", "spec", "res",
+        "A working prototype of the data-dict and data-diff tools.",
+        [
+            "<code>datadict.py</code> (generate and validate), <code>datadiff.py</code>, "
+            "<code>snapshots.py</code> and command-line hooks, with tests.",
+            "The write-up records a run against the live ABS API.",
+        ],
+        ["Superseded by <code>feat/data-dictionary</code>, which builds on it."],
+    ),
+    Branch(
+        "featdd", "feat/data-dictionary", "ddproto", "feat",
+        "Turns the prototype into a pipeline feature.",
+        [
+            "The data dictionary is seeded once (<code>absdataapi seed</code>), then only checked. "
+            "<code>cpi-monthly</code> and <code>lf-monthly</code> are seeded and curated by hand.",
+            "Checks and diffs only report problems; they never block a run. The snapshot diff says "
+            "\"no changes\" only when the revision store added no rows, the keyed row diff is empty and "
+            "the dictionary diff is empty.",
+            "<code>typedview.py</code> publishes a typed Parquet view next to the string Parquet. "
+            "Regenerating it reads the live view from the outputs directory you pass in.",
+            "Spec §4.3 (storage layout) and the prototype doc are updated to match.",
+        ],
+        [
+            "Not yet tested across a real ABS release: all pulls so far were on 2026-12-08 with no "
+            "release in between. The next monthly CPI or LF release is the real test.",
+            "Prototype open questions Q4–Q6 remain (see <a href=\"#questions\">Open questions</a>).",
+            "Seed dictionaries for <code>cpi-quarterly</code>, <code>ana-agg-quarterly</code> and "
+            "<code>wpi-quarterly</code>.",
+        ],
+    ),
+]
+
+KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research"}
+
+# Steps of one live run, in order. "module" is a file under src/absdataapi/.
+PIPELINE_STEPS = [
+    ("config", "config.py", "Load config", "Dataflows, versions, keys and evidence from <code>config/</code>."),
+    ("structure", "structure.py", "Structure check", "Compare versions, DSD and codelist hashes with the pin, before any fetch."),
+    ("fetch", "fetch.py", "Bounded fetch", "Versioned request with period bounds; raw response kept with its sha256."),
+    ("codelist", "codelist.py", "Resolve labels", "Codes stay as stored values; labels come from the pinned codelists."),
+    ("invariants", "invariants.py", "Checks", "Completeness, base period and reconciliation gate. Failures quarantine."),
+    ("store", "store.py", "Write outputs", "CSV and string Parquet, plus the regeneration <code>content_hash</code>."),
+    ("typedview", "typedview.py", "Typed view", "<code>{stem}.typed.parquet</code> with decimal values and real nulls."),
+    ("revisions", "revisions.py", "Revision store", "Append-only; a changed value becomes a new row, never an overwrite."),
+    ("manifest", "manifest.py", "Manifest", "Provenance record that travels with each output."),
+]
+PIPELINE_SIDE = [
+    ("snapshots", "snapshots.py", "Snapshot", "Copy the published run and the curated dict into a snapshot store."),
+    ("datadict", "datadict.py", "Check against dict", "Validate rows against <code>config/data-dict/&lt;dataflow&gt;.yaml</code>."),
+    ("datadiff", "datadiff.py", "Diff", "Keyed row and dict diff against the previous snapshot."),
+]
+PIPELINE_SUPPORT = [
+    ("pipeline", "pipeline.py", "Orchestration", "Runs the steps; live run and offline regeneration share one path."),
+    ("periods", "periods.py", "Periods", "Monthly and quarterly SDMX period arithmetic."),
+    ("main", "__main__.py", "Command line", "<code>python -m absdataapi …</code>"),
+]
+
+GETTING_STARTED = [
+    ("Get the code", "The pipeline is not on <code>main</code> yet. Use the newest branch. If git says the branch "
+     "is already used by another worktree, open that folder instead.",
+     "git fetch --all --prune\ngit switch feat/data-dictionary\ngit worktree list    # where each branch is checked out"),
+    ("Install", "Python 3.11 or later. Dependencies are <code>httpx</code>, <code>pyarrow</code> and <code>pyyaml</code>.",
+     "python3 -m venv .venv && source .venv/bin/activate\npip install -e '.[dev]'"),
+    ("Run the tests", "Offline by default. Tests that call the live ABS API are marked <code>live</code>.",
+     "pytest              # offline tests\npytest -m live      # also call the live ABS Data API"),
+    ("Run one dataflow", "Names come from <code>config/dataflows.yaml</code>. Output goes to <code>outputs/</code> (never committed).",
+     "python -m absdataapi run --dataflow cpi-monthly\npython -m absdataapi run --dataflow cpi-monthly --snapshot   # also check and diff"),
+    ("Rebuild a run offline", "Reprocesses the raw snapshot with the network disabled and compares hashes.",
+     "python -m absdataapi regenerate --dataflow cpi-monthly --run-id RUN_ID"),
+    ("Read the rules", "Before changing anything, read <code>README.md</code> (layout, naming, evidence rules) "
+     "and <code>AGENTS.md</code> (ingestion invariants and output contract).", ""),
+]
+
+# Dated milestones. Date and subject are read from git for the commit named.
+TIMELINE = [
+    ("6e2704e", "Research complete on main", "ABS API evidence, central-bank design study, series continuity and reconciliation research."),
+    ("6e1a9c1", "Agent rules v0.1", "AGENTS.md rewritten with the ingestion invariants every later change follows."),
+    ("4686534", "First pipeline slice", "Phase 1 thin slice for CPI 2.0.0 monthly."),
+    ("37d2ac2", "Metadata-only revisions", "The revision store records a change even when only the metadata moved."),
+    ("5ce04c0", "Five dataflows", "Pipeline extended to CPI_Q, LF, ANA_AGG and WPI."),
+    ("9f956db", "Phase 2 spec", "Ingestion spec rewritten as the Phase 2 design on top of the built C1 pipeline."),
+    ("c82ba84", "Data-dict prototype", "Prototype of data-dict.yaml generate/validate, snapshot store and data diff."),
+    ("4442264", "Data-dict decisions applied", "Seed once and check only; typed view; report only; no-change verdict."),
+    ("1be79ec", "Typed view published", "The typed Parquet view becomes a pipeline output."),
+]
+
+DECISIONS = [
+    ("Config, not code", "Every dataflow ID, version, key and tolerance lives in <code>config/</code> with an evidence locator and a <code>verified_on</code> date.", "AGENTS.md invariants 1–2"),
+    ("Never switch version automatically", "A new ABS dataflow version raises an alert; the request stays on the pinned version.", "AGENTS.md invariant 3"),
+    ("Bounded, versioned fetches only", "No <code>updatedAfter</code>, no unversioned requests; every request has period bounds.", "AGENTS.md invariant 4"),
+    ("Codes are the data, labels are derived", "Labels come from the pinned codelist version, never \"latest\".", "AGENTS.md invariant 5"),
+    ("Append-only revisions", "A revision is a new row; earlier rows are never rewritten.", "AGENTS.md invariant 7"),
+    ("Data dictionary seeded once, curated by hand", "Runs only check against the committed file; they never regenerate it.", "Decision 2026-12-09, prototype §0"),
+    ("Checks and diffs report, never block", "A failing dict check still publishes the run and raises no alert.", "Decision 2026-12-09, prototype §0"),
+    ("Separate typed Parquet view", "The string Parquet and its <code>content_hash</code> stay unchanged; typed values go in their own file.", "Decision 2026-12-09, prototype §0"),
+]
+
+GLOSSARY = [
+    ("SDMX", "Statistical Data and Metadata eXchange: the standard behind the ABS Data API. Data is requested by dataflow and series key."),
+    ("Dataflow", "One ABS dataset in the API, such as <code>CPI</code> or <code>LF</code>, identified by agency, ID and exact version (e.g. <code>ABS,CPI,2.0.0</code>)."),
+    ("DSD", "Data Structure Definition: the dimensions and attributes of a dataflow and which codelists they use."),
+    ("Codelist", "The allowed codes for one dimension, with labels (e.g. <code>CL_TSEST</code>: 10 = Original, 20 = Seasonally adjusted). Always used at a pinned version."),
+    ("Series key", "Dot-separated codes, one per dimension, that pick out one series, e.g. <code>1.10001.10.50.M</code>."),
+    ("Pinned structure", "The versions and sha256 hashes of the DSD and codelists recorded in config. A change quarantines the run before fetch."),
+    ("Raw snapshot", "The exact API response bodies of a run, kept with URL, fetch time and sha256, so the run can be rebuilt offline."),
+    ("Regenerate", "Rebuild a run from its raw snapshot with the network disabled, and check that the output hashes match."),
+    ("Quarantine", "A run that fails an invariant is held back instead of published, with the reason recorded."),
+    ("Revision store", "Append-only history of every observation value per series identity, used to detect revisions."),
+    ("Manifest", "The provenance JSON published with each output: requests, hashes, versions, checks, code commit."),
+    ("<code>content_hash</code>", "Hash over the published rows used to compare a regeneration with the live run."),
+    ("Base period", "The reference period of an index (e.g. 2011–12 = 100). Rows carry <code>base_period_status</code>: verified, declared_only, quarantined or not_stated."),
+    ("Lineage", "Hand-kept links between series across versions or dataflows (rebase, break, replacement) in <code>config/lineage.yaml</code>. Never spliced automatically."),
+    ("Data dictionary", "<code>config/data-dict/&lt;dataflow&gt;.yaml</code>: column names, types, units and allowed codes, in the data-dict format. Seeded once, then curated."),
+    ("Typed view", "<code>{stem}.typed.parquet</code>: the published rows with <code>obs_value</code> as decimal and empty strings as nulls."),
+    ("Data diff", "A keyed comparison of two snapshots: rows added, dropped or edited, and dictionary changes."),
+    ("Channels C1–C7", "Phase 2 sources: C1 ABS Data API (built), C2 ABS Excel, C3 Time Series Directory, C4 Indicator API, C5 RBA tables, C6 web scraping, C7 agent-assisted."),
+    ("[V] [P] [Q]", "Tags in the spec: verified by evidence or code, a proposal, or an open question for the TL."),
+    ("Critic R1 / R2", "Review rounds by the Critic Bot on a committed snapshot. At most two rounds per artifact (AGENTS.md)."),
+    ("Bots", "Research, Coding, Design, Critic and Chief Bots: agent roles with owned paths, set in AGENTS.md."),
+    ("Orca checkpoint", "Automatic commits made by the Orca agent workspace between turns. Not on any branch; safe to ignore."),
+]
+
+WATCH = [
+    "<strong>The design branch was copied, not merged.</strong> <code>feat/data-dictionary</code> contains the mock files "
+    "from <code>research/data-dictionary-design</code>, but neither data-dictionary research branch is in its history.",
+    "<strong>Stray checkpoint commits.</strong> Some agent <code>orca checkpoint</code> commits are not on any branch and can be ignored.",
+    "<strong>Prototype write-up location.</strong> <code>research/data-dictionary/prototype.md</code> sits in a top-level "
+    "<code>research/</code> folder that README's layout does not list (prototype open question Q4).",
+]
+
+MERGE_ORDER = [
+    "<code>docs/agents-md-v0.1</code>",
+    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> can be merged at any point after step 1.",
+    "<code>spec/multi-channel-ingestion</code>",
+    "<code>research/data-dictionary-prototype</code>",
+    "<code>feat/data-dictionary</code>",
+    "Then decide whether to merge <code>research/data-dictionary-research</code> and "
+    "<code>research/data-dictionary-design</code> or keep them as background only.",
+]
+
+# ---------------------------------------------------------------------------------------------
+# Git
+# ---------------------------------------------------------------------------------------------
+
+
+def git(*args: str, check: bool = True) -> str:
+    res = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
+    if check and res.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {res.stderr.strip()}")
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def exists(ref: str) -> bool:
+    return subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref], cwd=REPO,
+                          capture_output=True).returncode == 0
+
+
+_REFS: dict[str, str | None] = {}
+
+
+def ref(name: str) -> str | None:
+    """The local branch if it exists, else its origin copy, else None."""
+    if name not in _REFS:
+        if exists(f"refs/heads/{name}"):
+            _REFS[name] = name
+        elif exists(f"refs/remotes/origin/{name}"):
+            _REFS[name] = f"origin/{name}"
+        else:
+            _REFS[name] = None
+    return _REFS[name]
+
+
+def required_ref(name: str) -> str:
+    r = ref(name)
+    if r is None:
+        raise SystemExit(f"error: {name} not found locally or on origin; run git fetch --all --prune "
+                         "or change CONTENT_REF/SPEC_REF in this script")
+    return r
+
+
+def show(ref: str, path: str) -> str | None:
+    res = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=REPO, capture_output=True, text=True)
+    return res.stdout if res.returncode == 0 else None
+
+
+def count(rng: str) -> int:
+    return int(git("rev-list", "--count", rng))
+
+
+def commits(rng: str) -> list[dict[str, str]]:
+    out = git("log", "--format=%h%x1f%ad%x1f%p%x1f%s", "--date=short", rng)
+    rows = []
+    for line in out.splitlines():
+        h, d, parents, s = line.split("\x1f", 3)
+        rows.append({"hash": h, "date": d, "subject": s, "merge": len(parents.split()) > 1})
+    return rows
+
+
+def push_status(name: str) -> tuple[str, str]:
+    remote = f"origin/{name}"
+    has_local, has_remote = exists(f"refs/heads/{name}"), exists(f"refs/remotes/{remote}")
+    if not has_remote:
+        return "local only", "local"
+    if not has_local:
+        return "on GitHub only", "ok"
+    ahead, behind = (int(x) for x in git("rev-list", "--left-right", "--count", f"{name}...{remote}").split())
+    if ahead == 0 and behind == 0:
+        return "pushed", "ok"
+    parts = []
+    if ahead:
+        parts.append(f"{ahead} not pushed")
+    if behind:
+        parts.append(f"{behind} behind origin")
+    return ", ".join(parts), "local"
+
+
+# ---------------------------------------------------------------------------------------------
+# Facts
+# ---------------------------------------------------------------------------------------------
+
+
+def branch_facts() -> list[dict]:
+    main_ref = required_ref("main")
+    by_id = {b.id: b for b in BRANCHES}
+    avail = {b.id for b in BRANCHES if ref(b.name)}
+    facts = []
+    for b in BRANCHES:
+        r = ref(b.name)
+        if r is None:
+            print(f"warning: branch {b.name} not found locally or on origin; skipped", file=sys.stderr)
+            continue
+        tip = git("rev-parse", "--short", r)
+        date = git("log", "-1", "--format=%ad", "--date=short", r)
+        f = {"b": b, "tip": tip, "date": date, "local": exists(f"refs/heads/{b.name}")}
+        f["status"], f["status_kind"] = push_status(b.name)
+        # A missing parent is skipped: hang the branch on its nearest available ancestor.
+        pid = b.parent
+        while pid and pid not in avail:
+            pid = by_id[pid].parent
+        f["pid"], f["reparented"] = pid, pid != b.parent
+        if pid:
+            parent = by_id[pid].name
+            pref = ref(parent)
+            f["parent_name"] = parent
+            f["parent_ok"] = subprocess.run(["git", "merge-base", "--is-ancestor", pref, r],
+                                            cwd=REPO).returncode == 0
+            f["ahead_parent"] = count(f"{pref}..{r}")
+            f["behind_parent"] = count(f"{r}..{pref}")
+            f["ahead_main"] = count(f"{main_ref}..{r}")
+            f["commits"] = commits(f"{pref}..{r}")
+        else:
+            f["commits"] = commits(r)[:15]
+        facts.append(f)
+    return facts
+
+
+def unmapped_branches() -> list[str]:
+    known = {b.name for b in BRANCHES}
+    local = git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
+    remote = [r.removeprefix("origin/") for r in
+              git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin").splitlines()
+              if r != "origin/HEAD" and r != "origin"]
+    return sorted((set(local) | set(remote)) - known)
+
+
+def module_facts() -> dict[str, dict]:
+    content = required_ref(CONTENT_REF)
+    chain = [ref(b.name) for b in BRANCHES if b.name != "main" and ref(b.name)]
+    out = {}
+    for steps in (PIPELINE_STEPS, PIPELINE_SIDE, PIPELINE_SUPPORT):
+        for key, mod, _, _ in steps:
+            path = f"src/absdataapi/{mod}"
+            src = show(content, path)
+            doc = ""
+            if src:
+                try:
+                    doc = ast.get_docstring(ast.parse(src)) or ""
+                except SyntaxError:
+                    doc = ""
+            first = next((n for n in chain if show(n, path) is not None), None)
+            first = first.removeprefix("origin/") if first else None
+            out[key] = {"path": path, "doc": doc, "since": first, "lines": len(src.splitlines()) if src else 0}
+    return out
+
+
+def dataflow_facts() -> list[dict]:
+    content = required_ref(CONTENT_REF)
+    text = show(content, "config/dataflows.yaml") or ""
+    dicts = set(git("ls-tree", "--name-only", f"{content}:config/data-dict", check=False).split())
+    typed = show(content, "src/absdataapi/typedview.py") is not None
+    q = "[\"']?"  # a YAML key may be bare, single- or double-quoted
+
+    def unq(v: str) -> str:
+        """A YAML scalar without its quotes and trailing comment."""
+        v = v.strip()
+        m = re.match(r"""^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')\s*(?:#.*)?$""", v)
+        if m:
+            return m[1] if m[1] is not None else m[2].replace("''", "'")
+        return re.sub(r"\s+#.*$", "", v).strip()
+
+    if re.search(r"(?m)^  - \{", text):
+        raise SystemExit("error: config/dataflows.yaml uses flow-style entries; this script reads block style only")
+    flows = []
+    blocks = re.split(rf"(?m)^  - {q}name{q}:[ \t]*", text)[1:]
+    if not blocks:
+        raise SystemExit("error: no dataflow entries parsed from config/dataflows.yaml; update dataflow_facts()")
+    for block in blocks:
+        name = unq(block.split("\n", 1)[0])
+
+        def get(k: str, block: str = block, name: str = name) -> str:
+            m = re.search(rf"(?m)^    {q}{k}{q}:[ \t]*(\S.*)$", block)
+            if not m:
+                raise SystemExit(f"error: dataflow {name} has no {k} in config/dataflows.yaml")
+            return unq(m[1])
+
+        def has(k: str, block: str = block) -> bool:
+            return re.search(rf"(?m)^    {q}{k}{q}:", block) is not None
+
+        flows.append({
+            "name": name, "id": get("id"), "version": get("version"), "freq": get("frequency"),
+            "series": len(re.findall(rf"(?m)^      - {q}key{q}:", block)),
+            "pinned": has("pinned_structure"), "base": has("base_invariant"),
+            "revisions": has("revisions"), "cadence": has("release_cadence"),
+            "typed": typed, "dict": f"{name}.yaml" in dicts,
+        })
+    return flows
+
+
+def md_inline(s: str) -> str:
+    """Escape, then render `code`, **bold** and *italic*. Drops Markdown links to their text."""
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+    s = html.escape(s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![*\w])\*([^*]+)\*(?!\w)", r"<em>\1</em>", s)
+    return s
+
+
+def open_questions() -> dict[str, list[tuple[str, str, str]]]:
+    out: dict[str, list[tuple[str, str, str]]] = {"spec": [], "prototype": []}
+    spec = show(required_ref(SPEC_REF), SPEC_PATH) or ""
+    sec = spec.split("## 12. Open questions", 1)
+    if len(sec) == 2:
+        for line in sec[1].splitlines():
+            m = re.match(r"^\| (Q\d+) \| (.+?) \| (.+?) \|$", line)
+            if m:
+                out["spec"].append((m[1], md_inline(m[2]), md_inline(m[3])))
+    proto = show(required_ref(CONTENT_REF), PROTOTYPE_PATH) or ""
+    sec = re.split(r"(?m)^## 6\. Open questions.*$", proto, maxsplit=1)
+    if len(sec) == 2:
+        body = re.split(r"(?m)^## ", sec[1], maxsplit=1)[0]
+        for m in re.finditer(r"(?m)^(\d+)\. (.+)$", body):
+            if "*Decided" in m[2]:
+                continue
+            title, _, rest = m[2].partition("** ")
+            out["prototype"].append((f"Q{m[1]}", md_inline(title + "**" if rest else m[2]), md_inline(rest)))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------------------------
+
+E = html.escape
+
+
+def render_tree(facts: list[dict]) -> str:
+    pos = {}
+    depth = {}
+    for i, f in enumerate(facts):
+        b = f["b"]
+        depth[b.id] = 0 if not f["pid"] else depth.get(f["pid"], 0) + 1
+        pos[b.id] = (20 + depth[b.id] * 30, 30 + i * 54)
+    height = 30 + len(facts) * 54
+    parts = [f'<svg id="tree" viewBox="0 0 540 {height}" xmlns="http://www.w3.org/2000/svg" '
+             'role="group" aria-label="Branch dependency tree">']
+    for f in facts:
+        b = f["b"]
+        if f["pid"] and f["pid"] in pos:
+            (px, py), (x, y) = pos[f["pid"]], pos[b.id]
+            parts.append(f'<path class="edge" data-to="{b.id}" d="M{px} {py} V{y} H{x - 9}"/>')
+    for f in facts:
+        b = f["b"]
+        x, y = pos[b.id]
+        if f["pid"]:
+            meta = f"+{f['ahead_parent']} · {f['date'][5:]} · {f['status']}"
+        else:
+            meta = f"{f['tip']} · base"
+        cls = " local" if f["status_kind"] == "local" else ""
+        parts.append(
+            f'<g class="node" tabindex="0" role="button" data-id="{b.id}" aria-label="{E(b.name)}">'
+            f'<rect class="hit" x="{x - 16}" y="{y - 18}" width="{540 - x + 10}" height="44" rx="6"/>'
+            f'<circle cx="{x}" cy="{y}" r="9" fill="var(--{b.kind})"/>'
+            f'<text class="name" x="{x + 18}" y="{y + 4}">{E(b.name)}</text>'
+            f'<text class="meta{cls}" x="{x + 18}" y="{y + 20}">{E(meta)}</text></g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
+    b = f["b"]
+    kids = [x["b"] for x in facts_by_id.values() if x["pid"] == b.id]
+    link = lambda bid: f'<a href="#{bid}" data-go="{bid}">{E(facts_by_id[bid]["b"].name)}</a>'  # noqa: E731
+    tags = f'<span class="tag">{f["date"]}</span><span class="tag">{KIND_LABEL[b.kind]}</span>'
+    tags += f'<span class="tag {"warn" if f["status_kind"] == "local" else ""}">{E(f["status"])}</span>'
+    done = "".join(f"<li>{x}</li>" for x in b.done)
+    nxt = "".join(f"<li>{x}</li>" for x in b.next)
+    moved = ' <span class="tag warn">listed parent not found</span>' if f["reparented"] else ""
+    dl = [f"<dt>Parent</dt><dd>{link(f['pid']) if f['pid'] else '—'}{moved}</dd>",
+          f"<dt>Built on by</dt><dd>{', '.join(link(k.id) for k in kids) or 'nothing'}</dd>"]
+    if f["pid"]:
+        warn = ""
+        behind = f", {f['behind_parent']} behind parent" if f["behind_parent"] else ""
+        dl.append(f"<dt>Commits</dt><dd>{f['ahead_parent']} on top of parent{behind}, "
+                  f"{f['ahead_main']} ahead of main{warn}</dd>")
+    dl.append(f"<dt>Tip</dt><dd><code>{f['tip']}</code> · {f['date']}</dd>")
+    if f["pid"]:
+        dl.append(f"<dt>Check out</dt><dd><code>git switch {E(b.name)}</code><br>"
+                  "<span class=\"d\">If git says it is already used by another worktree, open that folder "
+                  "instead: <code>git worktree list</code>.</span></dd>")
+    merge_tag = '<span class="tag">merge</span> '
+    rows = "".join(
+        f'<li><code>{c["hash"]}</code> <span class="d">{c["date"]}</span> '
+        f'{merge_tag if c["merge"] else ""}{E(c["subject"])}</li>'
+        for c in f["commits"])
+    label = "Commits on this branch" if f["pid"] else "Latest commits"
+    return (
+        f'<article class="card" id="b-{b.id}" data-id="{b.id}" style="--c: var(--{b.kind})">'
+        f'<div class="head"><span class="name">{E(b.name)}</span>{tags}</div>'
+        f'<p class="purpose">{b.purpose}</p>'
+        f'<h4>Done</h4><ul>{done}</ul>'
+        + (f'<h4>Next and open</h4><ul class="next">{nxt}</ul>' if nxt else "")
+        + f'<dl class="facts">{"".join(dl)}</dl>'
+        f'<details><summary>{label} ({len(f["commits"])})</summary><ol class="commits">{rows}</ol></details>'
+        "</article>")
+
+
+def render_summary_rows(facts: list[dict]) -> str:
+    out = []
+    for f in facts:
+        b = f["b"]
+        if not f["pid"]:
+            continue
+        cls = ' class="warn"' if f["status_kind"] == "local" else ""
+        out.append(
+            f'<tr data-id="{b.id}"><td><code>{E(b.name)}</code></td><td>{E(f["parent_name"])}</td>'
+            f'<td class="num">{f["ahead_parent"]}</td><td class="num">{f["ahead_main"]}</td>'
+            f'<td><code>{f["tip"]}</code></td><td>{f["date"]}</td><td{cls}>{E(f["status"])}</td></tr>')
+    return "".join(out)
+
+
+def render_pipeline(mods: dict[str, dict]) -> str:
+    # Main flow: two rows of boxes. Side flow: under the store step.
+    bw, bh, gx = 150, 64, 22
+    pos: dict[str, tuple[int, int]] = {}
+    row1, row2 = PIPELINE_STEPS[:5], PIPELINE_STEPS[5:]
+    for i, s in enumerate(row1):
+        pos[s[0]] = (10 + i * (bw + gx), 20)
+    for i, s in enumerate(row2):
+        pos[s[0]] = (10 + (4 - i) * (bw + gx), 130)
+    for i, s in enumerate(PIPELINE_SIDE):
+        pos[s[0]] = (10 + (1 + i) * (bw + gx), 250)
+    width = 10 + 5 * (bw + gx)
+    parts = [f'<svg id="flow" viewBox="0 0 {width} 330" xmlns="http://www.w3.org/2000/svg" role="group" '
+             'aria-label="Pipeline steps"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" '
+             'markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" '
+             'class="arrowhead"/></marker></defs>']
+
+    def arrow(a: str, b: str, cls: str = "") -> None:
+        (ax, ay), (bx, by) = pos[a], pos[b]
+        if ay == by:
+            x1, x2 = (ax + bw, bx) if bx > ax else (ax, bx + bw)
+            parts.append(f'<path class="flow-edge {cls}" d="M{x1} {ay + bh / 2} H{x2}" marker-end="url(#arr)"/>')
+        else:
+            parts.append(f'<path class="flow-edge {cls}" d="M{ax + bw / 2} {ay + bh} V{by}" marker-end="url(#arr)"/>')
+
+    keys = [s[0] for s in PIPELINE_STEPS]
+    for a, b in zip(keys, keys[1:]):
+        arrow(a, b)
+    arrow("manifest", "snapshots", "side")
+    side = [s[0] for s in PIPELINE_SIDE]
+    for a, b in zip(side, side[1:]):
+        arrow(a, b, "side")
+    parts.append('<text class="lane" x="14" y="274">optional, after a</text>'
+                 '<text class="lane" x="14" y="290">published run:</text>'
+                 '<text class="lane" x="14" y="306">run --snapshot</text>'
+                 '<text class="lane" x="14" y="322">(report only)</text>')
+    for group, cls in ((PIPELINE_STEPS, "step"), (PIPELINE_SIDE, "step side")):
+        for i, (key, mod, label, _) in enumerate(group):
+            x, y = pos[key]
+            num = f"{i + 1}. " if cls == "step" else ""
+            missing = "" if mods[key]["doc"] else " missing"
+            parts.append(
+                f'<g class="{cls}{missing}" tabindex="0" role="button" data-mod="{key}" aria-controls="mods" '
+                f'aria-pressed="false" aria-label="{E(label)}">'
+                f'<rect x="{x}" y="{y}" width="{bw}" height="{bh}" rx="8"/>'
+                f'<text class="t1" x="{x + 12}" y="{y + 26}">{E(num + label)}</text>'
+                f'<text class="t2" x="{x + 12}" y="{y + 46}">{E(mod)}</text></g>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def render_module_cards(mods: dict[str, dict]) -> str:
+    out = []
+    for key, mod, label, summary in PIPELINE_STEPS + PIPELINE_SIDE + PIPELINE_SUPPORT:
+        m = mods[key]
+        since = f'first appears on <code>{E(m["since"])}</code>' if m["since"] else "not found on any branch"
+        doc = "".join(f"<p>{md_inline(p)}</p>" for p in m["doc"].split("\n\n") if p.strip()) \
+            or "<p><em>No module docstring.</em></p>"
+        out.append(
+            f'<article class="mod" id="m-{key}" data-mod="{key}">'
+            f'<div class="head"><span class="name">{E(label)}</span><code>{E(m["path"])}</code></div>'
+            f'<p class="purpose">{summary}</p>'
+            f'<details open><summary>Module docstring ({m["lines"]} lines, from <code>{CONTENT_REF}</code>)</summary>{doc}</details>'
+            f'<p class="meta">{since}</p></article>')
+    return "".join(out)
+
+
+def yes(v: bool, text: str = "yes") -> str:
+    return f'<td class="y">✓ {text}</td>' if v else '<td class="n">—</td>'
+
+
+def render_coverage(flows: list[dict]) -> str:
+    rows = []
+    for f in flows:
+        rows.append(
+            f'<tr><td><code>{E(f["name"])}</code></td><td><code>{E(f["id"])}</code> {E(f["version"])}</td>'
+            f'<td>{"Monthly" if f["freq"] == "M" else "Quarterly" if f["freq"] == "Q" else E(f["freq"])}</td>'
+            f'<td class="num">{f["series"]}</td>'
+            + yes(f["pinned"]) + yes(f["base"]) + yes(f["revisions"]) + yes(f["typed"]) + yes(f["dict"], "seeded")
+            + "</tr>")
+    return "".join(rows)
+
+
+def render_timeline() -> str:
+    out = []
+    for h, title, text in TIMELINE:
+        if not exists(h):
+            continue
+        d = git("log", "-1", "--format=%ad", "--date=short", h)
+        refs = [x.removeprefix("origin/") for x in
+                git("branch", "-a", "--contains", h, "--format=%(refname:short)").splitlines()]
+        where = "main" if "main" in refs else next((b.name for b in BRANCHES if b.name in refs), refs[0] if refs else "?")
+        out.append(f'<li><span class="when">{d}</span><div><strong>{E(title)}</strong> '
+                   f'<code>{h}</code> <span class="d">on {E(where)}</span><br>{E(text)}</div></li>')
+    return "".join(out)
+
+
+def render_questions(q: dict) -> str:
+    spec = "".join(f"<tr><td>{n}</td><td>{t}</td><td>{d}</td></tr>" for n, t, d in q["spec"]) \
+        or '<tr><td colspan="3"><em>Not found in the spec.</em></td></tr>'
+    proto = "".join(f"<tr><td>{n}</td><td>{t}</td><td>{d}</td></tr>" for n, t, d in q["prototype"]) \
+        or '<tr><td colspan="3"><em>None open.</em></td></tr>'
+    return (f'<h3>Phase 2 spec, §12 <span class="src">{SPEC_PATH} on {SPEC_REF}</span></h3>'
+            f'<table class="q"><thead><tr><th>#</th><th>Question</th><th>Default if unanswered</th></tr></thead><tbody>{spec}</tbody></table>'
+            f'<h3>Data-dictionary prototype, §6 (still open) <span class="src">{PROTOTYPE_PATH} on {CONTENT_REF}</span></h3>'
+            f'<table class="q"><thead><tr><th>#</th><th>Question</th><th>Detail</th></tr></thead><tbody>{proto}</tbody></table>')
+
+
+def build() -> str:
+    facts = branch_facts()
+    by_id = {f["b"].id: f for f in facts}
+    mods = module_facts()
+    flows = dataflow_facts()
+    qs = open_questions()
+    extra = unmapped_branches()
+    main_tip = git("rev-parse", "--short", required_ref("main"))
+    today = dt.date.today().isoformat()
+    local = [f["b"].name for f in facts if f["status_kind"] == "local"]
+
+    watch = list(WATCH)
+    if local:
+        watch.insert(0, "<strong>Not fully pushed:</strong> " + ", ".join(f"<code>{E(n)}</code>" for n in local) + ".")
+    if extra:
+        watch.insert(0, "<strong>Branches not described on this page:</strong> "
+                     + ", ".join(f"<code>{E(n)}</code>" for n in extra)
+                     + ". Add them to <code>BRANCHES</code> in <code>scripts/build_branch_map.py</code>.")
+    for f in facts:
+        b = f["b"]
+        if f["reparented"]:
+            watch.insert(0, f"<strong><code>{E(b.name)}</code>: its listed parent was not found</strong>, so it is "
+                         f"shown under <code>{E(f.get('parent_name', 'main'))}</code>. Update <code>BRANCHES</code>.")
+        if f["pid"] and not f["parent_ok"] and f["pid"] != "main":
+            watch.insert(0, f"<strong><code>{E(b.name)}</code> is {f['behind_parent']} commit(s) behind its "
+                         f"parent <code>{E(f['parent_name'])}</code>.</strong> Merge or rebase it before "
+                         "merging it into main.")
+    roots = [f for f in facts if f["pid"] == "main"]
+    new_on_main = max((f["behind_parent"] for f in roots), default=0)
+    if new_on_main:
+        watch.append(f"<strong><code>main</code> has {new_on_main} commit(s) the branches do not have</strong> "
+                     "(documentation added after the branches were made, such as this page). Check <code>README.md</code> "
+                     "for conflicts when merging, because both sides edit it.")
+
+    gs = "".join(
+        f'<li><h4>{t}</h4><p>{p}</p>' + (f'<pre><code>{E(c)}</code></pre>' if c else "") + "</li>"
+        for t, p, c in GETTING_STARTED)
+    decisions = "".join(f"<li><strong>{t}.</strong> {d} <span class=\"d\">{s}</span></li>" for t, d, s in DECISIONS)
+    glossary = "".join(f'<div class="term"><dt>{t}</dt><dd>{d}</dd></div>' for t, d in GLOSSARY)
+    data = {"tree": {f["b"].id: f["pid"] for f in facts}, "order": [f["b"].id for f in facts]}
+
+    body = TEMPLATE
+    for k, v in {
+        "SNAPSHOT": today, "MAIN_TIP": main_tip, "CONTENT_REF": E(CONTENT_REF),
+        "TREE": render_tree(facts), "CARDS": "".join(render_card(f, by_id) for f in facts),
+        "SUMMARY": render_summary_rows(facts), "FLOW": render_pipeline(mods),
+        "MODULES": render_module_cards(mods), "COVERAGE": render_coverage(flows),
+        "GETTING_STARTED": gs, "TIMELINE": render_timeline(), "DECISIONS": decisions,
+        "QUESTIONS": render_questions(qs), "GLOSSARY": glossary,
+        "WATCH": "".join(f"<li>{w}</li>" for w in watch),
+        "MERGE": "".join(f"<li>{m}</li>" for m in MERGE_ORDER),
+        "DATA": json.dumps(data).replace("</", "<\\/"),
+    }.items():
+        body = body.replace("{{" + k + "}}", v)
+    return body
+
+
+TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABSdataAPI branch map and newcomer guide ({{SNAPSHOT}})</title>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
+    --main: #3b5bdb; --docs: #6b7280; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
+    --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
+      --main: #748ffc; --docs: #9ca3af; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+      --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 64px; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  nav.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+            backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  nav.top div { max-width: 1160px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 0.88rem; }
+  nav.top a { color: var(--muted); text-decoration: none; }
+  nav.top a:hover, nav.top a.on { color: var(--fg); }
+  nav.top a.on { font-weight: 600; }
+  main { max-width: 1160px; margin: 0 auto; padding: 36px 24px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 52px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 20px 0 8px; }
+  h3 .src { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 6px; }
+  h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 12px 0 2px; }
+  p { margin: 8px 0; }
+  a { color: var(--main); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { font: 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg);
+         padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 0; }
+  pre code { background: none; padding: 0; font-size: 0.84rem; }
+  .lede { font-size: 1.05rem; max-width: 840px; }
+  .callout { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .callout ul { margin: 0; padding-left: 20px; }
+  .start { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin: 20px 0; }
+  .start a { display: block; text-decoration: none; color: var(--fg); background: var(--card); border: 1px solid var(--line);
+             border-radius: 8px; padding: 12px 14px; }
+  .start a:hover { background: var(--hover); }
+  .start strong { display: block; }
+  .start span { color: var(--muted); font-size: 0.88rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem; color: var(--muted); margin: 8px 0 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+                         margin-right: 6px; background: var(--c); }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
+  .hint kbd { font: 0.8rem ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px;
+              border-radius: 4px; padding: 0 5px; background: var(--card); }
+  .d { color: var(--muted); font-size: 0.85em; }
+
+  .explorer { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .explorer { grid-template-columns: 1fr; } }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; height: auto; }
+  #tree { min-width: 460px; }
+  #tree text { fill: var(--fg); font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+  #tree text.meta { fill: var(--muted); font-size: 11.5px; }
+  #tree text.meta.local { fill: var(--res); }
+  .edge { stroke: var(--line); stroke-width: 2; fill: none; transition: stroke .15s; }
+  .edge.on { stroke: var(--fg); stroke-width: 2.5; }
+  .node { cursor: pointer; outline: none; transition: opacity .15s; }
+  .node .hit { fill: transparent; }
+  .node:hover .hit, .node:focus-visible .hit { fill: var(--hover); }
+  .node:focus-visible .hit { stroke: var(--main); stroke-width: 1.5; }
+  .node circle { stroke: var(--card); stroke-width: 3; }
+  .node.sel circle { r: 11; stroke: var(--fg); stroke-width: 2; }
+  .node.sel text.name { font-weight: 700; }
+  .dim .node:not(.lit) { opacity: .45; }
+
+  .panel { position: sticky; top: 56px; max-height: calc(100vh - 72px); overflow-y: auto; }
+  .panel-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  button { font: inherit; font-size: 0.85rem; color: var(--fg); background: var(--card);
+           border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  .cards { display: grid; gap: 14px; }
+  .card, .mod { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c, var(--main));
+                border-radius: 8px; padding: 14px 18px; }
+  .js .cards:not(.all) .card:not(.active), .js .mods .mod:not(.active) { display: none; }
+  .js .cards:not(.all) .card.active, .js .mods .mod.active { animation: pop .18s ease-out; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  @keyframes pop { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .head .name { font: 600 1rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tag { font-size: 0.74rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--fg); }
+  .purpose { color: var(--muted); margin: 4px 0 4px; }
+  .card ul { margin: 2px 0 0; padding-left: 20px; }
+  .card li { margin: 3px 0; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 0.85rem; margin: 12px 0 0;
+           padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); }
+  .facts dd { margin: 0; color: var(--fg); }
+  details { margin-top: 10px; font-size: 0.88rem; }
+  summary { cursor: pointer; color: var(--muted); }
+  ol.commits { margin: 6px 0 0; padding-left: 22px; max-height: 260px; overflow-y: auto; }
+  ol.commits li { margin: 2px 0; }
+
+  #flow { min-width: 760px; }
+  .step rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
+  .step.side rect { stroke-dasharray: 5 4; }
+  .step { cursor: pointer; outline: none; }
+  .step:hover rect, .step:focus-visible rect { fill: var(--hover); }
+  .step.sel rect { stroke: var(--main); stroke-width: 2.5; fill: var(--hover); }
+  .step.missing { opacity: .5; }
+  .step text { pointer-events: none; }
+  .step .t1 { fill: var(--fg); font: 600 13.5px -apple-system, "Segoe UI", sans-serif; }
+  .step .t2 { fill: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+  .flow-edge { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+  .flow-edge.side { stroke-dasharray: 5 4; }
+  .arrowhead { fill: var(--muted); }
+  .lane { fill: var(--muted); font: italic 12px -apple-system, "Segoe UI", sans-serif; }
+  .mods { margin-top: 14px; display: grid; gap: 12px; }
+  .mod .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0; }
+  .mod details p { margin: 6px 0; }
+  .support { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 0.88rem; color: var(--muted); align-items: center; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--card); }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.y { color: var(--ok); white-space: nowrap; }
+  td.n { color: var(--muted); }
+  td.warn { color: var(--res); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .js #summary tbody tr { cursor: pointer; }
+  .js #summary tbody tr:hover { background: var(--hover); }
+  #summary tbody tr.sel { background: var(--hover); box-shadow: inset 4px 0 0 var(--main); }
+  table.q td:first-child { font-weight: 600; white-space: nowrap; }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: s;
+             grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); }
+  ol.steps li { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  ol.steps h4 { color: var(--fg); text-transform: none; letter-spacing: 0; font-size: 0.98rem; margin: 0; }
+  ol.steps h4::before { content: counter(s) ". "; color: var(--muted); }
+  ol.steps p { margin: 4px 0; font-size: 0.9rem; color: var(--muted); }
+  ol.steps pre { position: relative; padding-top: 30px; }
+  .copy { position: absolute; top: 4px; right: 6px; font-size: 0.75rem; padding: 0 8px; }
+
+  ol.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; border-left: 2px solid var(--line); }
+  ol.timeline li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 6px 0 10px 16px; position: relative; }
+  ol.timeline li::before { content: ""; position: absolute; left: -7px; top: 13px; width: 12px; height: 12px;
+                           border-radius: 50%; background: var(--main); border: 2px solid var(--bg); }
+  .when { color: var(--muted); font-variant-numeric: tabular-nums; }
+  ul.decisions li { margin: 6px 0; }
+
+  .gl-tools { margin-bottom: 10px; }
+  .gl-tools input { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
+                    background: var(--card); color: var(--fg); width: min(360px, 100%); }
+  dl.glossary { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; margin: 0; }
+  .term { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .term dt { font-weight: 600; }
+  .term dd { margin: 2px 0 0; font-size: 0.9rem; color: var(--muted); }
+  .term.hide { display: none; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media print {
+    nav.top, .panel-nav, .hint, .gl-tools, .copy { display: none; }
+    .panel { position: static; max-height: none; }
+    .js .cards .card, .js .mods .mod { display: block !important; }
+    .explorer { grid-template-columns: 1fr; }
+    ol.commits { max-height: none; overflow: visible; }
+    .term.hide { display: block; }
+  }
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Sections"><div>
+  <a href="#start">Start</a><a href="#branches">Branches</a><a href="#pipeline">Pipeline</a>
+  <a href="#coverage">Coverage</a><a href="#setup">Getting started</a><a href="#history">History</a>
+  <a href="#questions">Open questions</a><a href="#glossary">Glossary</a><a href="#merge">Merging</a>
+  <a href="#regen">Regenerate</a>
+</div></nav>
+<main>
+
+<h1 id="start">ABSdataAPI: branch map and newcomer guide</h1>
+<p class="sub">Generated {{SNAPSHOT}} from <code>main</code> at <code>{{MAIN_TIP}}</code> by <code>scripts/build_branch_map.py</code>. A record of that day: <a href="#regen">regenerate</a> it to see the current state.</p>
+
+<p class="lede">ABSdataAPI is a proof of concept for economists at the Reserve Bank of Australia. It polls the ABS Data API (SDMX 2.1), turns codelist codes into readable labels, and writes CSV/Parquet with provenance metadata. <code>main</code> holds the research that started the project and this page. <strong>All code and specs live on branches that build on each other in a chain. None of them has been merged into <code>main</code> yet.</strong></p>
+
+<div class="start">
+  <a href="#setup"><strong>Run it</strong><span>Install, test and run one dataflow on <code>feat/data-dictionary</code>.</span></a>
+  <a href="#pipeline"><strong>Understand the code</strong><span>Each pipeline step and the module that does it.</span></a>
+  <a href="#phase1" data-go="phase1"><strong>The core pipeline</strong><span><code>feat/phase1-pipeline</code>: five dataflows, revisions, provenance.</span></a>
+  <a href="#spec" data-go="spec"><strong>What comes next</strong><span>The Phase 2 spec on <code>spec/multi-channel-ingestion</code>.</span></a>
+</div>
+
+<h2 id="branches">1. Branches and what each one does</h2>
+<div class="legend">
+  <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs (agent rules)</span>
+  <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
+  <span style="--c: var(--res)">research</span>
+</div>
+<p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its commits.</p>
+<div class="explorer">
+  <div class="diagram">{{TREE}}</div>
+  <div class="panel" aria-live="polite">
+    <div class="panel-nav">
+      <span><button type="button" id="prev" aria-label="Previous branch">↑ Prev</button> <button type="button" id="next" aria-label="Next branch">↓ Next</button></span>
+      <button type="button" id="showall">Show all branches</button>
+    </div>
+    <div class="cards" id="cards">{{CARDS}}</div>
+  </div>
+</div>
+
+<h3>Summary</h3>
+<p class="hint">Click a row to open that branch above.</p>
+<div class="scroll"><table id="summary">
+  <thead><tr><th>Branch</th><th>Parent</th><th>Ahead of parent</th><th>Ahead of main</th><th>Tip</th><th>Last commit</th><th>On GitHub</th></tr></thead>
+  <tbody>{{SUMMARY}}</tbody>
+</table></div>
+
+<h2 id="pipeline">2. How the pipeline works</h2>
+<p>One live run of <code>python -m absdataapi run --dataflow NAME</code>, as built on <code>{{CONTENT_REF}}</code>. Each box is a module in <code>src/absdataapi/</code>. If an ingestion check fails (structure check, completeness, base period or the reconciliation gate), the run is quarantined instead of published. The typed view and the optional snapshot, dictionary check and diff never block publication: they record or report their outcome. Click a step to read what its module does.</p>
+<div class="diagram">{{FLOW}}</div>
+<div class="support">Also: <button type="button" data-mod="pipeline" aria-controls="mods" aria-pressed="false">pipeline.py</button><button type="button" data-mod="periods" aria-controls="mods" aria-pressed="false">periods.py</button><button type="button" data-mod="main" aria-controls="mods" aria-pressed="false">__main__.py</button></div>
+<div class="mods" id="mods">{{MODULES}}</div>
+
+<h2 id="coverage">3. Dataflow coverage</h2>
+<p>What is configured for each ABS dataflow on <code>{{CONTENT_REF}}</code>, read from <code>config/dataflows.yaml</code> and <code>config/data-dict/</code>.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Name</th><th>ABS dataflow</th><th>Frequency</th><th>Series keys</th><th>Pinned structure</th><th>Base-period check</th><th>Revision store</th><th>Typed view</th><th>Data dictionary</th></tr></thead>
+  <tbody>{{COVERAGE}}</tbody>
+</table></div>
+<p class="hint">Phase 2 adds more channels for the same series (ABS Excel, RBA tables and others); none of those are built yet.</p>
+
+<h2 id="setup">4. Getting started</h2>
+<ol class="steps">{{GETTING_STARTED}}</ol>
+
+<h2 id="history">5. History and decisions</h2>
+<h3>Timeline</h3>
+<ol class="timeline">{{TIMELINE}}</ol>
+<h3>Decisions that shape the code</h3>
+<ul class="decisions">{{DECISIONS}}</ul>
+
+<h2 id="questions">6. Open questions</h2>
+<p>Read from the documents on their branches. These need a decision before the related work can be finished.</p>
+{{QUESTIONS}}
+
+<h2 id="glossary">7. Glossary</h2>
+<div class="gl-tools"><input type="search" id="gl-filter" placeholder="Filter terms…" aria-label="Filter glossary"></div>
+<dl class="glossary" id="glossary-list">{{GLOSSARY}}</dl>
+
+<h2 id="merge">8. Things to watch and merging into main</h2>
+<div class="callout"><ul>{{WATCH}}</ul></div>
+<p>Because each branch sits on top of the one before, merge them in chain order:</p>
+<ol>{{MERGE}}</ol>
+
+<h2 id="regen">9. Regenerating this page</h2>
+<p>Facts from git (tips, counts, dates, commits, push status, module docstrings, dataflows, open questions) are read when the page is built. The descriptions, glossary and decisions are written in the script: edit <code>BRANCHES</code> and the other lists there when the work changes.</p>
+<pre><code>git fetch --all --prune
+python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></pre>
+<p>To look at the live state directly: <code>git log --all --graph --oneline --decorate</code>, <code>git branch -a -vv</code>, <code>git worktree list</code>.</p>
+
+<footer>ABSdataAPI branch map, generated {{SNAPSHOT}}. Shows the state on that date.</footer>
+</main>
+
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const ancestors = id => { const out = []; for (let p = D.tree[id]; p; p = D.tree[p]) out.push(p); return out; };
+  const svg = document.getElementById('tree'), cards = document.getElementById('cards');
+  const rows = document.querySelector('#summary tbody');
+  let current = null;
+
+  function select(id, { scroll = false, push = true } = {}) {
+    if (!D.order.includes(id)) return;
+    current = id;
+    const lit = new Set([id, ...ancestors(id)]);
+    svg.classList.add('dim');
+    svg.querySelectorAll('.node').forEach(n => {
+      n.classList.toggle('sel', n.dataset.id === id);
+      n.classList.toggle('lit', lit.has(n.dataset.id));
+      n.setAttribute('aria-pressed', n.dataset.id === id);
+    });
+    svg.querySelectorAll('.edge').forEach(e => e.classList.toggle('on', lit.has(e.dataset.to)));
+    cards.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+    rows.querySelectorAll('tr').forEach(r => r.classList.toggle('sel', r.dataset.id === id));
+    if (push) history.replaceState(null, '', '#' + id);
+    if (scroll) document.getElementById('branches').scrollIntoView({ behavior: 'smooth' });
+  }
+  const from = (id, d) => D.order[(D.order.indexOf(id) + d + D.order.length) % D.order.length];
+  const step = d => select(from(current, d));
+
+  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && select(n.dataset.id); });
+  svg.addEventListener('keydown', e => {
+    const n = e.target.closest('.node'); if (!n) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.dataset.id); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); select(from(n.dataset.id, e.key === 'ArrowDown' ? 1 : -1));
+      svg.querySelector(`.node[data-id="${current}"]`).focus();
+    }
+  });
+  rows.addEventListener('click', e => { const r = e.target.closest('tr'); r && select(r.dataset.id, { scroll: true }); });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-go]'); if (!a) return;
+    e.preventDefault(); select(a.dataset.go, { scroll: !a.closest('.card') });
+  });
+  document.getElementById('prev').onclick = () => step(-1);
+  document.getElementById('next').onclick = () => step(1);
+  const all = document.getElementById('showall');
+  all.onclick = () => { const on = cards.classList.toggle('all'); all.textContent = on ? 'Show one branch' : 'Show all branches'; };
+
+  // Pipeline: select a module.
+  const flow = document.getElementById('flow'), mods = document.getElementById('mods');
+  function pick(key) {
+    flow.querySelectorAll('.step').forEach(s => s.classList.toggle('sel', s.dataset.mod === key));
+    document.querySelectorAll('[data-mod][aria-pressed]').forEach(s => s.setAttribute('aria-pressed', s.dataset.mod === key));
+    mods.querySelectorAll('.mod').forEach(m => m.classList.toggle('active', m.dataset.mod === key));
+  }
+  document.querySelectorAll('[data-mod]').forEach(el => {
+    if (el.classList.contains('mod')) return;
+    el.addEventListener('click', () => pick(el.dataset.mod));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el.dataset.mod); } });
+  });
+  pick('fetch');
+
+  // Copy buttons on code blocks.
+  document.querySelectorAll('ol.steps pre').forEach(pre => {
+    const b = document.createElement('button'); b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.onclick = () => navigator.clipboard.writeText(pre.querySelector('code').innerText).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); });
+    pre.prepend(b);
+  });
+
+  // Glossary filter.
+  const terms = [...document.querySelectorAll('#glossary-list .term')];
+  document.getElementById('gl-filter').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    terms.forEach(t => t.classList.toggle('hide', q && !t.textContent.toLowerCase().includes(q)));
+  });
+
+  // Highlight the section in view.
+  const links = [...document.querySelectorAll('nav.top a')];
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    if (en.isIntersecting) links.forEach(l => l.classList.toggle('on', l.getAttribute('href') === '#' + en.target.id));
+  }), { rootMargin: '-20% 0px -70% 0px' });
+  links.forEach(l => { const t = document.querySelector(l.getAttribute('href')); t && io.observe(t); });
+
+  // Print everything: open collapsed commit lists and clear the glossary filter, then restore.
+  let wasOpen = [];
+  window.addEventListener('beforeprint', () => {
+    wasOpen = [...document.querySelectorAll('details')].map(d => [d, d.open]);
+    wasOpen.forEach(([d]) => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => wasOpen.forEach(([d, o]) => { d.open = o; }));
+
+  // Follow #branch in the address bar, on load and on later changes (back/forward, edited URL).
+  function fromHash(initial) {
+    let h = '';
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
+    if (D.order.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
+    else if (initial) select(D.order[D.order.length - 1], { push: false });
+  }
+  window.addEventListener('hashchange', () => fromHash(false));
+  fromHash(true);
+})();
+</script>
+</body>
+</html>
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", type=Path, default=REPO / "docs" / "branch-map.html")
+    args = ap.parse_args(argv)
+    page = build()
+    args.out.write_text(page, encoding="utf-8")
+    print(f"wrote {args.out} ({len(page):,} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
