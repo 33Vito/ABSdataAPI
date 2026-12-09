@@ -644,13 +644,17 @@ def sub_branches(facts: list[dict]) -> list[dict]:
         p1, p2 = parents.split()[:2]
         named = re.match(r"Merge (?:branch )?'?([\w.-]+/[\w./-]+?)'?(?:\s|$)", subj)
         name = named[1] if named else None
-        if p2 in tips or (name and name in names) or any(n in subj for n in names):
+        src_word = re.match(r"Merge (?:branch )?'?([\w./-]+?)'?(?:\s|$)", subj)
+        src_name = src_word[1] if src_word else None
+        if p2 in tips or (src_name and src_name in names):
             continue
         owner = next((f for f in mapped if full in first_parent[f["b"].id]), None)
         if owner is None:
             continue
         base = git("merge-base", p1, p2)
         side = commits(f"{p1}..{p2}")
+        if not side:
+            continue
         merge = {"hash": h, "date": d, "subject": subj}
         g = next((g for g in groups if g["owner"] == owner["b"].id and g["tip"] == base), None)
         if g:
@@ -1564,7 +1568,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <span style="--c: var(--res)">research</span>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
 </div>
-<p class="hint"><label class="switch"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>: research side lines that were merged into a branch and then deleted, such as the probe branches used while building the Phase 1 pipeline.</p>
+<p class="hint"><label class="switch"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>: side lines that were merged into a branch and then deleted, such as the probe branches merged into Phase 1 or follow-up branches merged into <code>docs/branch-map-guide</code>.</p>
 <p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
 <div class="explorer">
   <div class="diagram" id="tree-wrap">{{TREE}}</div>
