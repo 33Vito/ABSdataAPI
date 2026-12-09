@@ -190,8 +190,7 @@ BRANCHES: list[Branch] = [
             "branch-map updates are committed directly on <code>main</code>.",
             "Adds per-branch diff summaries (vs parent and vs <code>main</code>), GitHub compare and "
             "commit links, a top-right dark/light theme toggle, and merged-into-parent support.",
-            "Follow-up branches <code>docs/agents-md-branch-map-wording</code> and "
-            "<code>docs/branch-map-diff-summary</code> were merged and deleted (visible under "
+            "Follow-up branch <code>docs/branch-map-diff-summary</code> was merged and deleted (visible under "
             "<em>Show sub-branches</em>).",
         ],
         ["Merged. The branch and its Orca worktree are kept on purpose for future branch-map work; do not delete."],
@@ -334,7 +333,7 @@ WATCH = [
 
 MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
-    "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/agents-md-branch-map-wording</code> and <code>docs/branch-map-diff-summary</code> as merged sub-branches)",
+    "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/branch-map-diff-summary</code> as a merged sub-branch)",
     "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
@@ -605,6 +604,9 @@ def sub_branches(facts: list[dict]) -> list[dict]:
     names = {f["b"].name for f in facts}
     tips = {git("rev-parse", ref(f["b"].name)) for f in facts}
     first_parent = {f["b"].id: set(git("rev-list", "--first-parent", ref(f["b"].name)).splitlines()) for f in mapped}
+    # A merge on main's own first-parent line was merged into main, even when a mapped branch was
+    # later fast-forwarded through it; never attribute it to that branch.
+    main_line = set(git("rev-list", "--first-parent", required_ref("main")).splitlines())
     refs = [ref(f["b"].name) for f in mapped]
     out = git("log", "--merges", "--reverse", "--format=%H%x1f%h%x1f%ad%x1f%P%x1f%s", "--date=short", *refs)
     groups: list[dict] = []
@@ -619,7 +621,7 @@ def sub_branches(facts: list[dict]) -> list[dict]:
         name = named[1] if named else None
         src_word = re.match(r"Merge (?:branch )?'?([\w./-]+?)'?(?:\s|$)", subj)
         src_name = src_word[1] if src_word else None
-        if p2 in tips or (src_name and src_name in names):
+        if p2 in tips or (src_name and src_name in names) or full in main_line:
             continue
         owner = next((f for f in mapped if full in first_parent[f["b"].id]), None)
         if owner is None:
