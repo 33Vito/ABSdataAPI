@@ -229,6 +229,20 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged. Keep the branch as a record of the review fixes."],
     ),
+    Branch(
+        "mergedinto", "fix/branch-map-merged-into", "main", "docs",
+        "This page can now draw a merge into a branch that is not the parent. "
+        "Merged into <code>main</code> on 2026-12-10.",
+        [
+            "Optional <code>merged_into</code> field on a <code>BRANCHES</code> entry: the id of the branch "
+            "it was merged into, kept apart from <code>parent</code>.",
+            "A dashed arrow from the branch to its merge target in the tree, with a legend entry, a tooltip "
+            "naming the merge commit and date, and a Status line on the card.",
+            "Automatic detection when the field is absent: drawn only when exactly one other mapped branch "
+            "(not <code>main</code>, not the parent) has a merge of this branch on its own first-parent line.",
+        ],
+        ["Merged. Kept as a record."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
@@ -316,6 +330,7 @@ TIMELINE = [
     ("3ae0167", "Branch map diff summaries and theme toggle merged", "docs/branch-map-guide merged into main with diff summaries, GitHub compare links, dark/light toggle, and its child branches folded in as sub-branches."),
     ("74fe9d4", "Newcomer review fixes merged", "fix/newcomer-docs merged: sub-branch attribution fixed, declared_only base status, dictionary checks report only."),
     ("4da89e4", "Phase 1 architecture document merged", "docs/spec merged into feat/phase1-pipeline: docs/spec/phase1-pipeline.md describes the built C1 pipeline."),
+    ("e09187c", "Merged-into edges on the branch map", "fix/branch-map-merged-into merged into main: the page draws a dashed arrow when a branch was merged into a branch other than its parent."),
 ]
 
 DECISIONS = [
@@ -369,6 +384,7 @@ MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
     "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/branch-map-diff-summary</code> as a merged sub-branch)",
     "<code>fix/newcomer-docs</code> (done, 2026-12-10; review fixes outside the chain)",
+    "<code>fix/branch-map-merged-into</code> (done, 2026-12-10, <code>e09187c</code>; branch-map script, outside the chain)",
     "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
     "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
