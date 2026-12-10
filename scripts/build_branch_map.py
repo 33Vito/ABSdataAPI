@@ -261,6 +261,21 @@ BRANCHES: list[Branch] = [
             "Hit boxes hug the label, so blank space to the right of a short name no longer selects that row.",
         ],
         ["Merged."],
+    ),    Branch(
+        "githubci", "feat/Github-CI", "main", "feat",
+        "The page now repairs itself: a GitHub Actions workflow rebuilds it after each push to "
+        "<code>main</code> and commits it if it changed.",
+        [
+            "<code>.github/workflows/branch-map.yml</code>: runs on a push to <code>main</code> and on a manual "
+            "run, with <code>contents: write</code> only.",
+            "Full-history checkout; every origin branch is mirrored locally, so the CI page matches a page "
+            "built by hand in a synced clone.",
+            "Builds once, and commits <code>docs/branch-map.html</code> only when it changed; a failed build "
+            "fails the job and commits nothing.",
+            "No loop: the push uses <code>GITHUB_TOKEN</code>, which starts no new runs, plus "
+            "<code>[skip ci]</code> and a <code>github-actions[bot]</code> guard.",
+        ],
+        ["Awaiting merge into main."],
     ),
 ]
 

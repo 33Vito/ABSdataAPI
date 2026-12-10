@@ -1,0 +1,70 @@
+# Rebuilds docs/branch-map.html after every push to main and commits it if it changed.
+#
+# Loop guard: the commit is pushed with the default GITHUB_TOKEN, and GitHub does not start
+# workflow runs for events caused by GITHUB_TOKEN. Two more guards stay in place if that token
+# is ever swapped for a personal one: "[skip ci]" in the commit message, and the job-level
+# check that the push was not made by github-actions[bot].
+name: Branch map
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One rebuild at a time; a newer push waits for the running one instead of racing it.
+concurrency:
+  group: branch-map
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    env:
+      # The page stamps dt.date.today(); use the owner's time zone so CI and local builds agree.
+      TZ: Australia/Adelaide
+    steps:
+      # fetch-depth 0: full history of every branch as refs/remotes/origin/*, which the
+      # script reads for tips, merge bases, merge commits and the unmapped-branch check.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and mirror every origin branch locally
+        # A synced clone has each branch both locally and on origin, and the page then says
+        # "pushed". Without local copies it would say "on GitHub only" for every branch and
+        # differ from every page built by hand.
+        run: |
+          git fetch --all --prune
+          git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin |
+            grep -vxE 'HEAD|main' |
+            while read -r b; do git branch --track "$b" "origin/$b"; done
+
+      - name: Build the page
+        # The page is built in memory and written in one call at the end, so a failing build
+        # leaves the committed file untouched and fails the job here.
+        run: python3 -W error scripts/build_branch_map.py
+
+      - name: Commit and push if the page changed
+        run: |
+          if git diff --quiet -- docs/branch-map.html; then
+            echo "Page unchanged."
+            exit 0
+          fi
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            echo "main moved on while this ran; the run for the newer push rebuilds the page."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/branch-map.html
+          git commit -m "docs(branch-map): rebuild after ${GITHUB_SHA::7} [skip ci]"
+          git push origin HEAD:main
