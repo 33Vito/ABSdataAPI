@@ -85,7 +85,10 @@ async function main() {
       res.writeHead(404, { 'content-type': config.data_accept }); res.end('{}'); return;
     }
     assert.equal(req.headers.accept, config.data_accept);
-    res.writeHead(200, { 'content-type': config.data_accept + '; charset=utf-8' });
+    const type = req.url.includes('/charset-first/')
+      ? config.data_accept.replace(';version=', '; charset=utf-8; version=')
+      : config.data_accept + '; charset=utf-8';
+    res.writeHead(200, { 'content-type': type });
     res.end(jsonBytes(message));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -100,6 +103,9 @@ async function main() {
       assert.deepEqual(decode(JSON.parse(fs.readFileSync(record.raw_path)), metadata, config, 'synthetic-run').rows, result.rows);
       assert.match(record.library_media_check, /Not an SDMX format/);
     });
+    const charsetFirst = await retrieve(q, { ...service, url: base + '/charset-first' }, config.data_accept,
+      path.join(temp, 'charset-first.bin'), config.timeout_ms);
+    check('charset preceding version is accepted by the study adapter', () => assert.equal(charsetFirst.error, undefined));
     const response = await sdmx.request2(q, { ...service, url: base + '/rate' });
     check('request2 resolves 429 and preserves Retry-After; checkStatus rejects it', () => {
       assert.equal(response.status, 429); assert.equal(response.headers.get('retry-after'), '2');
@@ -111,8 +117,8 @@ async function main() {
         path.join(temp, `${route}.bin`), config.timeout_ms);
       check(`adapter records and rejects ${route} response without automatic retries`, () => assert.ok(failure.error));
     }
-    assert.equal(passed, 11);
-    console.log(`11 passed; 0 failed; synthetic evidence retained at ${temp}`);
+    assert.equal(passed, 12);
+    console.log(`12 passed; 0 failed; synthetic evidence retained at ${temp}`);
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
 main().catch(error => { console.error(error.stack); process.exitCode = 1; });

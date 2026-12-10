@@ -137,7 +137,8 @@ async function retrieve(query, service, accept, file, timeoutMs) {
     // request2 does not reject non-success HTTP responses itself.
     sdmx.checkStatus(query, response);
     assert.equal(response.status, 200);
-    const type = record.headers['content-type'].replace(/\s/g, '').split(';charset=')[0];
+    const type = record.headers['content-type'].split(';').map(x => x.trim())
+      .filter(x => !/^charset=/i.test(x)).join(';');
     assert.equal(type, accept);
   } catch (error) { record.error = `${error.name}: ${error.message}`; }
   record.finished_utc = new Date().toISOString();
