@@ -17,7 +17,9 @@
 **How it is run.** The command is `python -m absdataapi` with one of three subcommands (`__main__.py:22-32`):
 - `run --dataflow <name>`: a live, bounded run for one configured dataflow.
 - `regenerate --dataflow <name> --run-id <id>`: rebuilds a past run from its raw snapshot, with the network disabled.
-- `migrate-store`: moves a revision store written under an older header aside, byte for byte (see §5, invariant 7).
+- `migrate-store`: moves a revision store written under an older header aside, byte for byte (see §5, invariant 7). It can itself refuse with exit 5 (`__main__.py:36-42`).
+
+**First run.** From a `53767aa` checkout, with network access and no API key: `uv run python -m absdataapi run --dataflow cpi-monthly`. It writes under `outputs/` (§2.1) and prints `run_id`, `status`, the manifest path and `content_hash` (`__main__.py:57-60`).
 
 **What it fetches** (`config/dataflows.yaml:78-636`):
 
@@ -28,6 +30,20 @@
 | `lf-monthly` | `ABS:LF(1.0.0)` | M | `M13.3.1599.20.AUS.M`, `M13.3.1599.10.AUS.M`, `M3.3.1599.20.AUS.M` | `non_index` |
 | `ana-agg-quarterly` | `ABS:ANA_AGG(1.0.0)` | Q | `M1.GPM.20.AUS.Q`, `M1.GPM.10.AUS.Q`, `M3.GPM.10.AUS.Q` | `cvm_reference_year` |
 | `wpi-quarterly` | `ABS:WPI(1.2.0)` | Q | `1.THRPEB.7.TOT.10.AUS.Q`, `1.THRPEB.7.TOT.20.AUS.Q` | `fy_mean_100` |
+
+The configured series, with the config's own descriptions (`config/dataflows.yaml:142`, `149`, `261`, `268`, `373`, `380`, `387`, `476`, `483`, `490`, `593`, `600`):
+- `1.10001.10.50.M`: Index numbers, All groups CPI, Original, Australia, Monthly.
+- `1.999902.20.50.M`: Index numbers, Trimmed Mean, Seasonally Adjusted, Australia, Monthly.
+- `1.999902.20.50.Q`: Index Numbers, Trimmed Mean, Seasonally Adjusted, Weighted average of eight capital cities, Quarterly.
+- `1.999901.20.50.Q`: Index Numbers, All groups CPI, Seasonally Adjusted, Weighted average of eight capital cities, Quarterly.
+- `M13.3.1599.20.AUS.M`: Unemployment rate, Persons, Total (age), Seasonally Adjusted, Australia, Monthly.
+- `M13.3.1599.10.AUS.M`: Unemployment rate, Persons, Total (age), Original, Australia, Monthly.
+- `M3.3.1599.20.AUS.M`: Employed persons, Persons, Total (age), Seasonally Adjusted, Australia, Monthly (thousands).
+- `M1.GPM.20.AUS.Q`: Chain volume measures, Gross domestic product, Seasonally Adjusted, Australia, Quarterly (AUD millions).
+- `M1.GPM.10.AUS.Q`: Chain volume measures, Gross domestic product, Original, Australia, Quarterly (AUD millions).
+- `M3.GPM.10.AUS.Q`: Current prices, Gross domestic product, Original, Australia, Quarterly (AUD millions); companion for the CVM reference-year check.
+- `1.THRPEB.7.TOT.10.AUS.Q`: Quarterly Index, Total hourly rates of pay excluding bonuses, Private and Public, All Industries, Original, Australia, Quarterly.
+- `1.THRPEB.7.TOT.20.AUS.Q`: the same, Seasonally Adjusted.
 
 ABS terms used here (dataflow, DSD, codelist, `TSEST`, `M1`/`M3` and others) are defined in §8. The base modes are explained in §4.2 and §5, invariant 8.
 
@@ -113,13 +129,13 @@ The word appears at two levels. They mean different things:
 | Outcome | Exit | Files | Action |
 | :--- | :--- | :--- | :--- |
 | Run `published` | 0 | CSV, Parquet, manifest | Use the files. Check `alerts` in the manifest. |
-| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Check `series[].issues` first: within one series, `unresolved` overrides a quarantined slice and skips the gap check (`invariants.py:80-83`, `145`, `203`). Then rerun later; treat availability as unknown. The note's release-day steps are in §5, invariant 6. |
-| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. This run wrote no data files and did not touch the revision store (`pipeline.py:332`, `353`). For a structure quarantine, read `structure.check.quarantine`; `series` is empty (`pipeline.py:244`). |
+| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Check `series[].issues` first: within one series, `unresolved` overrides a quarantined slice and skips the gap check (`invariants.py:80-83`, `145`, `203`). Then rerun later; treat availability as unknown. The note's release-day steps are in §5, invariant 6. On or just after a scheduled release, this is a release-window retry. Outside a release window, a `NoRecordsFound` points first at a configured bound or key rather than at a late release; check those, but the cause is not established. Until a rerun publishes, the latest earlier `published` run for the same dataflow is still the usable output: its files stay in `data/` (nothing in `src/` deletes them), and its manifest's `generated_at_utc` and the series' latest period show how current it is. |
+| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. This run wrote no data files and did not touch the revision store (`pipeline.py:332`, `353`). For a structure quarantine, read `structure.check.quarantine`; `series` is empty (`pipeline.py:244`). A structure change needs a human decision and a pin or config change; a transport error or a limit hit can be retried; a blocking finding needs investigation. As for exit 3, the latest earlier `published` run stays the usable output. |
 | Regeneration mismatch | 4 | rebuild in `regen/` | The index sha256, the config sha256 or the content hash differs, or the live run did not publish or has no manifest (§2.1). For a published live run, the raw snapshot, the config or the code output changed; investigate before trusting either. |
-| Store schema refused | 5 | none | Run `migrate-store`, then rerun. |
+| Store schema refused | 5 | none | Run `migrate-store`, then rerun. `migrate-store` itself can also exit 5 (`__main__.py:36-42`). |
 | Uncaught error | 1 | no manifest; raw files may remain | An unknown dataflow name, a config error, a refused request, or a raw body that is unreadable or whose sha256 does not match `index.json`. A live run can stop after its raw files are written (`pipeline.py:571-573`, `227`). Read the traceback (§4.3). |
 | Alert in a published run | 0 | as published | Not blocking. A new ABS version, a staleness lag or `rebase_suspected` (a bulk shift of many stored periods at a near-constant ratio) needs a human decision; the data are kept as delivered. |
-| Row `base_period_status = quarantined` | 0 | as published | Do not read `base_period` / `base_period_label` as the series' base. Read `base_period_note`. For `1.999902.20.50.M` the data equal 100 at 2024-04, not at the labelled Sep 2025 (`abs-series-continuity.md` §5 item 8, line 202). |
+| Row `base_period_status = quarantined` | 0 | as published | Do not read `base_period` / `base_period_label` as the series' base. Read `base_period_note`. For `1.999902.20.50.M` the data equal 100 at 2024-04, not at the labelled Sep 2025 (`abs-series-continuity.md` §5 item 8, line 202). `base_period_note` is a warning, not a conversion factor. `obs_value` is still good for within-series growth rates taken from one consistent vintage, where the series' own scale cancels. A level comparison with another series needs a common base period that the reader picks and documents, and a compatible concept and adjustment. |
 | Row `declared_only` | 0 | as published | The API's base label is uncontradicted but unconfirmed. Use it with that caveat. |
 | Row `base_period_status = not_stated` | 0 | as published | The API states no base. For `fy_mean_100` and `cvm_reference_year` series, read `inferred_base_period` and `inferred_base_check`. They are filled only on the asserted keys, and `inferred_base_period` only when the check passes (`invariants.py:327-371`). |
 | Row `obs_status = m` | 0 | as published | `obs_value` is intentionally empty ("not recorded"). Treat it as missing, never as zero (`invariants.py:182-184`). |
@@ -174,6 +190,12 @@ Other properties of the output files:
 - Rows are sorted by `(series_key, time_period)`.
 - **Parquet is all strings** (`store.py:145-149`). There is no typed view.
 - No `derived_` column exists yet (`pipeline.py:497`).
+
+**Reading the outputs.**
+- `data/<stem>.*` is one run's snapshot: one row per series and period, as delivered in that run.
+- `store/observations.csv` is the append-only store across live runs. It can hold several rows for one identity and period (`new`, then `revision`, `metadata` or `metadata_baseline` rows, each with its fetch time); the latest row is the current value (`revisions.py:1-36`, `200-256`).
+- `store/labels.json` holds the last-seen label for each code, keyed by codelist and version, merged across dataflows (`pipeline.py:373-395`). Label changes are in the manifest's `label_changes`.
+- Parquet stores every column as a string. To compute, parse populated `obs_value` strings into a numeric column, and keep explicitly missing blanks (`obs_status = m`) as missing, never zero.
 - `content_hash` is a sha256 over the sorted rows, excluding `run_id`, the only non-deterministic field configured (`store.py:121-130`, `config/dataflows.yaml:660`).
 
 ### 4.2 `base_period_status`
@@ -357,10 +379,11 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 - Each row must carry `DATAFLOW` = `ABS:<id>(<version>)`, the configured key, a period inside its request's bounds, and no repeated period (`:164-179`).
 - An empty value with `OBS_STATUS=m` is counted as missing. An empty value without it, or a non-numeric value, quarantines (`:180-195`).
 - Uncovered periods, and covered periods with no row, quarantine (`:200-206`).
-- `staleness_alert` (`invariants.py:251-276`) raises an alert only. LF releases monthly and WPI quarterly (`abs-api-research.md:193-199`). The notes supply no release day or lag for these checks, so C1 skips staleness evaluation for both flows: their cadence rule is `not_documented` (`config/dataflows.yaml:396-401`, `609-614`; `:398`, `:611`).
+- `staleness_alert` (`invariants.py:251-276`) raises an alert only. A series is stale when its latest populated period lags the latest period the cadence rule says should be out by the run date (capped at the series' end bound) by more than `staleness_cycles` periods (1 in every flow), or when it has no observations. The rules are "last Wednesday of the following month" for CPI monthly and a fixed lag after period end for CPI_Q (35 days) and ANA_AGG (63 days) (`invariants.py:216-241`; `config/dataflows.yaml:158-160`, `277-281`, `499-503`). LF releases monthly and WPI quarterly (`abs-api-research.md:193-199`). The notes supply no release day or lag for these checks, so C1 skips staleness evaluation for both flows: their cadence rule is `not_documented` (`config/dataflows.yaml:396-401`, `609-614`; `:398`, `:611`).
 
 **On failure.**
 - A quarantined series makes the run quarantined (exit 2).
+- **In plain words, for a split window.** A limit hit halves the window, and each half becomes its own record. Halves that complete count normally. A half that returns `NoRecordsFound` makes the series unresolved. A half that is a transport error, or a one-period slice that still hits the limit, quarantines it. When both kinds occur, the rule below decides.
 - **Within one series, `unresolved` overrides quarantine.** Once a series is `unresolved`, later quarantine calls leave it unresolved, and a `NoRecordsFound` record sets `unresolved` even after an earlier quarantine. The gap check is also skipped (`invariants.py:80-83`, `145`, `203`). So a series with one `NoRecordsFound` slice and one transport error, or a limit hit on a one-period slice, ends `unresolved` and its defects are listed only in `series[].issues`. The run exits 3 only if it has no independent blocker (`pipeline.py:317-320`).
 - The run is still quarantined if another series is quarantined or a finding blocks (`pipeline.py:317`).
 
@@ -387,7 +410,7 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 | `metadata_baseline` | The latest stored row lacks a tracked attribute (a legacy-segment row) and the value and status are equal. Written once. | yes | `revisions.py:239-242` |
 | unchanged | Same value, status and tracked metadata as the latest stored row. | no | `revisions.py:243-245` |
 
-A legacy store segment is an older store file moved aside, unchanged, by `migrate-store`.
+A legacy store segment is an older store file moved aside, unchanged, by `migrate-store`. Its rows lack the tracked metadata columns. The first later fetch of such a period with the same value and status is written once as `metadata_baseline`, so a new row can exist without any value revision; later rows are compared on every tracked attribute (`revisions.py:29-35`).
 
 - **Rebase detection** (`:257-276`). It flags `rebase_suspected` when more than half of an identity's stored periods are value-revised at a near-constant ratio.
   - The ratio tolerance (0.0005) is set per dataflow, for example WPI at `config/dataflows.yaml:629-635`; `cpi-monthly`'s block starts at `:179`.
@@ -410,6 +433,12 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 
 **Prevents.** Publishing data with a known, unnamed comparability problem, such as a stated base that contradicts the values.
 
+**Terms used here.**
+- *Zero-download check*: a check on the API data the run already fetched, with no published table downloaded.
+- *B1*: the taxonomy class for the API's `BASE_PERIOD` metadata bug (`published-table-reconciliation.md:272`). It is the only class C1 assigns.
+- *Asserted adjustments* (`assert_codes`): the `TSEST` codes on which a base is checked as a hard rule: `10` (Original) for CPI monthly and WPI, `20` (SA) for CPI_Q (`config/dataflows.yaml:173`, `293`, `622`).
+- *The gate*: any finding without a class among the fifteen configured ones quarantines the run.
+
 **Where enforced.** Only the zero-download base-period checks of Tier 1 item 3 (`published-table-reconciliation.md:750`) and the gate. `check_base` (`invariants.py:297-371`) runs one check per base mode:
 
 - **`declared_base`** (CPI monthly, `invariants.py:445-541`).
@@ -425,7 +454,7 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 - **`non_index`** (LF). No check.
 - **`non_index`, `fy_mean_100` and `cvm_reference_year`.** Any delivered base code is an unclassified, blocking finding (`invariants.py:314-326`); `declared_base` returns before this branch (`invariants.py:311-312`). WPI's DSD carries `BASE_PERIOD` (`config/dataflows.yaml:555`), so a `wpi-quarterly` run quarantines when a non-empty `BASE_PERIOD` reaches a configured key's observations inside the requested slice.
 
-`publication_gate` (`invariants.py:544-546`) returns every finding whose class is not in the configured list (`config/dataflows.yaml:640`).
+`publication_gate` (`invariants.py:544-546`) returns every finding whose class is not among the fifteen configured classes, A1-A9 and B1-B6 (`config/dataflows.yaml:640`). In practice that means a finding with no class.
 
 **On failure.** An unclassified finding blocks: the run is quarantined and the finding is listed in `8_reconciliation_gate.blocking` (`pipeline.py:490-495`). A B1 finding does not block: the run publishes with row-level `quarantined` (§3.1), which follows `AGENTS.md:52`. No comparison with a published table runs (`pipeline.py:494`); see §6.
 
@@ -471,6 +500,9 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 | DSD | Data structure definition: a dataflow's components (dimensions and attributes) and their representations, including the codelist each coded dimension or attribute uses. Some attributes have no codelist, for example `OBS_COMMENT` (`tests/fixtures/cpi-structure.json:65-66`, `config/dataflows.yaml:104`). |
 | Codelist | A versioned list of codes and their labels, for example `CL_TSEST(1.0.0)`. |
 | Series key | One code per DSD dimension, joined with dots, for example `1.10001.10.50.M`. |
+| Key arity | The number of dot-separated positions in a series key; it must equal the DSD's dimension count (`config.py:497-508`). |
+| `CEASED` | A prefix on a dataflow version's description marking it ceased (`structure.py:290-298`, `config/dataflows.yaml:92`). |
+| Hashed objects | The pinned DSD and the codelists it references; each is hashed and compared with its pin (`structure.py:164-189`, `328-335`). |
 | `TSEST` | Adjustment type. The pinned `CL_TSEST(1.0.0)` includes 10 Original, 20 Seasonally Adjusted (SA) and 30 Trend, among other codes, such as 40 and 50 (`abs-api-research.md:565` at `53767aa`). Availability depends on the dataflow; the CPI_Q probe returned only 20 (line 467 there). |
 | `OBS_STATUS=m` | Observation status "not recorded": the value is intentionally empty. |
 | `BASE_PERIOD` | The source-declared base code, interpreted through the exact codelist version the pinned DSD references. For CPI 2.0.0, `CL_BASE_PERIOD` 1.1.0 code 25 means "Sep 2025 = 100.0" (`tests/fixtures/cpi-structure.json:182`); the same code can mean a different period in another version (`abs-series-continuity.md:122-140`, `182`). The label can still be contradicted by the series' observations (§3.1). |
