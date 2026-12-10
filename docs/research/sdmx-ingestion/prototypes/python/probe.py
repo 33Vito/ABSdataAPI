@@ -147,6 +147,15 @@ def run(args):
         labels[dimension.id] = str(cl.items[code].name)
         codelists[dimension.id] = {'id': cl.id, 'version': str(cl.version),
                                  'agency': cl.maintainer.id, 'urn': cl.urn}
+    attribute_lists = {}
+    for attribute in dsd.attributes.components:
+        representation = attribute.local_representation
+        cl = representation.enumerated if representation else None
+        if cl is not None:
+            assert cl.version and str(cl.version) != 'latest'
+            attribute_lists[attribute.id] = cl
+            codelists[attribute.id] = {'id': cl.id, 'version': str(cl.version),
+                                      'agency': cl.maintainer.id, 'urn': cl.urn}
     data_kwargs = ({'resource_type': 'data', 'resource_id': identity, 'key': config['series_key']}
                    if args.library == 'pandasdmx' else
                    {'url': f"{config['base_url']}data/{identity}/{config['series_key']}"})
@@ -160,6 +169,11 @@ def run(args):
         row_key = '.'.join(key[d.id] for d in dimensions)
         assert row_key == config['series_key'], 'Unexpected series'
         assert key['TIME_PERIOD'] in config['expected_periods'], 'Unexpected period'
+        attribute_labels = {}
+        for name, code in attrs.items():
+            if name in attribute_lists:
+                assert code in attribute_lists[name].items, ('Unknown attribute code', name, code)
+                attribute_labels[f'{name.lower()}_label'] = str(attribute_lists[name].items[code].name)
         rows.append({'agency_id': config['agency'], 'dataflow_id': config['dataflow'],
                      'dataflow_version': config['version'], 'series_key': row_key,
                      'time_period': key['TIME_PERIOD'], 'obs_value': value,
@@ -168,6 +182,7 @@ def run(args):
                      'base_validation': 'not run in this parser experiment',
                      'attributes': attrs, 'dimension_codes': key,
                      **{f'{name.lower()}_label': label for name, label in labels.items()},
+                     **attribute_labels,
                      'frequency': key.get('FREQ'), 'adjustment': key.get('TSEST'),
                      'unit': attrs.get('UNIT_MEASURE'), 'multiplier': attrs.get('UNIT_MULT'),
                      'source_vintage': 'unknown', 'run_id': run_id})
