@@ -153,6 +153,8 @@ async function run(mode, directory) {
     directory = path.resolve(directory);
     const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: __dirname, encoding: 'utf8' }).trim();
     assert.ok(directory !== repo && !directory.startsWith(repo + path.sep), 'Raw evidence must be outside Git');
+    assert.ok(!fs.existsSync(directory) || fs.readdirSync(directory).length === 0,
+      'Use a fresh evidence directory; previous runs must remain intact');
     fs.mkdirSync(directory, { recursive: true });
     manifest = { run_id: crypto.randomUUID(), runtime: process.version, library: 'sdmx-rest@2.20.0',
       processing_commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).trim(),
