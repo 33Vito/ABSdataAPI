@@ -243,6 +243,24 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged. Kept as a record."],
     ),
+    Branch(
+        "fixkind", "fix/branch-map-fix-kind", "main", "fix",
+        "<code>fix</code> is its own kind on this page, so repair branches no longer borrow the docs colour; "
+        "and the tree stays fully lit until a branch is picked.",
+        [
+            "<code>KIND_LABEL</code> gains <code>fix</code>.",
+            "A light/dark <code>--fix</code> colour pair (cyan <code>#0c8599</code> / <code>#3bc9db</code>) "
+            "declared in every theme block.",
+            "<code>fix/newcomer-docs</code> and <code>fix/branch-map-merged-into</code> moved from "
+            "<code>docs</code> to <code>fix</code>.",
+            "The branch legend gains the fix swatch.",
+            "With nothing selected the tree is fully lit.",
+            "Clicking the selected node again, clicking outside the tree's dots and the panel, or pressing "
+            "<kbd>Escape</kbd> clears the selection.",
+            "Hit boxes hug the label, so blank space to the right of a short name no longer selects that row.",
+        ],
+        ["Awaiting merge into main."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
@@ -946,9 +964,13 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
                     inc = [f["b"].name for f in facts if f.get("merged")]
                     meta = f"{x['tip']} · base" + (f" · includes {', '.join(inc)}" if inc else "")
                 dot = f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--{b.kind})"/>'
+        # Hit area hugs the label (monospace: ~0.6em per char) so blank space to the right of a
+        # short branch name does not highlight that row.
+        label_w = max(len(name) * 8.1, len(meta) * 6.9)
+        hit_w = min(540 - cx + 10, round(16 + 18 + label_w + 10))
         parts.append(
             f'<g class="{cls}" tabindex="0" role="button" data-id="{rid}" aria-label="{E(name)}">'
-            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{540 - cx + 10}" height="44" rx="6"/>'
+            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{hit_w}" height="44" rx="6"/>'
             f'{dot}<text class="name" x="{cx + 18}" y="{cy + 4}">{E(name)}</text>'
             f'<text class="{mcls}" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
     parts.append("</svg>")
@@ -1771,12 +1793,23 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     cards.classList.toggle('subs-visible', on);
   }
   const rows = document.querySelector('#summary tbody');
-  let current = null;
+  let current = null, picked = false;  // picked: the tree is highlighting `current`
+
+  // Undo the highlight: every dot back to full strength. The details card for `current` stays
+  // open, and Prev/Next carry on from it.
+  function clear() {
+    picked = false;
+    svg.classList.remove('dim');
+    svg.querySelectorAll('.node').forEach(n => { n.classList.remove('sel', 'lit'); n.setAttribute('aria-pressed', false); });
+    svg.querySelectorAll('.edge').forEach(e => e.classList.remove('on'));
+    rows.querySelectorAll('tr').forEach(r => r.classList.remove('sel'));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
 
   function select(id, { scroll = false, push = true } = {}) {
     if (!D.full.includes(id)) return;
     if (D.subs.includes(id) && !subsBox.checked) setSubs(true);
-    current = id;
+    current = id; picked = true;
     const lit = new Set([id, ...ancestors(id)]);
     svg.classList.add('dim');
     svg.querySelectorAll('.node').forEach(n => {
@@ -1793,10 +1826,17 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   const from = (id, d) => { const o = visible(); return o[(o.indexOf(id) + d + o.length) % o.length]; };
   const step = d => select(from(current, d));
 
-  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && select(n.dataset.id); });
+  const toggle = id => (picked && id === current ? clear() : select(id));
+  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && toggle(n.dataset.id); });
+  // A click anywhere outside the tree's dots, the details panel and the controls clears the highlight.
+  document.addEventListener('click', e => {
+    if (!picked || e.target.closest('.node, .panel, #summary, [data-go], a, button, input, label, summary')) return;
+    clear();
+  });
   svg.addEventListener('keydown', e => {
     const n = e.target.closest('.node'); if (!n) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.dataset.id); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(n.dataset.id); }
+    if (e.key === 'Escape') clear();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); select(from(n.dataset.id, e.key === 'ArrowDown' ? 1 : -1));
       [...svg.querySelectorAll(`.node[data-id="${current}"]`)].find(x => x.getBoundingClientRect().height > 0)?.focus();
@@ -1811,7 +1851,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   document.getElementById('next').onclick = () => step(1);
   subsBox.addEventListener('change', () => {
     setSubs(subsBox.checked);
-    if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else select(current);
+    if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else if (picked) select(current);
   });
   const all = document.getElementById('showall');
   all.onclick = () => { const on = cards.classList.toggle('all'); all.textContent = on ? 'Show one branch' : 'Show all branches'; };
@@ -1885,7 +1925,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     let h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
     if (D.full.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
-    else if (initial) select(D.order[D.order.length - 1], { push: false });
+    else if (initial) { select(D.order[D.order.length - 1], { push: false }); clear(); }  // card open, tree fully lit
   }
   window.addEventListener('hashchange', () => fromHash(false));
   fromHash(true);
