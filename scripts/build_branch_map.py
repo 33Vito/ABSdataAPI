@@ -1495,8 +1495,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   .edge.on { stroke: var(--fg); stroke-width: 2.5; }
   .edge.merged { stroke: var(--ok); stroke-width: 3; }
   .edge.sub { stroke-dasharray: 4 4; }
-  .medge { stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 5 3; fill: none; }
-  .marrow { fill: var(--ok); }
+  .medge { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 5 3; fill: none; }
+  .marrow { fill: var(--fg); }
   .tree-svg text.meta.ok { fill: var(--ok); font-weight: 700; }
   .node.merged .hit { fill: color-mix(in srgb, var(--ok) 10%, transparent); }
   .node .tick { fill: none; stroke: var(--card); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1507,7 +1507,7 @@ TEMPLATE = r"""<!DOCTYPE html>
                        background: var(--ok) !important; color: var(--card); font-size: 9px; font-weight: 700; vertical-align: 1px; }
   .lg-sub::before { background: transparent !important; border: 2px dashed var(--muted); box-sizing: border-box; }
   .lg-into::before { width: 18px !important; height: 0 !important; border-radius: 0 !important; background: transparent !important;
-                     border-top: 2px dashed var(--ok); vertical-align: 3px; }
+                     border-top: 2px dashed var(--fg); vertical-align: 3px; }
   .switch { cursor: pointer; color: var(--fg); font-weight: 600; }
   .switch input { vertical-align: -1px; margin-right: 4px; }
   .js #cards:not(.subs-visible) .card.subcard { display: none !important; }
