@@ -61,6 +61,15 @@ jobs:
             echo "Page unchanged."
             exit 0
           fi
+          # Masked comparison: the fingerprint blanks the volatile figures (see vol() in the
+          # script). Equal fingerprints mean only those figures moved, so keep the committed page.
+          fp() { sed -n 's/^<meta name="branch-map-stable" content="\([0-9a-f]\{64\}\)">$/\1/p'; }
+          old=$(git show HEAD:docs/branch-map.html | fp)
+          new=$(fp < docs/branch-map.html)
+          if [ -n "$old" ] && [ "$old" = "$new" ]; then
+            echo "Only volatile figures changed (fingerprint $new); nothing to commit."
+            exit 0
+          fi
           git fetch origin main
           if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
             echo "main moved on while this ran; the run for the newer push rebuilds the page."
