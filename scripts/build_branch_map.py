@@ -264,7 +264,8 @@ BRANCHES: list[Branch] = [
     ),    Branch(
         "githubci", "feat/Github-CI", "main", "feat",
         "The page now repairs itself: a GitHub Actions workflow rebuilds it after each push to "
-        "<code>main</code> and commits it if it changed.",
+        "<code>main</code> and commits it if it changed. "
+        "Merged into <code>main</code> on 2026-12-10 (<code>ef1f91a</code>).",
         [
             "<code>.github/workflows/branch-map.yml</code>: runs on a push to <code>main</code> and on a manual "
             "run, with <code>contents: write</code> only.",
@@ -275,7 +276,7 @@ BRANCHES: list[Branch] = [
             "No loop: the push uses <code>GITHUB_TOKEN</code>, which starts no new runs, plus "
             "<code>[skip ci]</code> and a <code>github-actions[bot]</code> guard.",
         ],
-        ["Awaiting merge into main."],
+        ["Merged."],
     ),
 ]
 
@@ -366,6 +367,7 @@ TIMELINE = [
     ("4da89e4", "Phase 1 architecture document merged", "docs/spec merged into feat/phase1-pipeline: docs/spec/phase1-pipeline.md describes the built C1 pipeline."),
     ("e09187c", "Merged-into edges on the branch map", "fix/branch-map-merged-into merged into main: the page draws a dashed arrow when a branch was merged into a branch other than its parent."),
     ("f6a821f", "Fix kind on the branch map", "fix/branch-map-fix-kind merged into main: fix/* branches get their own cyan kind, and the tree stays fully lit until a branch is picked."),
+    ("ef1f91a", "Branch map rebuilt by CI", "feat/Github-CI merged into main: a workflow rebuilds the page after every push to main and commits it if it changed; AGENTS.md says to pull before committing on main."),
 ]
 
 DECISIONS = [
@@ -421,6 +423,7 @@ MERGE_ORDER = [
     "<code>fix/newcomer-docs</code> (done, 2026-12-10; review fixes outside the chain)",
     "<code>fix/branch-map-merged-into</code> (done, 2026-12-10, <code>e09187c</code>; branch-map script, outside the chain)",
     "<code>fix/branch-map-fix-kind</code> (done, 2026-12-10, <code>f6a821f</code>; branch-map script, outside the chain)",
+    "<code>feat/Github-CI</code> (done, 2026-12-10, <code>ef1f91a</code>; branch-map CI workflow and the pull rule in <code>AGENTS.md</code>, outside the chain)",
     "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
     "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
