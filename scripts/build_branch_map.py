@@ -246,7 +246,8 @@ BRANCHES: list[Branch] = [
     Branch(
         "fixkind", "fix/branch-map-fix-kind", "main", "fix",
         "<code>fix</code> is its own kind on this page, so repair branches no longer borrow the docs colour; "
-        "and the tree stays fully lit until a branch is picked.",
+        "and the tree stays fully lit until a branch is picked. "
+        "Merged into <code>main</code> on 2026-12-10 (<code>f6a821f</code>).",
         [
             "<code>KIND_LABEL</code> gains <code>fix</code>.",
             "A light/dark <code>--fix</code> colour pair (cyan <code>#0c8599</code> / <code>#3bc9db</code>) "
@@ -259,7 +260,7 @@ BRANCHES: list[Branch] = [
             "<kbd>Escape</kbd> clears the selection.",
             "Hit boxes hug the label, so blank space to the right of a short name no longer selects that row.",
         ],
-        ["Awaiting merge into main."],
+        ["Merged."],
     ),
 ]
 
@@ -349,6 +350,7 @@ TIMELINE = [
     ("74fe9d4", "Newcomer review fixes merged", "fix/newcomer-docs merged: sub-branch attribution fixed, declared_only base status, dictionary checks report only."),
     ("4da89e4", "Phase 1 architecture document merged", "docs/spec merged into feat/phase1-pipeline: docs/spec/phase1-pipeline.md describes the built C1 pipeline."),
     ("e09187c", "Merged-into edges on the branch map", "fix/branch-map-merged-into merged into main: the page draws a dashed arrow when a branch was merged into a branch other than its parent."),
+    ("f6a821f", "Fix kind on the branch map", "fix/branch-map-fix-kind merged into main: fix/* branches get their own cyan kind, and the tree stays fully lit until a branch is picked."),
 ]
 
 DECISIONS = [
@@ -403,6 +405,7 @@ MERGE_ORDER = [
     "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/branch-map-diff-summary</code> as a merged sub-branch)",
     "<code>fix/newcomer-docs</code> (done, 2026-12-10; review fixes outside the chain)",
     "<code>fix/branch-map-merged-into</code> (done, 2026-12-10, <code>e09187c</code>; branch-map script, outside the chain)",
+    "<code>fix/branch-map-fix-kind</code> (done, 2026-12-10, <code>f6a821f</code>; branch-map script, outside the chain)",
     "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
     "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
