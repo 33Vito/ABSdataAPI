@@ -46,7 +46,7 @@ class Branch:
     id: str
     name: str
     parent: str | None
-    kind: str  # main | docs | feat | spec | res
+    kind: str  # main | docs | feat | spec | res | fix
     purpose: str
     done: list[str]
     next: list[str] = field(default_factory=list)
@@ -217,7 +217,7 @@ BRANCHES: list[Branch] = [
         ["Merged. The branch and its Orca worktree are kept on purpose for future branch-map work; do not delete."],
     ),
     Branch(
-        "newcomer", "fix/newcomer-docs", "main", "docs",
+        "newcomer", "fix/newcomer-docs", "main", "fix",
         "Fixes from the newcomer review of this page, <code>README.md</code> and <code>AGENTS.md</code>. "
         "Merged into <code>main</code> on 2026-12-10.",
         [
@@ -230,7 +230,7 @@ BRANCHES: list[Branch] = [
         ["Merged. Keep the branch as a record of the review fixes."],
     ),
     Branch(
-        "mergedinto", "fix/branch-map-merged-into", "main", "docs",
+        "mergedinto", "fix/branch-map-merged-into", "main", "fix",
         "This page can now draw a merge into a branch that is not the parent. "
         "Merged into <code>main</code> on 2026-12-10.",
         [
@@ -242,6 +242,24 @@ BRANCHES: list[Branch] = [
             "(not <code>main</code>, not the parent) has a merge of this branch on its own first-parent line.",
         ],
         ["Merged. Kept as a record."],
+    ),
+    Branch(
+        "fixkind", "fix/branch-map-fix-kind", "main", "fix",
+        "<code>fix</code> is its own kind on this page, so repair branches no longer borrow the docs colour; "
+        "and the tree stays fully lit until a branch is picked.",
+        [
+            "<code>KIND_LABEL</code> gains <code>fix</code>.",
+            "A light/dark <code>--fix</code> colour pair (cyan <code>#0c8599</code> / <code>#3bc9db</code>) "
+            "declared in every theme block.",
+            "<code>fix/newcomer-docs</code> and <code>fix/branch-map-merged-into</code> moved from "
+            "<code>docs</code> to <code>fix</code>.",
+            "The branch legend gains the fix swatch.",
+            "With nothing selected the tree is fully lit.",
+            "Clicking the selected node again, clicking outside the tree's dots and the panel, or pressing "
+            "<kbd>Escape</kbd> clears the selection.",
+            "Hit boxes hug the label, so blank space to the right of a short name no longer selects that row.",
+        ],
+        ["Awaiting merge into main."],
     ),
 ]
 
@@ -257,7 +275,7 @@ SPEC_DEFAULTS = {
           "and workbook links (spec \u00a73).",
 }
 
-KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research"}
+KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research", "fix": "fix"}
 
 # Steps of one live run, in order. "module" is a file under src/absdataapi/.
 PIPELINE_STEPS = [
@@ -946,9 +964,13 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
                     inc = [f["b"].name for f in facts if f.get("merged")]
                     meta = f"{x['tip']} · base" + (f" · includes {', '.join(inc)}" if inc else "")
                 dot = f'<circle cx="{cx}" cy="{cy}" r="9" fill="var(--{b.kind})"/>'
+        # Hit area hugs the label (monospace: ~0.6em per char) so blank space to the right of a
+        # short branch name does not highlight that row.
+        label_w = max(len(name) * 8.1, len(meta) * 6.9)
+        hit_w = min(540 - cx + 10, round(16 + 18 + label_w + 10))
         parts.append(
             f'<g class="{cls}" tabindex="0" role="button" data-id="{rid}" aria-label="{E(name)}">'
-            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{540 - cx + 10}" height="44" rx="6"/>'
+            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{hit_w}" height="44" rx="6"/>'
             f'{dot}<text class="name" x="{cx + 18}" y="{cy + 4}">{E(name)}</text>'
             f'<text class="{mcls}" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
     parts.append("</svg>")
@@ -1434,20 +1456,20 @@ TEMPLATE = r"""<!DOCTYPE html>
   :root {
     color-scheme: light;
     --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
-    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
+    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c; --fix: #0c8599;
     --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d; --fix: #3bc9db;
     --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d; --fix: #3bc9db;
       --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
     }
   }
@@ -1677,7 +1699,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <div class="legend">
   <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs</span>
   <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
-  <span style="--c: var(--res)">research</span>
+  <span style="--c: var(--res)">research</span><span style="--c: var(--fix)">fix</span>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
   <span class="lg-into">dashed arrow: merged into another branch, not its parent</span>
 </div>
@@ -1771,12 +1793,23 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     cards.classList.toggle('subs-visible', on);
   }
   const rows = document.querySelector('#summary tbody');
-  let current = null;
+  let current = null, picked = false;  // picked: the tree is highlighting `current`
+
+  // Undo the highlight: every dot back to full strength. The details card for `current` stays
+  // open, and Prev/Next carry on from it.
+  function clear() {
+    picked = false;
+    svg.classList.remove('dim');
+    svg.querySelectorAll('.node').forEach(n => { n.classList.remove('sel', 'lit'); n.setAttribute('aria-pressed', false); });
+    svg.querySelectorAll('.edge').forEach(e => e.classList.remove('on'));
+    rows.querySelectorAll('tr').forEach(r => r.classList.remove('sel'));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
 
   function select(id, { scroll = false, push = true } = {}) {
     if (!D.full.includes(id)) return;
     if (D.subs.includes(id) && !subsBox.checked) setSubs(true);
-    current = id;
+    current = id; picked = true;
     const lit = new Set([id, ...ancestors(id)]);
     svg.classList.add('dim');
     svg.querySelectorAll('.node').forEach(n => {
@@ -1793,10 +1826,17 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   const from = (id, d) => { const o = visible(); return o[(o.indexOf(id) + d + o.length) % o.length]; };
   const step = d => select(from(current, d));
 
-  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && select(n.dataset.id); });
+  const toggle = id => (picked && id === current ? clear() : select(id));
+  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && toggle(n.dataset.id); });
+  // A click anywhere outside the tree's dots, the details panel and the controls clears the highlight.
+  document.addEventListener('click', e => {
+    if (!picked || e.target.closest('.node, .panel, #summary, [data-go], a, button, input, label, summary')) return;
+    clear();
+  });
   svg.addEventListener('keydown', e => {
     const n = e.target.closest('.node'); if (!n) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.dataset.id); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(n.dataset.id); }
+    if (e.key === 'Escape') clear();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); select(from(n.dataset.id, e.key === 'ArrowDown' ? 1 : -1));
       [...svg.querySelectorAll(`.node[data-id="${current}"]`)].find(x => x.getBoundingClientRect().height > 0)?.focus();
@@ -1811,7 +1851,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   document.getElementById('next').onclick = () => step(1);
   subsBox.addEventListener('change', () => {
     setSubs(subsBox.checked);
-    if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else select(current);
+    if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else if (picked) select(current);
   });
   const all = document.getElementById('showall');
   all.onclick = () => { const on = cards.classList.toggle('all'); all.textContent = on ? 'Show one branch' : 'Show all branches'; };
@@ -1885,7 +1925,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     let h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
     if (D.full.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
-    else if (initial) select(D.order[D.order.length - 1], { push: false });
+    else if (initial) { select(D.order[D.order.length - 1], { push: false }); clear(); }  // card open, tree fully lit
   }
   window.addEventListener('hashchange', () => fromHash(false));
   fromHash(true);
