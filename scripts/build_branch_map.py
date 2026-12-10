@@ -132,7 +132,8 @@ BRANCHES: list[Branch] = [
             "<code>docs/research/data-dictionary-research.md</code>, including a clarification on "
             "string observation types and unit constraints.",
         ],
-        ["Not in the history of <code>feat/data-dictionary</code>. Decide whether to merge it or keep it as background."],
+        ["Merged into <code>feat/data-dictionary</code> on 2026-12-10 (<code>df4195a</code>). Its note had been copied "
+         "there earlier with a decision note added; the merge kept that version."],
     ),
     Branch(
         "dddesign", "research/data-dictionary-design", "spec", "res",
@@ -144,8 +145,9 @@ BRANCHES: list[Branch] = [
             "config boundary) are applied.",
         ],
         [
-            "Its mock files were copied into <code>feat/data-dictionary</code>, but this branch "
-            "was never merged there. Merging both may give duplicate-file conflicts.",
+            "Merged into <code>feat/data-dictionary</code> on 2026-12-10 (<code>59e2fa5</code>). The mocks had been "
+            "copied there unchanged and merged cleanly; <code>design.md</code> had been copied with a decisions note, "
+            "and its add/add conflict was resolved by keeping that version.",
         ],
     ),
     Branch(
@@ -170,6 +172,8 @@ BRANCHES: list[Branch] = [
             "<code>typedview.py</code> publishes a typed Parquet view next to the string Parquet. "
             "Regenerating it reads the live view from the outputs directory you pass in.",
             "Spec §4.3 (storage layout) and the prototype doc are updated to match.",
+            "Merges in <code>research/data-dictionary-research</code> and <code>research/data-dictionary-design</code> "
+            "(2026-12-10), so all three data-dictionary branches are in its history. The merges changed no files.",
         ],
         [
             "Not yet tested across a real ABS release: all pulls so far were on 2026-12-08 with no "
@@ -338,8 +342,6 @@ GLOSSARY = [
 ]
 
 WATCH = [
-    "<strong>The design branch was copied, not merged.</strong> <code>feat/data-dictionary</code> contains the mock files "
-    "from <code>research/data-dictionary-design</code>, but neither data-dictionary research branch is in its history.",
     "<strong>Stray checkpoint commits.</strong> Some agent <code>orca checkpoint</code> commits are not on any branch and can be ignored.",
     "<strong>Prototype write-up location.</strong> <code>research/data-dictionary/prototype.md</code> sits in a top-level "
     "<code>research/</code> folder that README's layout does not list (prototype open question Q4).",
@@ -353,8 +355,8 @@ MERGE_ORDER = [
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
     "<code>feat/data-dictionary</code>",
-    "Then decide whether to merge <code>research/data-dictionary-research</code> and "
-    "<code>research/data-dictionary-design</code> or keep them as background only.",
+    "<code>research/data-dictionary-research</code> and <code>research/data-dictionary-design</code> come in with "
+    "<code>feat/data-dictionary</code>, which merged them on 2026-12-10.",
 ]
 
 # ---------------------------------------------------------------------------------------------
