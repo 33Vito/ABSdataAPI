@@ -113,7 +113,7 @@ BRANCHES: list[Branch] = [
         "spec", "spec/multi-channel-ingestion", "phase1", "spec",
         "The Phase 2 design, built on top of the Phase 1 pipeline. Phase 1 is merged into this branch.",
         [
-            "<code>docs/spec/ingestion-pipeline.md</code> (Draft v0.2): channels C2–C7, series "
+            "<code>docs/spec/phase2-pipeline.md</code> (Draft v0.2): channels C2–C7, series "
             "mapping, reconciliation engine, decision matrix and milestones M2–M6.",
             "The last fix covers the RBA lag alert trigger and staleness of alerts and refresh schedules.",
             "Its tip is where all the data-dictionary work starts.",
