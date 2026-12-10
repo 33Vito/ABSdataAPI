@@ -17,7 +17,7 @@
 **How it is run.** The command is `python -m absdataapi` with one of three subcommands (`__main__.py:22-32`):
 - `run --dataflow <name>`: a live, bounded run for one configured dataflow.
 - `regenerate --dataflow <name> --run-id <id>`: rebuilds a past run from its raw snapshot, with the network disabled.
-- `migrate-store`: moves a revision store written under an older header aside, byte for byte (see invariant 7).
+- `migrate-store`: moves a revision store written under an older header aside, byte for byte (see §5, invariant 7).
 
 **What it fetches** (`config/dataflows.yaml:78-636`):
 
@@ -29,7 +29,7 @@
 | `ana-agg-quarterly` | `ABS:ANA_AGG(1.0.0)` | Q | `M1.GPM.20.AUS.Q`, `M1.GPM.10.AUS.Q`, `M3.GPM.10.AUS.Q` | `cvm_reference_year` |
 | `wpi-quarterly` | `ABS:WPI(1.2.0)` | Q | `1.THRPEB.7.TOT.10.AUS.Q`, `1.THRPEB.7.TOT.20.AUS.Q` | `fy_mean_100` |
 
-ABS terms used here (dataflow, DSD, codelist, `TSEST`, `M1`/`M3` and others) are defined in §8.
+ABS terms used here (dataflow, DSD, codelist, `TSEST`, `M1`/`M3` and others) are defined in §8. The base modes are explained in §4.2 and §5, invariant 8.
 
 ## 2. How a run works
 
@@ -106,24 +106,26 @@ Any mismatch exits 4 (`__main__.py:78-89`). It never reads or writes the revisio
 The word appears at two levels. They mean different things:
 
 - **Run-level `status = quarantined`** (exit 2). The run wrote **no CSV or Parquet file**. Only the manifest exists, and it says why.
-- **Row-level `base_period_status = quarantined`.** The run **published** (exit 0). Some rows carry a base period that the data contradict. This comes only from a finding classified under taxonomy class B1, a known ABS `BASE_PERIOD` metadata error (`published-table-reconciliation.md:272`). Every other base-check failure blocks the whole run instead (see invariant 8).
+- **Row-level `base_period_status = quarantined`.** The run **published** (exit 0). Some rows carry a base period that the data contradict. This comes only from a finding classified under taxonomy class B1, a known ABS `BASE_PERIOD` metadata error (`published-table-reconciliation.md:272`). Every other base-check failure blocks the whole run instead (see §5, invariant 8).
 
 ### 3.2 What a consumer does
 
 | Outcome | Exit | Files | Action |
 | :--- | :--- | :--- | :--- |
 | Run `published` | 0 | CSV, Parquet, manifest | Use the files. Check `alerts` in the manifest. |
-| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Rerun later; treat availability as unknown. |
-| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. Do not use older outputs as if they were current. |
+| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Check `series[].issues` first: within one series, `unresolved` overrides a quarantined slice and skips the gap check (`invariants.py:80-83`, `145`, `203`). Then rerun later; treat availability as unknown. |
+| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. This run wrote no data files and did not touch the revision store (`pipeline.py:332`, `353`). |
 | Regeneration mismatch | 4 | rebuild in `regen/` | The raw snapshot, the config or the code output changed since the live run. Investigate before trusting either. |
 | Store schema refused | 5 | none | Run `migrate-store`, then rerun. |
-| Alert in a published run | 0 | as published | Not blocking. A new ABS version, a staleness lag or `rebase_suspected` needs a human decision; the data are kept as delivered. |
+| Alert in a published run | 0 | as published | Not blocking. A new ABS version, a staleness lag or `rebase_suspected` (a bulk shift of many stored periods at a near-constant ratio) needs a human decision; the data are kept as delivered. |
 | Row `base_period_status = quarantined` | 0 | as published | Do not read `base_period` / `base_period_label` as the series' base. Read `base_period_note`. For `1.999902.20.50.M` the data equal 100 at 2024-04, not at the labelled Sep 2025 (`abs-series-continuity.md` §5 item 8, line 202). |
 | Row `declared_only` | 0 | as published | The API's base label is uncontradicted but unconfirmed. Use it with that caveat. |
+| Row `base_period_status = not_stated` | 0 | as published | The API states no base. For `fy_mean_100` and `cvm_reference_year` series, read `inferred_base_period` and `inferred_base_check`. They are filled only on the asserted keys, and `inferred_base_period` only when the check passes (`invariants.py:327-371`). |
+| Row `obs_status = m` | 0 | as published | `obs_value` is intentionally empty ("not recorded"). Treat it as missing, never as zero (`invariants.py:182-184`). |
 
 The exit codes are set at `__main__.py:14`, `54-56` and `87-89`.
 
-**With the committed config, `cpi-monthly` always publishes its SA trimmed mean `1.999902.20.50.M` as row-level `quarantined`.** The key is listed in `known_mislabelled` (`config/dataflows.yaml:176-178`), and its values equal 100 at 2024-04. `tests/test_base_and_reconciliation.py:117-124` asserts this. For the same reason, `declared_only` never appears with the committed config. It appears only with a modified fixture (`tests/test_base_and_reconciliation.py:58`).
+**When a `cpi-monthly` run publishes with the committed config, the rows of its Seasonally Adjusted (SA) trimmed mean `1.999902.20.50.M` carry `base_period_status = quarantined`.** This row-level classification does not override the run-level publication checks: if any of them fails, the run is quarantined and writes no rows (`pipeline.py:317`). The key is listed in `known_mislabelled` (`config/dataflows.yaml:176-178`), and its values equal 100 at 2024-04. `tests/test_base_and_reconciliation.py:117-124` asserts this. For the same reason, `declared_only` never appears with the committed config. It appears only with a modified fixture (`tests/test_base_and_reconciliation.py:58`).
 
 ### 3.3 Worked example: `cpi-monthly`
 
@@ -368,12 +370,12 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 
 | Kind | When | Written? | Lines |
 | :--- | :--- | :--- | :--- |
-| replay | The raw sha256 equals the latest stored row's. | no | `:225-229` |
-| `new` | No earlier row. | yes | `:236-255` |
-| `revision` | The value or status changed. | yes | `:236-255` |
+| replay | The raw sha256 equals the latest stored row's. | no | `revisions.py:225-229` |
+| `new` | No earlier row. | yes | `revisions.py:236-238` |
+| `revision` | The value or status changed. | yes | `revisions.py:250-254` |
 | `metadata` | Same value and status, but `UNIT_MEASURE`, `UNIT_MULT`, `DECIMALS`, `OBS_COMMENT` or `BASE_PERIOD` changed (`config/dataflows.yaml:653`). | yes | `:236-255` |
-| `metadata_baseline` | The first comparison against a row from a legacy store segment. | yes | `:236-255` |
-| unchanged | — | no | `:236-255` |
+| `metadata_baseline` | The latest stored row lacks a tracked attribute (a legacy-segment row) and the value and status are equal. Written once. | yes | `revisions.py:239-242` |
+| unchanged | Same value, status and tracked metadata as the latest stored row. | no | `revisions.py:243-245` |
 
 A legacy store segment is an older store file moved aside, unchanged, by `migrate-store`.
 
@@ -444,6 +446,7 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 **Against the other notes:**
 - **The probe evidence is not on `main`.** Config evidence for CPI_Q, LF, ANA_AGG and WPI cites a "§11 four-dataflow addendum" (for example `config/dataflows.yaml:594`). On `53767aa` that is a subsection of `abs-api-research.md` §11 Primary Sources, "Phase 1 four-dataflow probe addendum", at line 381. `main`'s copy has no such subsection.
 - **The ANA_AGG reference year.** Continuity §5 item 8 (line 204) and reconciliation Tier 1 item 3 (line 753) ask for a search across financial years for the active CVM reference year on each release. The code checks equality only in the one configured year, FY 2024-25, so it is not that search.
+- **Which year is the reference year.** The two sources disagree. Reconciliation Tier 1 item 3 (line 753) stamps 2023-24, and its table shows 2023-24 equal and FY 2024-25 differing by -61,970 (`published-table-reconciliation.md:144-145`), from its 2026-11-23 audit. The config records equal FY 2024-25 Original sums of 2,788,754 as its own evidence, from a 2026-12-04 probe that says the year rolled in place from 2023-24 under unchanged version 1.0.0 (`config/dataflows.yaml:507`, `514-522`). That probe is in the feature-branch addendum only. The note's 2023-24 is the year as of its audit.
 - **The rebase tolerance.** Continuity §5 item 6 (line 190) gives ">50%" and a "near-constant ratio" with no number. The 0.0005 tolerance is proposed.
 - **`declared_only`.** The status exists in the code and the contract but is not produced with the committed config (§3.2).
 - **Invariant 8.** It describes classifying differences against published tables. The code classifies only its own base-period findings.
@@ -454,15 +457,16 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 | :--- | :--- |
 | SDMX | The statistical data exchange standard the ABS Data API follows. |
 | Dataflow | One published dataset, addressed as `agency:ID(version)`, for example `ABS:CPI(2.0.0)`. |
-| DSD | Data structure definition: a dataflow's dimensions and attributes, and the codelist each uses. |
+| DSD | Data structure definition: a dataflow's components (dimensions and attributes) and their representations, including the codelist each coded dimension or attribute uses. Some attributes have no codelist, for example `OBS_COMMENT` (`tests/fixtures/cpi-structure.json:65-66`, `config/dataflows.yaml:104`). |
 | Codelist | A versioned list of codes and their labels, for example `CL_TSEST(1.0.0)`. |
 | Series key | One code per DSD dimension, joined with dots, for example `1.10001.10.50.M`. |
-| `TSEST` | Adjustment type: 10 Original, 20 Seasonally Adjusted, 30 Trend (`CL_TSEST`). |
+| `TSEST` | Adjustment type: 10 Original, 20 Seasonally Adjusted (SA), 30 Trend (`CL_TSEST`). |
 | `OBS_STATUS=m` | Observation status "not recorded": the value is intentionally empty. |
-| `BASE_PERIOD` | The index reference period the API states, for example code 25 = "Sep 2025 = 100.0". |
-| `M1` / `M3` (ANA_AGG) | Chain volume measures / current prices. In the reference year their sums are equal. |
-| CVM reference year | The year in which chain-volume and current-price values coincide. |
-| Vintage | The release a value belongs to. The API does not expose it, so it is always `unknown` here. |
+| `BASE_PERIOD` | The source-declared base code, interpreted through the exact codelist version the pinned DSD references. For CPI 2.0.0, `CL_BASE_PERIOD` 1.1.0 code 25 means "Sep 2025 = 100.0" (`tests/fixtures/cpi-structure.json:182`); the same code can mean a different period in another version (`abs-series-continuity.md:122-140`, `182`). The label can still be contradicted by the series' observations (§3.1). |
+| `M1` / `M3` (ANA_AGG) | For ANA_AGG GDP, `M1.GPM` is chain volume measures and `M3.GPM` is current prices. Their Original (`TSEST=10`) annual financial-year sums coincide in the reference FY. This is not a quarter-by-quarter or SA equality (`published-table-reconciliation.md:136-148`, `753`; `invariants.py:436-438`). |
+| CVM reference year | The financial year identified by that annual Original comparison: the FY in which the four-quarter Original sums of `M1.GPM` and `M3.GPM` are equal (`abs-series-continuity.md:204`, `config/dataflows.yaml:509-511`). |
+| Vintage | The source release a value belongs to. This Phase 1 implementation records it as `unknown` rather than inferring it from fetch time (`AGENTS.md:43`, `49`; `store.py:106`). |
+| Taxonomy (A1-A9, B1-B6) | The classes in `published-table-reconciliation.md` §6: A1-A9 are justified transformations, normalised before comparing; B1-B6 are genuine comparability problems, coverage gaps and metadata defects (lines 261, 271). A finding without a configured class blocks publication (`invariants.py:544-546`). |
 
 ## 9. Where to look first
 
