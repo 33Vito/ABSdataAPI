@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-authored test data; not ABS observations or a downloaded response. -->
+<message:GenericData xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message"
+ xmlns:generic="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/data/generic"
+ xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common">
+ <message:Header>
+  <message:ID>synthetic-only</message:ID><message:Test>true</message:Test>
+  <message:Prepared>2000-01-01T00:00:00</message:Prepared><message:Sender id="TEST"/>
+  <message:Structure structureID="TEST_STUDY_1_0" dimensionAtObservation="TIME_PERIOD">
+   <common:StructureUsage><Ref agencyID="TEST" id="STUDY" version="1.0"/></common:StructureUsage>
+  </message:Structure>
+ </message:Header>
+ <message:DataSet structureRef="TEST_STUDY_1_0" action="Information">
+  <generic:Attributes><generic:Value id="BASE_PERIOD" value="synthetic-base"/></generic:Attributes>
+  <generic:Series>
+   <generic:SeriesKey><generic:Value id="FREQ" value="M"/><generic:Value id="REGION" value="A"/></generic:SeriesKey>
+   <generic:Attributes><generic:Value id="UNIT_MEASURE" value="SYNTHETIC"/><generic:Value id="UNIT_MULT" value="3"/></generic:Attributes>
+   <generic:Obs><generic:ObsDimension value="2000-01"/><generic:ObsValue value="0"/></generic:Obs>
+   <generic:Obs><generic:ObsDimension value="2000-02"/>
+    <generic:Attributes><generic:Value id="OBS_STATUS" value="M"/></generic:Attributes>
+   </generic:Obs>
+  </generic:Series>
+  <generic:Series>
+   <generic:SeriesKey><generic:Value id="FREQ" value="M"/><generic:Value id="REGION" value="B"/></generic:SeriesKey>
+   <generic:Attributes><generic:Value id="UNIT_MEASURE" value="SYNTHETIC"/><generic:Value id="UNIT_MULT" value="0"/></generic:Attributes>
+   <generic:Obs><generic:ObsDimension value="2000-01"/><generic:ObsValue value="12.30"/></generic:Obs>
+   <generic:Obs><generic:ObsDimension value="2000-02"/><generic:ObsValue value="12.40"/></generic:Obs>
+  </generic:Series>
+ </message:DataSet>
+</message:GenericData>
