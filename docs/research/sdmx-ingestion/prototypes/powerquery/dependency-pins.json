@@ -4,7 +4,7 @@
   "source_version_attribute": "1.0.0",
   "sdmx_mez_sha256": "12eda53f1c734dd9bd04d154cbd1e1b501ad516777246cce3ba4c79dfd5c3c04",
   "source_license": "MIT; Copyright (c) OECD 2021-2026; retain LICENSE when redistributing upstream code",
-  "m_engine": "Not discovered or executed; no tested host version",
+  "m_engine": "Follow-up: SDK Tools 2.160.2 installed and invoked under Wine/Rosetta; reports MashupEngine 2.160.29.0, but synthetic and arithmetic evaluation fail with Couldn't impersonate token; no successful M evaluation",
   "built_in_connector_build": "Not installed or inspected; must record the actual host build in a future M run",
   "http_test_python": "CPython 3.13.0",
   "http_test_curl": "8.7.1",
@@ -18,5 +18,6 @@
     "scope": "Lex/parse only; no evaluation, host binding or connector execution"
   },
   "tested_os": "macOS 27.2.1 arm64",
+  "runtime_follow_up": "runtime-pins.json and runtime-setup.md record the failed compatibility experiment",
   "scope": "Study inputs and observed tools, not a claim that a Power BI binary was tested"
 }

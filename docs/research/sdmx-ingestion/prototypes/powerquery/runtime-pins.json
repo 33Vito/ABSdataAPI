@@ -1,0 +1,66 @@
+{
+  "checked_local_date": "2026-12-11",
+  "follow_up_initial_commit": "7203703adcbe3a6b2a704bd859ac89576a33e0b5",
+  "external_root": "/tmp/absdataapi-powerquery-runtime-20261211",
+  "sdk_tools": {
+    "version": "2.160.2",
+    "published_utc": "2026-10-21T16:14:22.683+00:00",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.powerquery.sdktools/2.160.2/microsoft.powerquery.sdktools.2.160.2.nupkg",
+    "sha256": "861e4e1dbc60f58b7a8cda5f5364baa9d218ac367f09ad53d4cefa4605151656",
+    "reported_mashup_engine": "2.160.29.0",
+    "evaluator_platform": "Windows x86-64 PE; .NET Framework 4.7.2",
+    "licence": "Proprietary Microsoft Power Query SDK Tools terms in license.md; connector development and related automated testing only; not a general production M runtime",
+    "comparison_version": "2.150.3",
+    "comparison_sha256": "15aec1bebe22863a3a088a8e4e8273666e8053e107c85ba699fac44fb58a0699"
+  },
+  "native_dotnet_attempt": {
+    "version": "10.0.16",
+    "rid": "osx-arm64",
+    "release_date": "2026-12-08",
+    "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-osx-arm64.tar.gz",
+    "sha256": "fa832935df78a4fc7888645bc7adf7fa6ec402acb94b3b032e32d74904409b52",
+    "licence": "MIT plus supplied third-party notices; no SDK installed",
+    "result": "Native runtime starts; PQTest.exe fails as a non-Core app and PQTest.Runner.dll fails architecture loading"
+  },
+  "rosetta": {
+    "receipt": "com.apple.pkg.RosettaUpdateAuto",
+    "version": "1.0.0.0.1793943009",
+    "installed_utc": "2026-12-10T23:27:20.255339+00:00",
+    "installer": "/usr/sbin/softwareupdate --install-rosetta --agree-to-license",
+    "installer_exit": 0,
+    "runtime_sha256": "5d0e8f9a10093a8af1fbae31b59917be2ad1b248c4a71bf570982ba5966c41c4",
+    "licence": "Apple proprietary software terms referenced by the installer; acceptance explicitly authorized by coordinator",
+    "source": "https://support.apple.com/en-us/102527",
+    "source_date": "2026-09-21",
+    "support_boundary": "Apple documents general availability through macOS 27; macOS 28 narrows Rosetta to certain older games",
+    "archive_pin_limit": "Apple installer removed its cached package; installed receipt and binary hashes retained, not a redistributable pinned Apple installer"
+  },
+  "wine_stable": {
+    "archive_version": "11.0_1",
+    "reported_version": "wine-11.0",
+    "published_utc": "2026-04-16T14:05:00Z",
+    "url": "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.0_1/wine-stable-11.0_1-macos-x64.tar.xz",
+    "sha256": "b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388",
+    "wine_mono": "10.4.1",
+    "architecture": "Intel macOS x86_64, using Rosetta on this Mac",
+    "licence": "Wine LGPL-2.1; bundled Mono/Gecko and other dependencies have their own notices",
+    "prefix": "wine-prefix"
+  },
+  "wine_devel": {
+    "reported_version": "wine-11.23",
+    "published_utc": "2026-12-04T23:08:48Z",
+    "url": "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.23/wine-devel-11.23-macos-x64.tar.xz",
+    "sha256": "65b8b5c9a3efce2c9048e3f1210d2e16800266fd641b4ed608a74332fad23a40",
+    "wine_mono": "11.3.0",
+    "prefix": "wine-prefix-devel",
+    "result": "Fresh prefix initializes; synthetic evaluation fails with Couldn't impersonate token"
+  },
+  "execution_boundary": {
+    "sdk_version_command": "verified",
+    "synthetic_m_semantics": "unverified: evaluation failed; nine prepared assertions did not pass or produce observations",
+    "arithmetic_m_evaluation": "failed with the same token error",
+    "sis_cc_connector_evaluation": "not attempted after offline failure",
+    "built_in_power_bi_connector": "not installed or validated",
+    "new_abs_live_probe": "not performed in this follow-up"
+  }
+}
