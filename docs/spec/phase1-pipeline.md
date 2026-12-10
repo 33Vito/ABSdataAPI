@@ -8,11 +8,11 @@
 > - `src/`, `config/` and `tests/` references are `path:line` at `53767aa`. A bare `name.py` means `src/absdataapi/name.py`.
 > - `AGENTS.md` and research-note references are to `main` at `c016408`.
 >
-> **Scope.** C1 only, the ABS Data API pipeline. The multi-channel design (C2-C7) is a different document: `docs/spec/ingestion-pipeline.md` v0.2 on `spec/multi-channel-ingestion`.
+> **Scope.** C1 only, the ABS Data API pipeline. The multi-channel design (C2-C7) is a different document: `docs/spec/phase2-pipeline.md` v0.2 on `spec/multi-channel-ingestion`.
 
 ## 1. What it is
 
-**Why it exists.** ABSdataAPI is a proof of concept that ingests ABS data for RBA economists. It makes bounded pulls from the ABS Data API, resolves codes to official labels, and writes CSV and Parquet with provenance (`AGENTS.md:7`). The owner's end goal is to replace an existing system that reads ABS's Excel publications (`docs/spec/ingestion-pipeline.md:14` on `spec/multi-channel-ingestion`). Phase 1 is the API side of that comparison.
+**Why it exists.** ABSdataAPI is a proof of concept that ingests ABS data for RBA economists. It makes bounded pulls from the ABS Data API, resolves codes to official labels, and writes CSV and Parquet with provenance (`AGENTS.md:7`). The owner's end goal is to replace an existing system that reads ABS's Excel publications (`docs/spec/phase2-pipeline.md:14` on `spec/multi-channel-ingestion`). Phase 1 is the API side of that comparison.
 
 **How it is run.** The command is `python -m absdataapi` with one of three subcommands (`__main__.py:22-32`):
 - `run --dataflow <name>`: a live, bounded run for one configured dataflow.
@@ -428,7 +428,7 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 - **Any published-table comparison, tolerance or precision rule.**
 - **Scheduling.** There is no cron job or daemon.
 - **Vintage tracking and derived columns.**
-- **Multi-channel C2-C7** (ABS Excel, Indicator API, RBA tables, release calendar, agent tasks). Their design is `docs/spec/ingestion-pipeline.md` v0.2 on `spec/multi-channel-ingestion`, which treats C1 as "defined by the code in `src/absdataapi/`".
+- **Multi-channel C2-C7** (ABS Excel, Indicator API, RBA tables, release calendar, agent tasks). Their design is `docs/spec/phase2-pipeline.md` v0.2 on `spec/multi-channel-ingestion`, which treats C1 as "defined by the code in `src/absdataapi/`".
 
 ## 7. Where the notes and the code differ
 
