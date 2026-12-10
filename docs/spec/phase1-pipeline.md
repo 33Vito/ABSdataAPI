@@ -84,7 +84,7 @@ data/<stem>.manifest.json
 - the config sha256;
 - the content hash.
 
-Any mismatch exits 4 (`__main__.py:78-89`). It never reads or writes the revision store (`pipeline.py:350-352`).
+Exit 4 means the index sha256, the config sha256 or the content hash differs (`__main__.py:78-89`). It also occurs whenever the live run did not publish or its manifest is missing (`pipeline.py:618-621`, `640-641`, `660`), so regenerating a quarantined or unresolved run always exits 4. A modified raw body stops the rebuild with an error (exit 1, `fetch.py:218-219`). It never reads or writes the revision store (`pipeline.py:350-352`).
 
 ### 2.2 Stages and modules
 
@@ -106,17 +106,18 @@ Any mismatch exits 4 (`__main__.py:78-89`). It never reads or writes the revisio
 The word appears at two levels. They mean different things:
 
 - **Run-level `status = quarantined`** (exit 2). The run wrote **no CSV or Parquet file**. Only the manifest exists, and it says why.
-- **Row-level `base_period_status = quarantined`.** The run **published** (exit 0). Some rows carry a base period that the data contradict. This comes only from a finding classified under taxonomy class B1, a known ABS `BASE_PERIOD` metadata error (`published-table-reconciliation.md:272`). Every other base-check failure blocks the whole run instead (see §5, invariant 8).
+- **Row-level `base_period_status = quarantined`.** The run **published** (exit 0). Some rows carry a base period that the data contradict. This comes only from a finding classified under taxonomy class B1 (`published-table-reconciliation.md:272`). An off-base 100 triggers a B1 flag. The confirmed defect affects 18 monthly CPI SA series anchored at their April 2024 start, including the configured trimmed mean (`abs-series-continuity.md:139`). An isolated crossing requires investigation: three other SA series equal 100 in a single wrong month (`abs-series-continuity.md:149`; `published-table-reconciliation.md:750-754`). Every other base-check failure blocks the whole run instead (see §5, invariant 8).
 
 ### 3.2 What a consumer does
 
 | Outcome | Exit | Files | Action |
 | :--- | :--- | :--- | :--- |
 | Run `published` | 0 | CSV, Parquet, manifest | Use the files. Check `alerts` in the manifest. |
-| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Check `series[].issues` first: within one series, `unresolved` overrides a quarantined slice and skips the gap check (`invariants.py:80-83`, `145`, `203`). Then rerun later; treat availability as unknown. |
-| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. This run wrote no data files and did not touch the revision store (`pipeline.py:332`, `353`). |
-| Regeneration mismatch | 4 | rebuild in `regen/` | The raw snapshot, the config or the code output changed since the live run. Investigate before trusting either. |
+| Run `unresolved` | 3 | manifest only | ABS returned `NoRecordsFound` for a slice. Check `series[].issues` first: within one series, `unresolved` overrides a quarantined slice and skips the gap check (`invariants.py:80-83`, `145`, `203`). Then rerun later; treat availability as unknown. The note's release-day steps are in §5, invariant 6. |
+| Run `quarantined` | 2 | manifest only | Read `structure.check.quarantine`, `series[].issues` and `invariants.8_reconciliation_gate.blocking`. This run wrote no data files and did not touch the revision store (`pipeline.py:332`, `353`). For a structure quarantine, read `structure.check.quarantine`; `series` is empty (`pipeline.py:244`). |
+| Regeneration mismatch | 4 | rebuild in `regen/` | The index sha256, the config sha256 or the content hash differs, or the live run did not publish or has no manifest (§2.1). For a published live run, the raw snapshot, the config or the code output changed; investigate before trusting either. |
 | Store schema refused | 5 | none | Run `migrate-store`, then rerun. |
+| Uncaught error | 1 | none | An unknown dataflow name, a config error, a refused request, or a raw body whose sha256 does not match `index.json`. Read the traceback (§4.3). |
 | Alert in a published run | 0 | as published | Not blocking. A new ABS version, a staleness lag or `rebase_suspected` (a bulk shift of many stored periods at a near-constant ratio) needs a human decision; the data are kept as delivered. |
 | Row `base_period_status = quarantined` | 0 | as published | Do not read `base_period` / `base_period_label` as the series' base. Read `base_period_note`. For `1.999902.20.50.M` the data equal 100 at 2024-04, not at the labelled Sep 2025 (`abs-series-continuity.md` §5 item 8, line 202). |
 | Row `declared_only` | 0 | as published | The API's base label is uncontradicted but unconfirmed. Use it with that caveat. |
@@ -125,7 +126,7 @@ The word appears at two levels. They mean different things:
 
 The exit codes are set at `__main__.py:14`, `54-56` and `87-89`.
 
-**When a `cpi-monthly` run publishes with the committed config, the rows of its Seasonally Adjusted (SA) trimmed mean `1.999902.20.50.M` carry `base_period_status = quarantined`.** This row-level classification does not override the run-level publication checks: if any of them fails, the run is quarantined and writes no rows (`pipeline.py:317`). The key is listed in `known_mislabelled` (`config/dataflows.yaml:176-178`), and its values equal 100 at 2024-04. `tests/test_base_and_reconciliation.py:117-124` asserts this. For the same reason, `declared_only` never appears with the committed config. It appears only with a modified fixture (`tests/test_base_and_reconciliation.py:58`).
+**When a `cpi-monthly` run publishes with the committed config, the rows of its Seasonally Adjusted (SA) trimmed mean `1.999902.20.50.M` carry `base_period_status = quarantined`.** This row-level classification does not override the run-level publication checks: if any of them fails, the run is quarantined and writes no rows (`pipeline.py:317`). The key is listed in `known_mislabelled` (`config/dataflows.yaml:176-178`), and its values equal 100 at 2024-04. `tests/test_base_and_reconciliation.py:117-124` asserts the manifest's per-series status. For the same reason, `declared_only` never appears with the committed config. It appears only with a modified fixture (`tests/test_base_and_reconciliation.py:58`).
 
 ### 3.3 Worked example: `cpi-monthly`
 
@@ -163,7 +164,7 @@ raw_sha256=2d8238e9…2425 run_id=20261210t045205z-945c33
 1. `agency_id`, `dataflow_id`, `dataflow_version`, `dataflow_name`, `series_key`.
 2. For each DSD dimension, in DSD order: `<dim>` (the code) and `<dim>_label`.
 3. `time_period`, then `obs_value` as the delivered string.
-4. For each DSD attribute: `<attr>`, plus `<attr>_label` if the attribute is coded. An empty `base_period` is labelled `not stated in API` (`store.py:99`).
+4. For each DSD attribute: `<attr>`, plus `<attr>_label` if the attribute is coded. An empty `base_period` is labelled `not stated in API` (`store.py:99`). The attribute columns differ by dataflow: `base_period`/`base_period_label` only for CPI and WPI; `decimals` not for ANA_AGG or WPI; `unit_mult` only for LF and ANA_AGG (`store.py:39-42`; `config/dataflows.yaml:104`, `555`). For CPI_Q, LF and ANA_AGG the "not stated in API" text appears only in `base_period_note` (`invariants.py:279`, `330`).
 5. `base_period_status`, `base_period_note`.
 6. `inferred_base_period`, `inferred_base_method`, `inferred_base_check`. These are on every dataflow, and empty where no check applies (`store.py:25-27`).
 7. `vintage` (always `unknown`, `store.py:106`), `lineage_relation`.
@@ -183,29 +184,33 @@ The contract is at `AGENTS.md:49`; the values are set in `invariants.py:297-541`
 | :--- | :--- |
 | `verified` | `declared_base` mode, an asserted (Original) series, and the value equals 100 at the declared base period. |
 | `declared_only` | `declared_base` mode, a non-asserted series. The API states a base, no contradiction check fails, and the adjustment does not allow confirming it. Not produced by the committed config (§3.2). |
-| `quarantined` | `declared_base` mode, and the base is contradicted by a B1 finding: 100 at another period, or the key is recorded as mislabelled. The run still publishes. |
+| `quarantined` | `declared_base` mode, and the series carries a B1 flag: 100 at another period, or the key is recorded as mislabelled. The run still publishes. |
 | `not_stated` | The API states no base: modes `non_index`, `fy_mean_100` and `cvm_reference_year`, or no code delivered. An inferred base goes only in `inferred_base_*`. |
 
 `check_base` can also return `quarantined` with an *unclassified* finding, such as more than one base code, a code that differs from config, or an Original series off its declared base. Those block the run (§5, invariant 8), so no row ever carries them.
 
 ### 4.3 Manifest
 
-The manifest is built at `pipeline.py:398-509`. It is written for **every run that reaches `process_snapshot`**. Three ways a run stops without one:
+The manifest is built at `pipeline.py:398-509`. It is written for **every run that reaches `process_snapshot`**. A run stops without one in these cases:
 - a store-schema refusal before any fetch (`pipeline.py:569`, exit 5);
 - a `RequestError` from the request builder, which the CLI does not catch (`fetch.py:55-77`; `__main__.py:45-56` catches only `StoreSchemaError`);
-- a config error at load (`__main__.py:35`).
+- a config error at load (`__main__.py:35`);
+- an unknown `--dataflow` name: `ConfigError` from `config.py:249-253`, called at `pipeline.py:567`;
+- a raw body whose sha256 does not match `index.json`: `ValueError` from `fetch.py:218-219`, which `_structure` does not catch (`pipeline.py:129`, `138`).
+
+Every case except the store-schema refusal ends in a Python traceback with exit 1 (§3.2).
 
 | Field | Content |
 | :--- | :--- |
 | `manifest_version`, `run_id`, `mode`, `source_run_id`, `generated_at_utc`, `status` | Identification. `mode` is `live` or `regenerate`. |
-| `dataset_title`, `dataflow` | Official name, `[agency:id(version)]` and scope (`manifest.py:32-33`); the dataflow's evidence and `verified_on`. |
+| `dataset_title`, `dataflow` | Official name, `[agency:id(version)]` and scope (`manifest.py:32-33`), null when the DSD could not be read (`pipeline.py:405`); the dataflow's evidence and `verified_on`. |
 | `code_commit`, `config_sha256` | Producing commit and whether the tree was dirty (`manifest.py:14-29`); hash of `dataflows.yaml`. |
 | `schedule` | Timezone, poll start, local start time, whether the run started at or after the poll start. |
 | `response_formats`, `requests` | Every HTTP attempt: URL, UTC time, outcome, HTTP status, bytes, sha256, raw path, bounds (`manifest.py:61-80`). |
 | `raw_snapshot` | Raw directory, `index.json` and its sha256. |
 | `structure` | Check result, served vs pinned hashes, served versions, DSD reference, codelists with versions. |
 | `expected_coverage` | Basis and evidence. |
-| `series` | Per series: status, issues, expected, actual, populated and missing rows, gaps, base status and note, inferred base, lineage, staleness. |
+| `series` | Per series: status, issues, expected, actual, populated and missing rows, gaps, base status and note, inferred base, lineage, staleness. Empty when the structure check fails (`pipeline.py:244`). |
 | `invariants` | Results for 1 and 3-8. Invariant 2 is checked by a test, not at run time. |
 | `derived_columns`, `inferred_base` | Empty list; the base mode and its formula. |
 | `lineage_warnings`, `label_changes`, `alerts` | Non-blocking records. |
@@ -214,7 +219,7 @@ The manifest is built at `pipeline.py:398-509`. It is written for **every run th
 
 ### 4.4 `run_id`
 
-`YYYYMMDDtHHMMSSz-<6 hex>`: the UTC start time plus 3 random bytes (`pipeline.py:83-85`), for example `20261210t045205z-945c33`. It names the raw directory and is part of every output stem, so a row's `run_id` resolves to one manifest.
+`YYYYMMDDtHHMMSSz-<6 hex>`: the UTC start time plus 3 random bytes (`pipeline.py:83-85`), for example `20261210t045205z-945c33`. For a live run it names the raw directory. It is part of every output stem, so a row's `run_id` resolves to one manifest. A regenerate run's `run_id` names `regen/<run_id>/`; the raw directory is the source run's, linked by `source_run_id` (`pipeline.py:642-656`).
 
 ## 5. The eight invariants
 
@@ -236,7 +241,8 @@ All 233 offline tests pass at `53767aa` (`uv run --extra dev pytest -q -m 'not l
 **Where enforced.**
 - `_evidence` (`config.py:269-283`) refuses any evidence-bearing block without `evidence` or `verified_on`.
 - `_dataflow` (`config.py:497-508`) refuses a key-validation block without evidence, a dimension count that differs from the pin, and any key of the wrong arity.
-- The bounded probes are recorded in `key_validation.probes`, for example WPI at `config/dataflows.yaml:577-585`. **The loader does not run them.**
+- The bounded probes are recorded in `key_validation.probes`, for example WPI at `config/dataflows.yaml:581-586`. **The loader does not run them.**
+- Tier 1 recommends validating key availability at startup (`published-table-reconciliation.md:755-758`). C1 checks arity at load and relies on recorded onboarding probes for evidence that each key has data.
 
 **On failure.** `ConfigError` at load, so nothing runs. The manifest's `1_source_to_config` is therefore always `pass` (`pipeline.py:465`).
 
@@ -253,11 +259,13 @@ All 233 offline tests pass at `53767aa` (`uv run --extra dev pytest -q -m 'not l
 - A test scans `src/` for a **fixed subset** of config values (`tests/test_config.py:133-171`):
   - top level: base URL and host, endpoints, timeout and maximum bytes, timezone, poll time, licence URL;
   - per dataflow: ID, version, base attribute, base periods and reference window, base pairs, `lag_days`, keys and their positions, series bounds, pinned component and codelist IDs with versions, and available versions.
-- **Not scanned:**
+- **Only these are scanned; every other config value is not.** For example, not scanned:
   - the rebase tolerances (`rebase_min_share`, `rebase_ratio_tolerance`) and `staleness_cycles`;
   - `min_slice_periods`, `gateway_limit_statuses` and `forbidden_params`;
   - the CSV column names and the missing-status code;
-  - the taxonomy, `declared_base_code`, `base_value` and the tracked attributes.
+  - the taxonomy, `declared_base_code`, `base_value` and the tracked attributes;
+  - the query parameter names and formats, `no_records_marker`, `user_agent` and `ceased_marker` (`config/dataflows.yaml:19-30`, `44-45`, `92`);
+  - `volatile_fields`, the pinned sha256 values, `assert_codes`, and every rights field except `licence_url`.
 
   `AGENTS.md:38` names tolerances, so that part of the rule is not enforced by the check.
 
@@ -267,7 +275,7 @@ All 233 offline tests pass at `53767aa` (`uv run --extra dev pytest -q -m 'not l
 
 ### Invariant 3: Structural checks
 
-**Rule** (`AGENTS.md:39`). Compare the served structure with the pins before fetching; alert on a new version, quarantine on a changed selected version.
+**Rule** (`AGENTS.md:39`). Compare the served structure with the pins before fetching. A newly available version raises an alert. The contract quarantines an incompatible or unexplained change to the pin, and C1 blocks the data fetch whenever a pinned structure object's hash differs (`config/dataflows.yaml:106-116`).
 
 **Prevents.** ABS changing a DSD or codelist without changing its version string. Superseded versions freezing with no `CEASED` prefix (`abs-series-continuity.md` §5 item 4, line 185). A silent version switch, which would change series identity.
 
@@ -277,6 +285,8 @@ All 233 offline tests pass at `53767aa` (`uv run --extra dev pytest -q -m 'not l
 | :--- | :--- | :--- |
 | Pinned version no longer listed | quarantine | `:277-280` |
 | New version available | alert only; the request stays pinned | `:281-286` |
+| Previously listed version no longer served | alert | `:287-289` |
+| Version listing or DSD not retrieved or unparseable | quarantine | `:299-301`, `:325-327`; `pipeline.py:125-143` |
 | `CEASED` on the selected version | quarantine | `:290-298` |
 | `CEASED` on another version | alert | `:290-298` |
 | Different DSD reference | quarantine | `:302-306` |
@@ -297,13 +307,13 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 
 **Prevents.**
 - `updatedAfter`, which the research found unreliable (`abs-api-research.md` §2).
-- An unbounded pull hitting the gateway's 30 s / 10 MB limits and returning a truncated body.
+- An unbounded pull hitting the gateway's limits and returning a truncated body. ABS documents a 30-second timeout and a 10 MB response limit (`abs-api-research.md:70`, `225`).
 - A request drifting to a different version.
 - Output that cannot be traced to its bytes.
 
 **Where enforced.**
 - `build_data_url` (`fetch.py:55-77`) refuses a missing agency, dataflow, version, key or bound, and the forbidden parameter `updatedAfter` (`config/dataflows.yaml:32`).
-- `HttpxTransport.get` (`fetch.py:123-153`) stops at the size and time limits and flags a body shorter than its `Content-Length`. HTTP 413 and 504 also count as limit hits (`config/dataflows.yaml:42`).
+- `HttpxTransport.get` (`fetch.py:123-153`) stops at the size and time limits and flags a body shorter than its `Content-Length`. C1 treats HTTP 413 and 504 as split triggers, although the gateway's status at either limit is unverified (`config/dataflows.yaml:39-42`).
 - `fetch_series` (`fetch.py:302-323`) halves the window on a limit hit and recurses. At one period it marks the record `unsplittable`.
 - `RawSnapshot.add` and `RawSnapshot.body` (`fetch.py:196-220`) write each body with its sha256 and re-check the sha256 when the body is read back.
 
@@ -337,21 +347,21 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 - A truncated response published as complete. HTTP 200 and a parse prove neither completeness nor anything else on their own (`AGENTS.md:30`).
 - Wrong-dataflow, wrong-key, out-of-bounds or duplicate rows.
 - Missing values becoming zeros.
-- A real gap confused with a value ABS marks as missing. `OBS_STATUS=m` ("not recorded") marks an observation that is intentionally empty, for example 16 SA rows in `ANA_AGG` (`published-table-reconciliation.md:748`).
+- A real gap confused with a value ABS marks as missing. `OBS_STATUS=m` ("not recorded") marks an observation that is intentionally empty, The audited ANA_AGG(1.0.0) SA comparison through 2026-Q2 included 16 blank rows marked `m` (`published-table-reconciliation.md:109-113`, `264`). Tier 1 item 1 (line 748) says to count a delivered blank with that marker separately from populated rows and from periods for which no row arrived.
 
 **Where enforced.** `check_completeness` (`invariants.py:101-207`):
 - The only coverage basis supported is `every_period_in_bounds`: every period between the series' bounds must have a row. Any other basis quarantines (`:111-113`).
 - A transport outcome other than `completed` quarantines (`:122-130`).
-- **HTTP 404 with `NoRecordsFound` sets the series `unresolved` on any day.** The code does not check whether it is a release day (`:140-147`).
+- **HTTP 404 with `NoRecordsFound` sets the series `unresolved` on any day.** The code does not check whether it is a release day (`:140-147`). On a release-day `NoRecordsFound`, the note recommends recording the series as ended if structure shows `CEASED`, otherwise retrying within the polling window and alerting when the latest period is more than one scheduled release cycle behind (`abs-series-continuity.md:189`).
 - Any other non-200 status, a parse error, missing columns, or a body without a final newline quarantines (`:148-158`, `fetch.py:333-360`).
 - Each row must carry `DATAFLOW` = `ABS:<id>(<version>)`, the configured key, a period inside its request's bounds, and no repeated period (`:164-179`).
 - An empty value with `OBS_STATUS=m` is counted as missing. An empty value without it, or a non-numeric value, quarantines (`:180-195`).
 - Uncovered periods, and covered periods with no row, quarantine (`:200-206`).
-- `staleness_alert` (`invariants.py:251-276`) raises an alert only. It is not evaluated for `lf-monthly` and `wpi-quarterly`, whose cadence is `not_documented` (`config/dataflows.yaml:398`, `:611`).
+- `staleness_alert` (`invariants.py:251-276`) raises an alert only. LF releases monthly and WPI quarterly (`abs-api-research.md:193-199`). The notes supply no release day or lag for these checks, so C1 skips staleness evaluation for both flows: their cadence rule is `not_documented` (`config/dataflows.yaml:396-401`, `609-614`; `:398`, `:611`).
 
 **On failure.**
 - A quarantined series makes the run quarantined (exit 2).
-- **Within one series, `unresolved` overrides quarantine.** Once a series is `unresolved`, later quarantine calls leave it unresolved, and a `NoRecordsFound` record sets `unresolved` even after an earlier quarantine. The gap check is also skipped (`invariants.py:80-83`, `145`, `203`). So a series with one `NoRecordsFound` slice and one truncated slice ends `unresolved` (exit 3), and its defects are listed only in `series[].issues`.
+- **Within one series, `unresolved` overrides quarantine.** Once a series is `unresolved`, later quarantine calls leave it unresolved, and a `NoRecordsFound` record sets `unresolved` even after an earlier quarantine. The gap check is also skipped (`invariants.py:80-83`, `145`, `203`). So a series with one `NoRecordsFound` slice and one transport error, or a limit hit on a one-period slice, ends `unresolved` (exit 3), and its defects are listed only in `series[].issues`.
 - The run is still quarantined if another series is quarantined or a finding blocks (`pipeline.py:317`).
 
 **Tests.** `tests/test_completeness.py:72` (the Check), `:85`, `:102`, `:129`.
@@ -382,19 +392,20 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 - **Rebase detection** (`:257-276`). It flags `rebase_suspected` when more than half of an identity's stored periods are value-revised at a near-constant ratio.
   - The ratio tolerance (0.0005) is set per dataflow, for example WPI at `config/dataflows.yaml:629-635`; `cpi-monthly`'s block starts at `:179`.
   - It is `mode: proposed`: the notes give no tolerance, and the loader accepts no other mode (`config.py:29`).
+  - Continuity also recommends flagging an in-place rebase when Original GDP's `M1.GPM` and `M3.GPM` annual sums become equal in a different financial year, independently of the ratio test (`abs-series-continuity.md:190`). C1 has no such detector; its `cvm_reference_year` check fails instead when the configured year stops matching (invariant 8).
 - **Vintage.** Always `unknown` (`store.py:106`).
-- **Lineage.** `_lineage` (`pipeline.py:175-198`) fills `lineage_relation` and adds a warning ending "not spliced".
+- **Lineage.** `_lineage` (`pipeline.py:175-198`) fills `lineage_relation` and adds a warning. When the configured series is a link's target, the warning ends "not spliced" (`pipeline.py:189-193`). When it is a link's source, the warning is "has a successor (...)" (`pipeline.py:197`); no configured series is a source in the committed lineage.
 - **Schema guard.** A store with an old header is refused before any network call (`pipeline.py:569`, `revisions.py:174-189`).
 
-**On failure.** Nothing here blocks publication. `rebase_suspected` is an alert, and the rows stay ordinary revisions. A schema mismatch exits 5. A regeneration reports `7_revisions` as not evaluated (`pipeline.py:71`).
+**On failure.** Nothing here blocks publication. `rebase_suspected` is an alert, and the rows stay ordinary revisions. A schema mismatch exits 5. A regeneration that publishes reports `7_revisions` as not evaluated (`pipeline.py:71`); a non-published rebuild reports `not_applied` (`pipeline.py:330`, `350-352`).
 
 **Tests.** `tests/test_revisions.py:62`, `:86`, `:106`, `:149` (together, the Check), `:202`.
 
 ### Invariant 8: Reconciliation
 
 **Rule** (`AGENTS.md:44`).
-- Compare compatible data and classify differences with the taxonomy in `published-table-reconciliation.md` §6. The taxonomy's A1-A9 are justified transformations and B1-B6 are genuine comparability problems or defects (lines 261 and 271).
-- If the published table is ahead, record a **suspected** `api_not_yet_updated` and defer parity until the vintages align. That label does not prove the cause of an older difference (`AGENTS.md:44`, `published-table-reconciliation.md:766-771`).
+- Compare compatible data and classify differences with the taxonomy in `published-table-reconciliation.md` §6. The taxonomy's A1-A9 cover transformations, comparison windows, rounding edges and timing differences; B1-B6 cover problems that call for flagging, failing or excluding a comparison (lines 261-277).
+- If the published table is ahead, record a **suspected** `api_not_yet_updated` and defer parity until the vintages align. Tier 2 compares latest periods first and recommends retrying when Excel is ahead, and calls its vintage explanation an inference (`published-table-reconciliation.md:766-771`). AGENTS makes `api_not_yet_updated` provisional and leaves the cause of older differences unresolved until vintages align (`AGENTS.md:44`).
 - Any unclassified problem prevents publication.
 
 **Prevents.** Publishing data with a known, unnamed comparability problem, such as a stated base that contradicts the values.
@@ -412,7 +423,7 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
   A failure is unclassified.
 - **`cvm_reference_year`** (ANA_AGG, `invariants.py:420-442`). Over FY 2024-25, the sum of `M1.GPM.10.AUS.Q` (chain volume) must equal the sum of `M3.GPM.10.AUS.Q` (current prices) (`config/dataflows.yaml:514-518`). A failure is unclassified.
 - **`non_index`** (LF). No check.
-- **Any mode.** A base code delivered where none is configured is unclassified (`invariants.py:314-326`).
+- **`non_index`, `fy_mean_100` and `cvm_reference_year`.** Any delivered base code is an unclassified, blocking finding (`invariants.py:314-326`); `declared_base` returns before this branch (`invariants.py:311-312`). WPI's DSD carries `BASE_PERIOD` (`config/dataflows.yaml:555`), so if ABS starts filling it, every `wpi-quarterly` run quarantines.
 
 `publication_gate` (`invariants.py:544-546`) returns every finding whose class is not in the configured list (`config/dataflows.yaml:640`).
 
@@ -424,11 +435,11 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 
 - **Definition of done item 4, the reconciliation canaries** (`AGENTS.md:88`). There is no canary config and no canary code. The manifest says "not configured in Phase 1 thin slice".
 - **Tier 2: the release-day check against ABS `.xlsx` tables** (`published-table-reconciliation.md:760`), including the suspected `api_not_yet_updated` rule.
-- **Tier 3: the RBA CSV canaries** (line 773). When built, they should trigger when the RBA table's `Publication date` row advances, not at a fixed T+1. The observed next-day lag was n = 1 per table (line 781).
+- **Tier 3: the RBA CSV canaries** (line 773). When built, they should trigger when the RBA table's `Publication date` row advances, not at a fixed T+1. The observed next-day lag was n = 1 per table (line 781). Future RBA equality checks apply to `Source: ABS` and eligible post-2003-Q1 `Source: ABS / RBA` series, with per-series validity bounds and published precision; `Source: RBA` analytical series are excluded (lines 775-781).
 - **Any published-table comparison, tolerance or precision rule.**
 - **Scheduling.** There is no cron job or daemon.
 - **Vintage tracking and derived columns.**
-- **Multi-channel C2-C7** (ABS Excel, Indicator API, RBA tables, release calendar, agent tasks). Their design is `docs/spec/phase2-pipeline.md` v0.2 on `spec/multi-channel-ingestion`, which treats C1 as "defined by the code in `src/absdataapi/`".
+- **Multi-channel C2-C7.** They cover ABS time-series Excel, the ABS Time Series Directory, the ABS Indicator API, RBA statistical tables, web scraping for release calendars and workbook links, and agent-assisted work (`docs/spec/phase2-pipeline.md:52-57` at `78b8c93`). Their design is `docs/spec/phase2-pipeline.md` v0.2 on `spec/multi-channel-ingestion`, which treats C1 as "defined by the code in `src/absdataapi/`".
 
 ## 7. Where the notes and the code differ
 
@@ -436,17 +447,17 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 
 | §9 sketch | Code |
 | :--- | :--- |
-| `cron: M-F 12:00pm Canberra` | No scheduler. The manifest records the configured poll time and whether the run started after it (`pipeline.py:418-424`). |
-| `CPI(2.0.0) FREQ=Q` headline quarterly | Not configured. CPI 2.0.0 is configured monthly only (`config/dataflows.yaml:78-83`). |
+| `cron: M-F 12:00pm Canberra` (poll after 12:00, accept variable latency) | No scheduler. The sketch shows a weekday cron entry (line 249). On release days the guidance is to poll from noon Canberra time and allow for variable Data API arrival (`abs-api-research.md:202-204`). C1 records whether a run started at or after the configured time (`pipeline.py:418-424`, `config/dataflows.yaml:57-63`). |
+| `CPI(2.0.0) FREQ=Q` headline quarterly | Not configured. CPI 2.0.0 is configured monthly only (`config/dataflows.yaml:78-83`). A pipeline serving both Original headline quarterly CPI and the older-basis quarterly SA measures needs both feeds. The configured CPI_Q(1.0.0) keys supply only the latter; the headline Original requires CPI(2.0.0) at FREQ=Q (`abs-api-research.md:137-146`, `253-255`; `published-table-reconciliation.md:273`). |
 | Store and compare first, then write, then validate | Validation first. Files and the store are written only after the gate passes (`pipeline.py:312-395`). |
-| No structure step | The pre-fetch comparison is proposed in `abs-series-continuity.md` §5 item 4 (line 184). But the note says alert and keep fetching the pinned version (line 187). Blocking the fetch follows the stricter `AGENTS.md:39`. |
+| No structure step | The pre-fetch comparison is proposed in `abs-series-continuity.md` §5 item 4 (line 184). But the note says alert and keep fetching the pinned version (line 187). The contract quarantines an incompatible or unexplained change to the pin (`AGENTS.md:39`), and C1 blocks the data fetch whenever a pinned structure object's hash differs (`config/dataflows.yaml:106-116`). |
 | Provenance `response_size` | Bytes, sha256, URL, status and outcome per attempt (`manifest.py:61-80`). |
 | "Log gateway limit warnings" | The window is split; an unsplittable slice quarantines the series. |
 
 **Against the other notes:**
 - **The probe evidence is not on `main`.** Config evidence for CPI_Q, LF, ANA_AGG and WPI cites a "§11 four-dataflow addendum" (for example `config/dataflows.yaml:594`). On `53767aa` that is a subsection of `abs-api-research.md` §11 Primary Sources, "Phase 1 four-dataflow probe addendum", at line 381. `main`'s copy has no such subsection.
-- **The ANA_AGG reference year.** Continuity §5 item 8 (line 204) and reconciliation Tier 1 item 3 (line 753) ask for a search across financial years for the active CVM reference year on each release. The code checks equality only in the one configured year, FY 2024-25, so it is not that search.
-- **Which year is the reference year.** The two sources disagree. Reconciliation Tier 1 item 3 (line 753) stamps 2023-24, and its table shows 2023-24 equal and FY 2024-25 differing by -61,970 (`published-table-reconciliation.md:144-145`), from its 2026-11-23 audit. The config records equal FY 2024-25 Original sums of 2,788,754 as its own evidence, from a 2026-12-04 probe that says the year rolled in place from 2023-24 under unchanged version 1.0.0 (`config/dataflows.yaml:507`, `514-522`). That probe is in the feature-branch addendum only. The note's 2023-24 is the year as of its audit.
+- **The ANA_AGG reference year.** Continuity §5 item 8 (line 204) and reconciliation Tier 1 item 3 (line 753) ask to infer the active CVM reference year on each release by finding the smallest absolute difference between the four-quarter Original `M1.GPM` and `M3.GPM` sums across Australian financial years. The code checks equality only in the one configured year, FY 2024-25, so it is not that search.
+- **Which year is the reference year.** The two are dated results. The November audit identified FY 2023-24: reconciliation Tier 1 item 3 (line 753) stamps 2023-24, and its table shows 2023-24 equal and FY 2024-25 differing by -61,970 (`published-table-reconciliation.md:144-145`, audit 2026-11-23). In December, only FY 2024-25 among four years tested had equal sums of 2,788,754, and the probe says the year rolled in place from 2023-24 under unchanged version 1.0.0 (`abs-api-research.md:498`, `568` at `53767aa`, probe 2026-12-04). The config checks that single year (`config/dataflows.yaml:507`, `514-522`). That probe is in the feature-branch addendum only. The sources also give different sums for the same years: FY 2023-24 is 2,680,025 for both measures in the 2026-11-23 table, and 2,745,387 (`M1`) and 2,683,267 (`M3`) in the 2026-12-04 probe.
 - **The rebase tolerance.** Continuity §5 item 6 (line 190) gives ">50%" and a "near-constant ratio" with no number. The 0.0005 tolerance is proposed.
 - **`declared_only`.** The status exists in the code and the contract but is not produced with the committed config (§3.2).
 - **Invariant 8.** It describes classifying differences against published tables. The code classifies only its own base-period findings.
@@ -460,18 +471,18 @@ A legacy store segment is an older store file moved aside, unchanged, by `migrat
 | DSD | Data structure definition: a dataflow's components (dimensions and attributes) and their representations, including the codelist each coded dimension or attribute uses. Some attributes have no codelist, for example `OBS_COMMENT` (`tests/fixtures/cpi-structure.json:65-66`, `config/dataflows.yaml:104`). |
 | Codelist | A versioned list of codes and their labels, for example `CL_TSEST(1.0.0)`. |
 | Series key | One code per DSD dimension, joined with dots, for example `1.10001.10.50.M`. |
-| `TSEST` | Adjustment type: 10 Original, 20 Seasonally Adjusted (SA), 30 Trend (`CL_TSEST`). |
+| `TSEST` | Adjustment type. The pinned `CL_TSEST(1.0.0)` includes 10 Original, 20 Seasonally Adjusted (SA) and 30 Trend, among other codes, such as 40 and 50 (`abs-api-research.md:565` at `53767aa`). Availability depends on the dataflow; the CPI_Q probe returned only 20 (line 467 there). |
 | `OBS_STATUS=m` | Observation status "not recorded": the value is intentionally empty. |
 | `BASE_PERIOD` | The source-declared base code, interpreted through the exact codelist version the pinned DSD references. For CPI 2.0.0, `CL_BASE_PERIOD` 1.1.0 code 25 means "Sep 2025 = 100.0" (`tests/fixtures/cpi-structure.json:182`); the same code can mean a different period in another version (`abs-series-continuity.md:122-140`, `182`). The label can still be contradicted by the series' observations (§3.1). |
 | `M1` / `M3` (ANA_AGG) | For ANA_AGG GDP, `M1.GPM` is chain volume measures and `M3.GPM` is current prices. Their Original (`TSEST=10`) annual financial-year sums coincide in the reference FY. This is not a quarter-by-quarter or SA equality (`published-table-reconciliation.md:136-148`, `753`; `invariants.py:436-438`). |
-| CVM reference year | The financial year identified by that annual Original comparison: the FY in which the four-quarter Original sums of `M1.GPM` and `M3.GPM` are equal (`abs-series-continuity.md:204`, `config/dataflows.yaml:509-511`). |
+| CVM reference year | The financial year identified by that annual Original comparison: the FY with the smallest absolute difference between the four-quarter Original sums of `M1.GPM` and `M3.GPM` across Australian financial years (`abs-series-continuity.md:204`). In the recorded audits the difference in that year is zero, and the config checks exact equality in one configured year (`config/dataflows.yaml:509-511`). |
 | Vintage | The source release a value belongs to. This Phase 1 implementation records it as `unknown` rather than inferring it from fetch time (`AGENTS.md:43`, `49`; `store.py:106`). |
-| Taxonomy (A1-A9, B1-B6) | The classes in `published-table-reconciliation.md` §6: A1-A9 are justified transformations, normalised before comparing; B1-B6 are genuine comparability problems, coverage gaps and metadata defects (lines 261, 271). A finding without a configured class blocks publication (`invariants.py:544-546`). |
+| Taxonomy (A1-A9, B1-B6) | The classes in `published-table-reconciliation.md` §6 (lines 261-277). A1-A9 cover transformations, comparison windows, rounding edges and timing differences. B1-B6 cover problems that call for flagging, failing or excluding a comparison. C1's gate blocks a finding without a configured class (`invariants.py:544-546`, `config/dataflows.yaml:637-642`). |
 
 ## 9. Where to look first
 
 1. `AGENTS.md:33-52`: the invariants and the output contract.
-2. `config/dataflows.yaml`: what is fetched, with evidence for each value. Start with `cpi-monthly` (lines 78-202).
+2. `config/dataflows.yaml`: what is fetched, with evidence for each value. The config also marks unverified and proposed settings, such as the gateway statuses (lines 39-42) and the 0.0005 ratio tolerance (lines 182-183). Start with `cpi-monthly` (lines 78-190).
 3. `src/absdataapi/pipeline.py`: `run_live`, `process_snapshot`, `regenerate`.
 4. `src/absdataapi/invariants.py`: completeness, base checks, the gate.
 5. `src/absdataapi/structure.py`, `src/absdataapi/fetch.py`: what happens before any data is trusted.
