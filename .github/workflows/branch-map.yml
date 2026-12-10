@@ -1,9 +1,12 @@
 # Rebuilds docs/branch-map.html after every push to main and commits it if it changed.
 #
-# Loop guard: the commit is pushed with the default GITHUB_TOKEN, and GitHub does not start
-# workflow runs for events caused by GITHUB_TOKEN. Two more guards stay in place if that token
-# is ever swapped for a personal one: "[skip ci]" in the commit message, and the job-level
-# check that the push was not made by github-actions[bot].
+# Loop guards, each for what it really stops:
+# - The commit is pushed with the default GITHUB_TOKEN, and a push made with GITHUB_TOKEN
+#   cannot start a push workflow, so the bot's own push never triggers this workflow.
+# - "[skip ci]" in the commit message covers a swapped token: if GITHUB_TOKEN is ever replaced
+#   by a personal token, that push runs as the token's user and only the skip string stops it.
+# - The job-level actor check only covers a push made by github-actions[bot] itself; it does
+#   not stop a personal-token push, whose actor is that token's user.
 name: Branch map
 
 on:
