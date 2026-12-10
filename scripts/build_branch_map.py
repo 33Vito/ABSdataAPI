@@ -30,10 +30,13 @@ from pathlib import Path
 from urllib.parse import quote
 
 # Volatile figures: values that move on every push to main even when nothing else on the page
-# changes (main's tip, its latest commits, behind counts, main's lead over open branches). Each
-# is wrapped in vol() while the page is built. The written page drops the markers; the
-# branch-map-stable fingerprint in <head> is the sha256 of the page with every marked value
-# blanked, so CI commits a rebuild only when something outside those values changed.
+# changes (main's tip, date, latest commits and their count, behind counts, main's lead over open
+# branches), the build date, and facts about this machine's local branches (push status, the
+# "not fully pushed" and local-only "not described" notes, and the tree hit widths, which follow
+# the status text). Each is wrapped in vol() while the page is built. The written page drops the
+# markers; the branch-map-stable fingerprint in <head> is the sha256 of the page with every
+# marked value removed, so CI commits a rebuild only when something outside them changed, and
+# a page built by hand fingerprints like the CI build of the same origin state.
 _V0, _V1 = "\x02", "\x03"
 _VOL = re.compile(f"{_V0}[^{_V0}{_V1}]*{_V1}")
 
@@ -471,12 +474,16 @@ _REFS: dict[str, str | None] = {}
 
 
 def ref(name: str) -> str | None:
-    """The local branch if it exists, else its origin copy, else None."""
+    """The origin copy if it exists, else the local branch, else None.
+
+    Origin first, so a page built by hand shows the same figures as the CI build of the same
+    origin state, whatever the local branches are; a branch that exists only locally is read
+    from the local ref."""
     if name not in _REFS:
-        if exists(f"refs/heads/{name}"):
-            _REFS[name] = name
-        elif exists(f"refs/remotes/origin/{name}"):
+        if exists(f"refs/remotes/origin/{name}"):
             _REFS[name] = f"origin/{name}"
+        elif exists(f"refs/heads/{name}"):
+            _REFS[name] = name
         else:
             _REFS[name] = None
     return _REFS[name]
@@ -626,12 +633,13 @@ def branch_facts() -> list[dict]:
         tip = git("rev-parse", "--short", r)
         date = git("log", "-1", "--format=%ad", "--date=short", r)
         f = {"b": b, "tip": tip, "date": date, "local": exists(f"refs/heads/{b.name}")}
-        f["status"], f["status_kind"] = push_status(b.name)
+        st, f["status_kind"] = push_status(b.name)
+        f["status"] = vol(st)  # push status describes this machine's local branches, not origin
         f["merged"] = b.name != "main" and subprocess.run(
             ["git", "merge-base", "--is-ancestor", r, main_ref], cwd=REPO).returncode == 0
         f["merge_commit"], f["merge_date"] = merge_into(r, main_ref) if f["merged"] else (None, None)
         if f["merged"]:
-            f["status"] = "merged into main" + ("" if f["status_kind"] == "ok" else f", {f['status']}")
+            f["status"] = "merged into main" + vol("" if f["status_kind"] == "ok" else f", {unvol(f['status'])}")
         # A missing parent is skipped: hang the branch on its nearest available ancestor.
         pid = b.parent
         while pid and pid not in avail:
@@ -653,7 +661,7 @@ def branch_facts() -> list[dict]:
             f["commits"] = commits(f"{pref}..{r}")
             f["ref"], f["parent_ref"], f["main_ref"] = r, pref, main_ref
             if f["merged_into_parent"]:
-                f["status"] = f"merged into {parent}" + ("" if f["status_kind"] == "ok" else f", {f['status']}")
+                f["status"] = f"merged into {parent}" + vol("" if f["status_kind"] == "ok" else f", {unvol(f['status'])}")
                 f["diff_main"] = diff_summary(main_ref, r)
                 f["gh_diff_main"] = github_compare_url(gh_url, "main", b.name)
                 if f["parent_merge_commit"]:
@@ -982,7 +990,7 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
             dot = f'<circle class="subdot" cx="{cx}" cy="{cy}" r="7"/>'
         else:
             b = x["b"]
-            name, mcls = b.name, "meta" + (" local" if x["status_kind"] == "local" else "")
+            name, mcls = b.name, "meta" + vol(" local" if x["status_kind"] == "local" else "")
             cls = "node merged" if x["merged"] else "node"
             if x["merged"]:
                 when = f" on {x['merge_date'][5:]}" if x["merge_date"] else ""
@@ -1008,7 +1016,7 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
         hit_w = min(540 - cx + 10, round(16 + 18 + label_w + 10))
         parts.append(
             f'<g class="{cls}" tabindex="0" role="button" data-id="{rid}" aria-label="{E(name)}">'
-            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{hit_w}" height="44" rx="6"/>'
+            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{vol(hit_w)}" height="44" rx="6"/>'
             f'{dot}<text class="name" x="{cx + 18}" y="{cy + 4}">{E(name)}</text>'
             f'<text class="{mcls}" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
     parts.append("</svg>")
@@ -1113,7 +1121,7 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     date = f["date"] if f["pid"] else vol(f["date"])
     tags = f'<span class="tag">{date}</span><span class="tag">{KIND_LABEL[b.kind]}</span>'
     if b.id != "main":
-        tags += f'<span class="tag {"warn" if f["status_kind"] == "local" else ""}">{E(f["status"])}</span>'
+        tags += f'<span class="tag {vol("warn" if f["status_kind"] == "local" else "")}">{E(f["status"])}</span>'
     done = "".join(f"<li>{x}</li>" for x in b.done)
     nxt = "".join(f"<li>{x}</li>" for x in b.next)
     moved = ' <span class="tag warn">listed parent not found</span>' if f["reparented"] else ""
@@ -1189,31 +1197,31 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
             diff_blocks += render_diff_details(
                 "Files brought into main",
                 f.get("diff_main"),
-                f"git diff --stat {f['merge_commit']}^1...{f['ref']}",
+                f"git diff --stat {f['merge_commit']}^1...{b.name}",
             )
         elif f.get("merged_into_parent"):
             if f.get("parent_merge_commit") and f.get("diff_parent") is not None and f["diff_parent"] != f.get("diff_main"):
                 diff_blocks += render_diff_details(
                     f"Files brought into {f['parent_name']}",
                     f["diff_parent"],
-                    f"git diff --stat {f['parent_merge_commit']}^1...{f['ref']}",
+                    f"git diff --stat {f['parent_merge_commit']}^1...{b.name}",
                 )
             diff_blocks += render_diff_details(
                 "Changed files vs main",
                 f.get("diff_main"),
-                f"git diff --stat {f['main_ref']}...{f['ref']}",
+                f"git diff --stat main...{b.name}",
             )
         elif not f.get("merged"):
             if f.get("diff_parent") is not None and f["diff_parent"] != f.get("diff_main"):
                 diff_blocks += render_diff_details(
                     f"Changed files vs {f['parent_name']}",
                     f["diff_parent"],
-                    f"git diff --stat {f['parent_ref']}...{f['ref']}",
+                    f"git diff --stat {f['parent_name']}...{b.name}",
                 )
             diff_blocks += render_diff_details(
                 "Changed files vs main",
                 f.get("diff_main"),
-                f"git diff --stat {f['main_ref']}...{f['ref']}",
+                f"git diff --stat main...{b.name}",
             )
     return (
         f'<article class="card" id="b-{b.id}" data-id="{b.id}" style="--c: var(--{b.kind})">'
@@ -1223,7 +1231,8 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
         + (f'<h4>Next and open</h4><ul class="next">{nxt}</ul>' if nxt else "")
         + f'<dl class="facts">{"".join(dl)}</dl>'
         + diff_blocks
-        + f'<details><summary>{label} ({len(f["commits"])})</summary><ol class="commits">{rows}</ol></details>'
+        + f'<details><summary>{label} ({len(f["commits"]) if f["pid"] else vol(len(f["commits"]))})</summary>'
+        f'<ol class="commits">{rows}</ol></details>'
         "</article>")
 
 
@@ -1233,7 +1242,7 @@ def render_summary_rows(facts: list[dict]) -> str:
         b = f["b"]
         if not f["pid"]:
             continue
-        cls = ' class="warn"' if f["status_kind"] == "local" else ""
+        cls = vol(' class="warn"' if f["status_kind"] == "local" else "")
         status = f["status"] + (
             f" ({f['brought']} commits)" if f.get("brought")
             else f" ({f['brought_parent']} commits)" if f.get("brought_parent")
@@ -1417,12 +1426,23 @@ def build() -> str:
     local = [f["b"].name for f in facts if f["status_kind"] == "local" and f["b"].id != "main"]
 
     watch = list(WATCH)
+    # Local-only material is wrapped whole in vol() (<li> included), so it never moves the fingerprint.
     if local:
-        watch.insert(0, "<strong>Not fully pushed:</strong> " + ", ".join(f"<code>{E(n)}</code>" for n in local) + ".")
+        watch.insert(0, vol("<li><strong>Not fully pushed:</strong> "
+                            + ", ".join(f"<code>{E(n)}</code>" for n in local) + ".</li>"))
+    on_origin = [n for n in extra if exists(f"refs/remotes/origin/{n}")]
+    only_local = [n for n in extra if n not in on_origin]
     if extra:
-        watch.insert(0, "<strong>Branches not described on this page:</strong> "
-                     + ", ".join(f"<code>{E(n)}</code>" for n in extra)
-                     + ". Add them to <code>BRANCHES</code> in <code>scripts/build_branch_map.py</code>.")
+        # Branches on origin first, then local-only ones inside vol(), so the masked text is the
+        # same as CI's, which sees only origin.
+        codes = lambda ns: ", ".join(f"<code>{E(n)}</code>" for n in ns)
+        tail = ". Add them to <code>BRANCHES</code> in <code>scripts/build_branch_map.py</code>."
+        if on_origin:
+            watch.insert(0, "<li><strong>Branches not described on this page:</strong> " + codes(on_origin)
+                         + vol(", " + codes(only_local) if only_local else "") + tail + "</li>")
+        else:
+            watch.insert(0, vol("<li><strong>Branches not described on this page:</strong> "
+                                + codes(only_local) + tail + "</li>"))
     for f in facts:
         b = f["b"]
         if f["reparented"]:
@@ -1465,7 +1485,7 @@ def build() -> str:
         "LEDE_STATE": lede_state,
         "NFLOWS": str(len(flows)), "NSERIES": str(sum(f["series"] for f in flows)),
         "SERIES": render_series(flows),
-        "SNAPSHOT": today, "MAIN_TIP": vol(main_tip), "CONTENT_REF": E(CONTENT_REF),
+        "SNAPSHOT": vol(today), "MAIN_TIP": vol(main_tip), "CONTENT_REF": E(CONTENT_REF),
         "TREE": render_tree(facts, subs, False) + render_tree(facts, subs, True),
         "NSUBS": str(len(subs)),
         "CARDS": "".join(render_card(f, by_id) for f in facts) + "".join(render_sub_card(g, by_id) for g in subs),
@@ -1473,7 +1493,7 @@ def build() -> str:
         "MODULES": render_module_cards(mods), "COVERAGE": render_coverage(flows),
         "GETTING_STARTED": gs, "TIMELINE": render_timeline(), "DECISIONS": decisions,
         "QUESTIONS": render_questions(qs), "GLOSSARY": glossary,
-        "WATCH": "".join(f"<li>{w}</li>" for w in watch),
+        "WATCH": "".join(w if w.startswith(("<li>", _V0)) else f"<li>{w}</li>" for w in watch),
         "MERGE": "".join(f"<li>{m}</li>" for m in MERGE_ORDER),
         "DATA": json.dumps(data).replace("</", "<\\/"),
     }.items():
@@ -1984,7 +2004,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=REPO / "docs" / "branch-map.html")
     args = ap.parse_args(argv)
     raw = build()
-    stable = hashlib.sha256(_VOL.sub(_V0 + _V1, raw).encode("utf-8")).hexdigest()
+    masked = _VOL.sub("", raw)
+    if _V0 in masked or _V1 in masked:
+        raise RuntimeError("nested or unbalanced volatile markers")
+    stable = hashlib.sha256(masked.encode("utf-8")).hexdigest()
     page = unvol(raw).replace("{{STABLE}}", stable)
     if _V0 in page or _V1 in page or "{{STABLE}}" in page:
         raise RuntimeError("volatile markers left in the page")
