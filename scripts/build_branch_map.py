@@ -46,7 +46,7 @@ class Branch:
     id: str
     name: str
     parent: str | None
-    kind: str  # main | docs | feat | spec | res
+    kind: str  # main | docs | feat | spec | res | fix
     purpose: str
     done: list[str]
     next: list[str] = field(default_factory=list)
@@ -217,7 +217,7 @@ BRANCHES: list[Branch] = [
         ["Merged. The branch and its Orca worktree are kept on purpose for future branch-map work; do not delete."],
     ),
     Branch(
-        "newcomer", "fix/newcomer-docs", "main", "docs",
+        "newcomer", "fix/newcomer-docs", "main", "fix",
         "Fixes from the newcomer review of this page, <code>README.md</code> and <code>AGENTS.md</code>. "
         "Merged into <code>main</code> on 2026-12-10.",
         [
@@ -230,7 +230,7 @@ BRANCHES: list[Branch] = [
         ["Merged. Keep the branch as a record of the review fixes."],
     ),
     Branch(
-        "mergedinto", "fix/branch-map-merged-into", "main", "docs",
+        "mergedinto", "fix/branch-map-merged-into", "main", "fix",
         "This page can now draw a merge into a branch that is not the parent. "
         "Merged into <code>main</code> on 2026-12-10.",
         [
@@ -257,7 +257,7 @@ SPEC_DEFAULTS = {
           "and workbook links (spec \u00a73).",
 }
 
-KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research"}
+KIND_LABEL = {"main": "base", "docs": "docs", "feat": "code", "spec": "design", "res": "research", "fix": "fix"}
 
 # Steps of one live run, in order. "module" is a file under src/absdataapi/.
 PIPELINE_STEPS = [
@@ -1434,20 +1434,20 @@ TEMPLATE = r"""<!DOCTYPE html>
   :root {
     color-scheme: light;
     --bg: #fbfaf7; --fg: #1f2328; --muted: #5f6670; --line: #d8d4cc; --card: #ffffff; --hover: #f3f1ec;
-    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c;
+    --accent: #3b5bdb; --main: #e03131; --docs: #3b5bdb; --feat: #2f9e44; --spec: #9c36b5; --res: #e8590c; --fix: #0c8599;
     --warn-bg: #fff4e5; --warn-line: #f0b25a; --code-bg: #f1efe9; --ok: #2f9e44; --del: #cf222e;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+    --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d; --fix: #3bc9db;
     --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --bg: #16181c; --fg: #e6e6e6; --muted: #9aa1aa; --line: #33373e; --card: #1e2126; --hover: #262a30;
-      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d;
+      --accent: #748ffc; --main: #ff6b6b; --docs: #748ffc; --feat: #69db7c; --spec: #da77f2; --res: #ffa94d; --fix: #3bc9db;
       --warn-bg: #2b2418; --warn-line: #8a6a2f; --code-bg: #262a30; --ok: #69db7c; --del: #ff6b6b;
     }
   }
@@ -1677,7 +1677,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <div class="legend">
   <span style="--c: var(--main)">main</span><span style="--c: var(--docs)">docs</span>
   <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
-  <span style="--c: var(--res)">research</span>
+  <span style="--c: var(--res)">research</span><span style="--c: var(--fix)">fix</span>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
   <span class="lg-into">dashed arrow: merged into another branch, not its parent</span>
 </div>
