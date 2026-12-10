@@ -1,0 +1,16 @@
+{
+  "base_url": "https://data.api.abs.gov.au/rest/",
+  "agency": "ABS",
+  "dataflow": "CPI",
+  "version": "2.0.0",
+  "series_key": "1.10001.10.50.M",
+  "startPeriod": "2025-09",
+  "endPeriod": "2025-11",
+  "expected_periods": ["2025-09", "2025-10", "2025-11"],
+  "expected_coverage_basis": "Study hypothesis: one original monthly index observation for each explicitly selected month; this is not a release-cadence validation.",
+  "evidence": "docs/research/abs-series-continuity.md F3/F6 and docs/research/published-table-reconciliation.md section 4 at 9cf75cfd5a9960397a664d493c526f265d3dc522",
+  "verified_on": "2026-11-23",
+  "data_accept": "application/vnd.sdmx.genericdata+xml;version=2.1",
+  "structure_accept": "application/vnd.sdmx.structure+xml;version=2.1",
+  "timeout_seconds": 25
+}
