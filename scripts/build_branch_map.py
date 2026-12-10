@@ -416,6 +416,7 @@ TIMELINE = [
     ("f6a821f", "Fix kind on the branch map", "fix/branch-map-fix-kind merged into main: fix/* branches get their own cyan kind, and the tree stays fully lit until a branch is picked."),
     ("ef1f91a", "Branch map rebuilt by CI", "feat/Github-CI merged into main: a workflow rebuilds the page after every push to main and commits it if it changed; AGENTS.md says to pull before committing on main."),
     ("9fc2287", "Masked rebuilds of the branch map", "fix/branch-map-mask merged into main: the CI rebuild commits only when something outside the volatile figures changed; a page built by hand fingerprints like the CI build."),
+    ("b000677", "Merged branches folded on the branch map", "feat/branch-map-group-merged merged into main: branches already merged into main with nothing unmerged built on them fold into one collapsed \u201cMerged into main\u201d group, sorted by prefix then merge time."),
 ]
 
 DECISIONS = [
@@ -473,6 +474,7 @@ MERGE_ORDER = [
     "<code>fix/branch-map-fix-kind</code> (done, 2026-12-10, <code>f6a821f</code>; branch-map script, outside the chain)",
     "<code>feat/Github-CI</code> (done, 2026-12-10, <code>ef1f91a</code>; branch-map CI workflow and the pull rule in <code>AGENTS.md</code>, outside the chain)",
     "<code>fix/branch-map-mask</code> (done, 2026-12-11, <code>9fc2287</code>; branch-map script and CI workflow, outside the chain)",
+    "<code>feat/branch-map-group-merged</code> (done, 2026-12-11, <code>b000677</code>; branch-map script, outside the chain)",
     "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
     "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
