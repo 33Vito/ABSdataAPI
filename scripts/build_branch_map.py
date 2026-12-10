@@ -50,6 +50,9 @@ class Branch:
     purpose: str
     done: list[str]
     next: list[str] = field(default_factory=list)
+    # Id of another BRANCHES entry this branch was merged into, when that is not its parent or main.
+    # Left as None, branch_facts() tries to detect it (see detect_merged_into).
+    merged_into: str | None = None
 
 
 BRANCHES: list[Branch] = [
@@ -119,6 +122,7 @@ BRANCHES: list[Branch] = [
             "Revised after several rounds of review against the code at <code>53767aa</code> and the research notes.",
         ],
         ["Merged. The document now lives on <code>feat/phase1-pipeline</code>; the branch is kept."],
+        merged_into="phase1",
     ),
     Branch(
         "spec", "spec/multi-channel-ingestion", "phase1", "spec",
@@ -145,6 +149,7 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged into <code>feat/data-dictionary</code> on 2026-12-10 (<code>df4195a</code>). Its note had been copied "
          "there earlier with a decision note added; the merge kept that version."],
+        merged_into="featdd",
     ),
     Branch(
         "dddesign", "research/data-dictionary-design", "spec", "res",
@@ -160,6 +165,7 @@ BRANCHES: list[Branch] = [
             "copied there unchanged and merged cleanly; <code>design.md</code> had been copied with a decisions note, "
             "and its add/add conflict was resolved by keeping that version.",
         ],
+        merged_into="featdd",
     ),
     Branch(
         "ddproto", "research/data-dictionary-prototype", "spec", "res",
@@ -610,7 +616,68 @@ def branch_facts() -> list[dict]:
             own = f"{f['merge_commit']}^1..{r}"
             f["brought"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
         facts.append(f)
+    add_merged_into(facts, by_id)
     return facts
+
+
+def add_merged_into(facts: list[dict], by_id: dict[str, Branch]) -> None:
+    """Set f["merged_into"] (target id), its name and the merge commit and date, when a branch was
+    merged into another mapped branch that is neither main nor its own parent.
+
+    An explicit Branch.merged_into wins. Without it the target is detected (detect_merged_into).
+    Branches merged into main or into their parent already show that merge, so they are skipped. This
+    also keeps detection from crediting a branch that reached a sibling only through main: for example
+    docs/spec was cut from main after fix/newcomer-docs was merged there, so merging docs/spec into
+    feat/phase1-pipeline carried fix/newcomer-docs along with it.
+    """
+    present = {f["b"].id: f for f in facts}
+    for f in facts:
+        b = f["b"]
+        if b.id == "main" or f["merged"] or f.get("merged_into_parent"):
+            continue
+        tid = b.merged_into
+        if tid is not None:
+            if tid not in by_id:
+                print(f"warning: {b.name}: merged_into {tid!r} is not a BRANCHES id; ignored", file=sys.stderr)
+                continue
+            if tid not in present:
+                continue
+        else:
+            tid = detect_merged_into(f, facts)
+            if tid is None:
+                continue
+        r, tref = ref(b.name), ref(by_id[tid].name)
+        if subprocess.run(["git", "merge-base", "--is-ancestor", r, tref], cwd=REPO).returncode != 0:
+            print(f"warning: {b.name}: listed as merged into {by_id[tid].name}, but its tip is not in that "
+                  "branch; no merge edge drawn", file=sys.stderr)
+            continue
+        f["merged_into"], f["merged_into_name"] = tid, by_id[tid].name
+        f["into_commit"], f["into_date"] = merge_into(r, tref)
+
+
+def detect_merged_into(f: dict, facts: list[dict]) -> str | None:
+    """The one other mapped branch this branch was merged into, or None.
+
+    Rule: a candidate is any other BRANCHES entry, except main and this branch's own parent, whose
+    first-parent line has a merge commit with a non-first parent that is this branch's tip or has it
+    as an ancestor. Only the candidate's own part of that line is searched (the commits not reachable
+    from the candidate's parent), so a merge is not also credited to every branch built on top of it.
+    Exactly one candidate: return it. Zero or several: return None, and nothing is drawn.
+    """
+    r = ref(f["b"].name)
+    found = []
+    for c in facts:
+        cid = c["b"].id
+        if cid in ("main", f["b"].id, f["pid"]) or not c["pid"]:
+            continue
+        own = git("rev-list", "--first-parent", "--merges", "--parents", c["ref"], f"^{c['parent_ref']}")
+        for line in own.splitlines():
+            _h, _p1, *others = line.split()
+            if any(subprocess.run(["git", "merge-base", "--is-ancestor", r, p], cwd=REPO).returncode == 0
+                   for p in others):
+                found.append(cid)
+                break
+    return found[0] if len(found) == 1 else None
 
 
 def merge_into(r: str, target: str) -> tuple[str | None, str | None]:
@@ -813,12 +880,27 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
     sid = "tree-full" if with_subs else "tree"
     parts = [f'<svg id="{sid}" class="tree-svg" viewBox="0 0 540 {height}" xmlns="http://www.w3.org/2000/svg" '
              f'role="group" aria-label="Branch dependency tree{" with sub-branches" if with_subs else ""}">']
+    if any(not is_sub and x.get("merged_into") for _, x, is_sub in rows):
+        parts.append(f'<defs><marker id="{sid}-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" '
+                     'markerHeight="6" orient="auto"><path class="marrow" d="M0 0 L6 3 L0 6 z"/></marker></defs>')
     for rid, x, is_sub in rows:
         pid = x["owner"] if is_sub else x["pid"]
         if pid and pid in pos:
             (px, py), (cx, cy) = pos[pid], pos[rid]
             cls = "edge sub" if is_sub else ("edge merged" if x.get("merged") else "edge")
             parts.append(f'<path class="{cls}" data-to="{rid}" d="M{px} {py} V{cy} H{cx - 9}"/>')
+    for rid, x, is_sub in rows:
+        tid = None if is_sub else x.get("merged_into")
+        if tid and tid in pos:
+            # Dashed "merged into" edge: out of the branch's dot towards the target, along a lane just
+            # left of both dots, then diagonally into the target's dot from above or below, so it never
+            # runs along a solid parent edge (those enter a dot from the left). Parent edges are unchanged.
+            (cx, cy), (tx, ty) = pos[rid], pos[tid]
+            lane, s = min(cx, tx) - 12, (1 if ty > cy else -1)
+            when = f" by {x['into_commit']} on {x['into_date']}" if x.get("into_commit") else ""
+            parts.append(f'<path class="medge" data-from="{rid}" data-into="{tid}" marker-end="url(#{sid}-arrow)" '
+                         f'd="M{cx - 6} {cy + 7 * s} L{lane} {cy + 14 * s} V{ty - 12 * s} L{tx - 7} {ty - 8 * s}"><title>{E(x["b"].name)} merged into '
+                         f'{E(x["merged_into_name"])}{when}</title></path>')
     for rid, x, is_sub in rows:
         cx, cy = pos[rid]
         if is_sub:
@@ -1006,6 +1088,10 @@ def render_card(f: dict, facts_by_id: dict[str, dict]) -> str:
     elif f.get("merged_into_parent"):
         pmc = f" by <code>{f['parent_merge_commit']}</code> on {f['parent_merge_date']}" if f.get("parent_merge_commit") else ""
         dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into <code>{E(f["parent_name"])}</code>{pmc}</dd>')
+    elif f.get("merged_into"):
+        imc = f" by <code>{f['into_commit']}</code> on {f['into_date']}" if f.get("into_commit") else ""
+        dl.insert(0, f'<dt>Status</dt><dd class="okline">✓ Merged into {link(f["merged_into"])}{imc} '
+                     '<span class="d">(dashed arrow in the tree)</span></dd>')
     dl.append(f"<dt>Tip</dt><dd><code>{f['tip']}</code> · {f['date']}</dd>")
     if f["pid"]:
         dl.append(f"<dt>Check out</dt><dd><code>git switch {E(b.name)}</code><br>"
@@ -1409,6 +1495,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   .edge.on { stroke: var(--fg); stroke-width: 2.5; }
   .edge.merged { stroke: var(--ok); stroke-width: 3; }
   .edge.sub { stroke-dasharray: 4 4; }
+  .medge { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 5 3; fill: none; }
+  .marrow { fill: var(--fg); }
   .tree-svg text.meta.ok { fill: var(--ok); font-weight: 700; }
   .node.merged .hit { fill: color-mix(in srgb, var(--ok) 10%, transparent); }
   .node .tick { fill: none; stroke: var(--card); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1418,6 +1506,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   .lg-merged::before { content: "✓"; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px;
                        background: var(--ok) !important; color: var(--card); font-size: 9px; font-weight: 700; vertical-align: 1px; }
   .lg-sub::before { background: transparent !important; border: 2px dashed var(--muted); box-sizing: border-box; }
+  .lg-into::before { width: 18px !important; height: 0 !important; border-radius: 0 !important; background: transparent !important;
+                     border-top: 2px dashed var(--fg); vertical-align: 3px; }
   .switch { cursor: pointer; color: var(--fg); font-weight: 600; }
   .switch input { vertical-align: -1px; margin-right: 4px; }
   .js #cards:not(.subs-visible) .card.subcard { display: none !important; }
@@ -1573,6 +1663,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <span style="--c: var(--feat)">feature (code)</span><span style="--c: var(--spec)">spec (design)</span>
   <span style="--c: var(--res)">research</span>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
+  <span class="lg-into">dashed arrow: merged into another branch, not its parent</span>
 </div>
 <p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
 <div class="explorer">
