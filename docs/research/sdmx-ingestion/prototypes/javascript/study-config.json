@@ -1,0 +1,17 @@
+{
+  "service": { "url": "https://data.api.abs.gov.au/rest", "api": "v1.4.0" },
+  "agency": "ABS",
+  "flow": "CPI",
+  "version": "2.0.0",
+  "key": "1.10001.10.50.M",
+  "start": "2025-09",
+  "end": "2025-11",
+  "expected_periods": ["2025-09", "2025-10", "2025-11"],
+  "expected_series": ["1.10001.10.50.M"],
+  "data_accept": "application/vnd.sdmx.data+json;version=2.0.0",
+  "metadata_accept": "application/vnd.sdmx.structure+json;version=2.0.0",
+  "timeout_ms": 45000,
+  "evidence": "docs/research/abs-api-research.md sections 4, 5, 8 and abs-series-continuity.md F1-F6 at 9cf75cfd5a9960397a664d493c526f265d3dc522; live validation recorded in notes/javascript.md",
+  "verified_on": "2026-12-11",
+  "rights": "Research only; no dataset distribution clearance. See docs/research/abs-data-licence.md at the frozen base. ABS source: https://www.abs.gov.au/statistics/application-programming-interfaces-apis/data-api-user-guide"
+}

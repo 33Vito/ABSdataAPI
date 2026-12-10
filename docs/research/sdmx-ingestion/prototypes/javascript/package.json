@@ -1,0 +1,9 @@
+{
+  "name": "abs-sdmx-javascript-study",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Isolated research prototype, not the ABSdataAPI pipeline",
+  "engines": { "node": "22.23.1" },
+  "packageManager": "npm@12.0.2",
+  "dependencies": { "sdmx-rest": "2.20.0" }
+}
