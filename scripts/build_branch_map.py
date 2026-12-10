@@ -298,6 +298,21 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged."],
     ),
+    Branch(
+        "mask", "fix/branch-map-mask", "main", "fix",
+        "The page keeps every number it prints, but the CI rebuild commits only when something outside "
+        "those numbers changed.",
+        [
+            "Masked fingerprint: the script wraps volatile values in <code>vol()</code> and writes a "
+            "<code>branch-map-stable</code> fingerprint, the sha256 of the page without them; the workflow "
+            "commits a rebuild only when the fingerprint differs from the committed page.",
+            "The build date (title, header, footer) is inside the mask.",
+            "Origin refs are read first, and this machine's push status and local-only branches are masked, "
+            "so a page built by hand fingerprints like the CI build of the same origin state.",
+            "The count of <code>main</code>'s latest commits is inside the mask.",
+        ],
+        ["Merged into <code>main</code> on 2026-12-11 (<code>9fc2287</code>)."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
