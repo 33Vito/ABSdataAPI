@@ -714,7 +714,37 @@ def branch_facts() -> list[dict]:
             f["brought"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
         facts.append(f)
     add_merged_into(facts, by_id)
+    add_merged_leaf(facts)
     return facts
+
+
+def add_merged_leaf(facts: list[dict]) -> None:
+    """Set f["merged_leaf"]: the branch is merged into main and no branch on the page that is not
+    merged into main hangs off it through parent links (f["pid"], the listed parent or its nearest
+    available ancestor). Such a branch is finished work, folded into the tree's "Merged into main"
+    group. main itself is never a merged leaf. For merged leaves, f["merge_time"] is the committer
+    time of the merge commit that brought the branch into main (its tip's time when no merge
+    commit is found, as after a fast-forward); it orders the group."""
+    pid = {f["b"].id: f["pid"] for f in facts}
+    held: set[str] = set()  # branches with an unmerged descendant
+    for f in facts:
+        if f["b"].id == "main" or f["merged"]:
+            continue
+        p = f["pid"]
+        while p and p not in held:
+            held.add(p)
+            p = pid.get(p)
+    for f in facts:
+        f["merged_leaf"] = f["merged"] and f["b"].id not in held
+        if f["merged_leaf"]:
+            f["merge_time"] = int(git("log", "-1", "--format=%ct", f["merge_commit"] or f["ref"]))
+
+
+def merged_group(facts: list[dict]) -> list[dict]:
+    """The merged leaves in display order: by name prefix (the part before the first "/"), then by
+    merge_time, oldest first, then by name."""
+    return sorted((f for f in facts if f.get("merged_leaf")),
+                  key=lambda f: (f["b"].name.split("/", 1)[0], f["merge_time"], f["b"].name))
 
 
 def add_merged_into(facts: list[dict], by_id: dict[str, Branch]) -> None:
@@ -962,32 +992,73 @@ def open_questions() -> dict[str, list[tuple[str, str, str]]]:
 E = html.escape
 
 
-def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
-    rows: list[tuple[str, dict, bool]] = []
+GROUP_ID = "merged-group"
+GROUP_LABEL = "Merged into main"
+TREE_IDS = {(False, False): "tree", (True, False): "tree-full", (False, True): "tree-m", (True, True): "tree-full-m"}
+
+
+def group_info(leaves: list[dict]) -> dict:
+    """The "Merged into main" summary row: how many merged leaves, and how many of each kind
+    (most first, then by kind name)."""
+    kinds: dict[str, int] = {}
+    for f in leaves:
+        kinds[f["b"].kind] = kinds.get(f["b"].kind, 0) + 1
+    kinds = dict(sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0])))
+    return {"id": GROUP_ID, "label": GROUP_LABEL, "count": len(leaves), "kinds": kinds,
+            "kind_text": " · ".join(f"{n} {k}" for k, n in kinds.items())}
+
+
+def tree_rows(facts: list[dict], subs: list[dict], with_subs: bool, expanded: bool) -> list[tuple[str, dict, str, str | None]]:
+    """The tree's rows in display order, as (row id, fact or sub or group, row kind, drawn parent).
+
+    Active branches keep their BRANCHES order. Merged leaves (see add_merged_leaf) follow as one
+    "Merged into main" row under main, and, when expanded, the leaves under that row in
+    merged_group() order. Sub-branches follow their owner, so those of a merged leaf show only
+    while the group is expanded."""
+    leaves = merged_group(facts)
+    leaf_ids = {f["b"].id for f in leaves}
+
+    def own_subs(oid: str) -> list:
+        return [(g["id"], g, "sub", oid) for g in subs if g["owner"] == oid] if with_subs else []
+
+    rows: list[tuple[str, dict, str, str | None]] = []
     for f in facts:
-        rows.append((f["b"].id, f, False))
-        if with_subs:
-            rows.extend((g["id"], g, True) for g in subs if g["owner"] == f["b"].id)
+        if f["b"].id in leaf_ids:
+            continue
+        rows.append((f["b"].id, f, "branch", f["pid"]))
+        rows.extend(own_subs(f["b"].id))
+    if leaves:
+        rows.append((GROUP_ID, group_info(leaves), "grp", "main"))
+        if expanded:
+            for f in leaves:
+                rows.append((f["b"].id, f, "branch", GROUP_ID))
+                rows.extend(own_subs(f["b"].id))
+    return rows
+
+
+def render_tree(facts: list[dict], subs: list[dict], with_subs: bool, expanded: bool) -> str:
+    rows = tree_rows(facts, subs, with_subs, expanded)
     pos, depth = {}, {}
-    for i, (rid, x, is_sub) in enumerate(rows):
-        pid = x["owner"] if is_sub else x["pid"]
+    for i, (rid, x, rk, pid) in enumerate(rows):
         depth[rid] = 0 if not pid else depth.get(pid, 0) + 1
         pos[rid] = (20 + depth[rid] * 30, 30 + i * 54)
     height = 30 + len(rows) * 54
-    sid = "tree-full" if with_subs else "tree"
+    sid = TREE_IDS[(with_subs, expanded)]
+    label = ("Branch dependency tree" + (" with sub-branches" if with_subs else "")
+             + (", merged branches shown" if expanded else ", merged branches folded"))
     parts = [f'<svg id="{sid}" class="tree-svg" viewBox="0 0 540 {height}" xmlns="http://www.w3.org/2000/svg" '
-             f'role="group" aria-label="Branch dependency tree{" with sub-branches" if with_subs else ""}">']
-    if any(not is_sub and x.get("merged_into") for _, x, is_sub in rows):
+             f'role="group" aria-label="{label}">']
+    if any(rk == "branch" and x.get("merged_into") and x["merged_into"] in pos for _, x, rk, _ in rows):
         parts.append(f'<defs><marker id="{sid}-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" '
                      'markerHeight="6" orient="auto"><path class="marrow" d="M0 0 L6 3 L0 6 z"/></marker></defs>')
-    for rid, x, is_sub in rows:
-        pid = x["owner"] if is_sub else x["pid"]
+    for rid, x, rk, pid in rows:
         if pid and pid in pos:
             (px, py), (cx, cy) = pos[pid], pos[rid]
-            cls = "edge sub" if is_sub else ("edge merged" if x.get("merged") else "edge")
+            cls = ("edge sub" if rk == "sub" else
+                   "edge merged" if rk == "grp" or x.get("merged") else "edge")
             parts.append(f'<path class="{cls}" data-to="{rid}" d="M{px} {py} V{cy} H{cx - 9}"/>')
-    for rid, x, is_sub in rows:
-        tid = None if is_sub else x.get("merged_into")
+    for rid, x, rk, _ in rows:
+        tid = x.get("merged_into") if rk == "branch" else None
         if tid and tid in pos:
             # Dashed "merged into" edge: out of the branch's dot towards the target, along a lane just
             # left of both dots, then diagonally into the target's dot from above or below, so it never
@@ -998,9 +1069,12 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
             parts.append(f'<path class="medge" data-from="{rid}" data-into="{tid}" marker-end="url(#{sid}-arrow)" '
                          f'd="M{cx - 6} {cy + 7 * s} L{lane} {cy + 14 * s} V{ty - 12 * s} L{tx - 7} {ty - 8 * s}"><title>{E(x["b"].name)} merged into '
                          f'{E(x["merged_into_name"])}{when}</title></path>')
-    for rid, x, is_sub in rows:
+    for rid, x, rk, _ in rows:
         cx, cy = pos[rid]
-        if is_sub:
+        if rk == "grp":
+            parts.append(render_group_row(x, cx, cy, expanded))
+            continue
+        if rk == "sub":
             n = len(x["commits"])
             meta = f"merged into {x['owner_name']} · {n} commit{'s' if n != 1 else ''} · {x['dates'][1][5:]}"
             name, cls, mcls = x["name"], "node sub", "meta"
@@ -1038,6 +1112,23 @@ def render_tree(facts: list[dict], subs: list[dict], with_subs: bool) -> str:
             f'<text class="{mcls}" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
     parts.append("</svg>")
     return "".join(parts)
+
+
+def render_group_row(g: dict, cx: int, cy: int, expanded: bool) -> str:
+    """The "Merged into main (N)" row: a button that folds or unfolds the merged leaves."""
+    name = f"{g['label']} ({g['count']})"
+    meta = g["kind_text"] + (" · click to fold" if expanded else " · click to show")
+    caret = (f'M{cx - 4} {cy - 2} l4 4 l4 -4' if expanded else f'M{cx - 2} {cy - 4} l4 4 l-4 4')
+    label_w = max(len(name) * 8.1, len(meta) * 6.9)
+    hit_w = min(540 - cx + 10, round(16 + 18 + label_w + 10))
+    kinds = ", ".join(f"{n} {k}" for k, n in g["kinds"].items())
+    return (f'<g class="grp{" open" if expanded else ""}" tabindex="0" role="button" data-id="{g["id"]}" '
+            f'aria-expanded="{"true" if expanded else "false"}" aria-controls="tree-wrap" '
+            f'aria-label="{E(name)}: {E(kinds)}. {"Fold" if expanded else "Show"} them.">'
+            f'<rect class="hit" x="{cx - 16}" y="{cy - 18}" width="{hit_w}" height="44" rx="6"/>'
+            f'<circle class="gdot" cx="{cx}" cy="{cy}" r="9"/><path class="caret" d="{caret}"/>'
+            f'<text class="name" x="{cx + 18}" y="{cy + 4}">{E(name)}</text>'
+            f'<text class="meta" x="{cx + 18}" y="{cy + 20}">{E(meta)}</text></g>')
 
 
 def render_sub_card(g: dict, facts_by_id: dict[str, dict]) -> str:
@@ -1491,11 +1582,16 @@ def build() -> str:
     decisions = "".join(f"<li><strong>{t}.</strong> {d} <span class=\"d\">{s}</span></li>" for t, d, s in DECISIONS)
     glossary = "".join(f'<div class="term" id="g-{slug(t)}"><dt>{t}</dt><dd>{d}</dd></div>' for t, d in GLOSSARY)
     tree = {f["b"].id: f["pid"] for f in facts} | {g["id"]: g["owner"] for g in subs}
-    full = []
-    for f in facts:
-        full.append(f["b"].id)
-        full.extend(g["id"] for g in subs if g["owner"] == f["b"].id)
-    data = {"tree": tree, "order": [f["b"].id for f in facts], "full": full, "subs": [g["id"] for g in subs]}
+    # order and full list the tree's rows top to bottom with the merged group unfolded, without and
+    # with sub-branches; the page drops groupHidden from them while the group is folded.
+    leaves = [f["b"].id for f in merged_group(facts)]
+    order = [rid for rid, _, rk, _ in tree_rows(facts, subs, False, True) if rk != "grp"]
+    full = [rid for rid, _, rk, _ in tree_rows(facts, subs, True, True) if rk != "grp"]
+    hidden = leaves + [g["id"] for g in subs if g["owner"] in leaves]
+    group = group_info(merged_group(facts))
+    data = {"tree": tree, "order": order, "full": full, "subs": [g["id"] for g in subs],
+            "mergedLeaves": leaves, "groupHidden": hidden,
+            "group": {k: group[k] for k in ("id", "label", "count", "kinds")}}
 
     body = TEMPLATE
     for k, v in {
@@ -1503,8 +1599,12 @@ def build() -> str:
         "NFLOWS": str(len(flows)), "NSERIES": str(sum(f["series"] for f in flows)),
         "SERIES": render_series(flows),
         "SNAPSHOT": vol(today), "MAIN_TIP": vol(main_tip), "CONTENT_REF": E(CONTENT_REF),
-        "TREE": render_tree(facts, subs, False) + render_tree(facts, subs, True),
+        "TREE": "".join(render_tree(facts, subs, ws, ex) for ws, ex in TREE_IDS),
         "NSUBS": str(len(subs)),
+        "MERGED_SWITCH": (
+            '<label class="switch" title="Branches merged into main that no open branch builds on, folded into '
+            'one row of the tree"><input type="checkbox" id="showmerged" aria-expanded="false" '
+            f'aria-controls="tree-wrap"> Show merged branches ({len(leaves)})</label>' if leaves else ""),
         "CARDS": "".join(render_card(f, by_id) for f in facts) + "".join(render_sub_card(g, by_id) for g in subs),
         "SUMMARY": render_summary_rows(facts), "FLOW": render_pipeline(mods),
         "MODULES": render_module_cards(mods), "COVERAGE": render_coverage(flows),
@@ -1604,8 +1704,12 @@ TEMPLATE = r"""<!DOCTYPE html>
   .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
   .diagram svg { display: block; width: 100%; height: auto; }
   .tree-svg { min-width: 460px; }
-  #tree-full { display: none; }
-  .subs-on #tree { display: none; } .subs-on #tree-full { display: block; }
+  /* Four static layouts: sub-branches off/on by merged group folded/unfolded. Without JS the
+     unfolded tree without sub-branches shows, since the toggles need JS. */
+  #tree-wrap .tree-svg { display: none; }
+  html:not(.js) #tree-m,
+  .js #tree-wrap:not(.subs-on):not(.merged-on) #tree, .js #tree-wrap.subs-on:not(.merged-on) #tree-full,
+  .js #tree-wrap.merged-on:not(.subs-on) #tree-m, .js #tree-wrap.subs-on.merged-on #tree-full-m { display: block; }
   .tree-svg text { fill: var(--fg); font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
   .tree-svg text.meta { fill: var(--muted); font-size: 11.5px; }
   .tree-svg text.meta.local { fill: var(--res); }
@@ -1636,7 +1740,15 @@ TEMPLATE = r"""<!DOCTYPE html>
   .node circle { stroke: var(--card); stroke-width: 3; }
   .node.sel circle { r: 11; stroke: var(--fg); stroke-width: 2; }
   .node.sel text.name { font-weight: 700; }
-  .dim .node:not(.lit) { opacity: .45; }
+  .dim .node:not(.lit), .dim .grp:not(.lit) { opacity: .45; }
+  .grp { cursor: pointer; outline: none; transition: opacity .15s; }
+  .grp .hit { fill: color-mix(in srgb, var(--ok) 10%, transparent); }
+  .grp:hover .hit, .grp:focus-visible .hit { fill: var(--hover); }
+  .grp:focus-visible .hit { stroke: var(--accent); stroke-width: 1.5; }
+  .grp .gdot { fill: var(--ok); stroke: var(--card); stroke-width: 3; }
+  .grp .caret { fill: none; stroke: var(--card); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .tree-svg .grp text.name { font-weight: 700; }
+  .tree-nav .switches { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 
   .panel { position: sticky; top: 56px; max-height: calc(100vh - 72px); overflow-y: auto; }
   .tree-nav, .panel-nav { display: flex; justify-content: space-between; align-items: center; min-height: 30px; margin-bottom: 8px; font-size: 0.88rem; }
@@ -1743,6 +1855,9 @@ TEMPLATE = r"""<!DOCTYPE html>
     .explorer { grid-template-columns: 1fr; }
     ol.commits, .card ul.diff-files { max-height: none; overflow: visible; }
     .term.hide { display: block; }
+    /* The merged group always prints unfolded. */
+    .js #tree-wrap .tree-svg { display: none !important; }
+    .js #tree-wrap:not(.subs-on) #tree-m, .js #tree-wrap.subs-on #tree-full-m { display: block !important; }
   }
 </style>
 </head>
@@ -1783,12 +1898,13 @@ TEMPLATE = r"""<!DOCTYPE html>
   <span class="lg-merged">merged into main</span><span class="lg-sub">sub-branch (merged, then deleted)</span>
   <span class="lg-into">dashed arrow: merged into another branch, not its parent</span>
 </div>
-<p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between branches. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
+<p class="hint">Click a branch to see its details on the right; its path back to <code>main</code> is highlighted. <kbd>↑</kbd> <kbd>↓</kbd> move between the branches shown. Finished branches, merged into <code>main</code> with no open branch built on them, are folded into one <em>Merged into main</em> row: click it, or tick <em>Show merged branches</em>, to unfold them. Each card lists its changed files (vs parent and vs <code>main</code>) and its commits.</p>
 <div class="explorer">
   <div class="tree-col">
-    <div class="tree-nav">
+    <div class="tree-nav"><span class="switches">
       <label class="switch" title="Side lines that were merged into a branch and then deleted, such as probe branches merged into Phase 1 or follow-up branches merged into docs/branch-map-guide"><input type="checkbox" id="showsubs"> Show sub-branches ({{NSUBS}})</label>
-    </div>
+      {{MERGED_SWITCH}}
+    </span></div>
     <div class="diagram" id="tree-wrap">{{TREE}}</div>
   </div>
   <div class="panel" aria-live="polite">
@@ -1866,11 +1982,20 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   const ancestors = id => { const out = []; for (let p = D.tree[id]; p; p = D.tree[p]) out.push(p); return out; };
   const svg = document.getElementById('tree-wrap'), cards = document.getElementById('cards');
   const subsBox = document.getElementById('showsubs');
-  const visible = () => (subsBox.checked ? D.full : D.order);
+  const mergedBox = document.getElementById('showmerged');  // absent when nothing is merged
+  const folded = new Set(D.groupHidden);  // rows hidden while the merged group is folded
+  const mergedOn = () => !mergedBox || mergedBox.checked;
+  const visible = () => (subsBox.checked ? D.full : D.order).filter(id => mergedOn() || !folded.has(id));
   function setSubs(on) {
     subsBox.checked = on;
     svg.classList.toggle('subs-on', on);
     cards.classList.toggle('subs-visible', on);
+  }
+  function setMerged(on) {
+    if (!mergedBox) return;
+    mergedBox.checked = on;
+    mergedBox.setAttribute('aria-expanded', String(on));
+    svg.classList.toggle('merged-on', on);
   }
   const rows = document.querySelector('#summary tbody');
   let current = null, picked = false;  // picked: the tree is highlighting `current`
@@ -1881,6 +2006,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     picked = false;
     svg.classList.remove('dim');
     svg.querySelectorAll('.node').forEach(n => { n.classList.remove('sel', 'lit'); n.setAttribute('aria-pressed', false); });
+    svg.querySelectorAll('.grp').forEach(g => g.classList.remove('lit'));
     svg.querySelectorAll('.edge').forEach(e => e.classList.remove('on'));
     rows.querySelectorAll('tr').forEach(r => r.classList.remove('sel'));
     history.replaceState(null, '', location.pathname + location.search);
@@ -1889,31 +2015,54 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
   function select(id, { scroll = false, push = true } = {}) {
     if (!D.full.includes(id)) return;
     if (D.subs.includes(id) && !subsBox.checked) setSubs(true);
+    if (folded.has(id) && !mergedOn()) setMerged(true);
     current = id; picked = true;
     const lit = new Set([id, ...ancestors(id)]);
+    if (folded.has(id)) lit.add(D.group.id);
     svg.classList.add('dim');
     svg.querySelectorAll('.node').forEach(n => {
       n.classList.toggle('sel', n.dataset.id === id);
       n.classList.toggle('lit', lit.has(n.dataset.id));
       n.setAttribute('aria-pressed', n.dataset.id === id);
     });
+    svg.querySelectorAll('.grp').forEach(g => g.classList.toggle('lit', lit.has(g.dataset.id)));
     svg.querySelectorAll('.edge').forEach(e => e.classList.toggle('on', lit.has(e.dataset.to)));
     cards.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
     rows.querySelectorAll('tr').forEach(r => r.classList.toggle('sel', r.dataset.id === id));
     if (push) history.replaceState(null, '', '#' + id);
     if (scroll) document.getElementById('branches').scrollIntoView({ behavior: 'smooth' });
   }
-  const from = (id, d) => { const o = visible(); return o[(o.indexOf(id) + d + o.length) % o.length]; };
+  const from = (id, d) => {
+    const o = visible(), i = o.indexOf(id);
+    return i < 0 ? o[d > 0 ? 0 : o.length - 1] : o[(i + d + o.length) % o.length];
+  };
   const step = d => select(from(current, d));
 
   const toggle = id => (picked && id === current ? clear() : select(id));
-  svg.addEventListener('click', e => { const n = e.target.closest('.node'); n && toggle(n.dataset.id); });
+  // Fold or unfold the merged group. A selection that the fold hides falls back to main; with
+  // nothing selected, the open card moves to main too.
+  function foldMerged(on) {
+    setMerged(on);
+    if (!on && folded.has(current)) {
+      const was = picked;
+      select('main', { push: was });
+      if (!was) clear();
+    }
+  }
+  const focusGroup = () => [...svg.querySelectorAll('.grp')].find(x => x.getBoundingClientRect().height > 0)?.focus();
+  svg.addEventListener('click', e => {
+    if (e.target.closest('.grp')) { foldMerged(!mergedOn()); return; }
+    const n = e.target.closest('.node'); n && toggle(n.dataset.id);
+  });
   // A click anywhere outside the tree's dots, the details panel and the controls clears the highlight.
   document.addEventListener('click', e => {
-    if (!picked || e.target.closest('.node, .panel, #summary, [data-go], a, button, input, label, summary')) return;
+    if (!picked || e.target.closest('.node, .grp, .panel, #summary, [data-go], a, button, input, label, summary')) return;
     clear();
   });
   svg.addEventListener('keydown', e => {
+    if (e.target.closest('.grp') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); foldMerged(!mergedOn()); focusGroup(); return;
+    }
     const n = e.target.closest('.node'); if (!n) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(n.dataset.id); }
     if (e.key === 'Escape') clear();
@@ -1933,6 +2082,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     setSubs(subsBox.checked);
     if (!subsBox.checked && D.subs.includes(current)) select(D.tree[current]); else if (picked) select(current);
   });
+  if (mergedBox) mergedBox.addEventListener('change', () => foldMerged(mergedBox.checked));
   const all = document.getElementById('showall');
   all.onclick = () => { const on = cards.classList.toggle('all'); all.textContent = on ? 'Show one branch' : 'Show all branches'; };
 
@@ -2005,7 +2155,7 @@ python3 scripts/build_branch_map.py      # writes docs/branch-map.html</code></p
     let h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
     if (D.full.includes(h)) { select(h, { push: false }); document.getElementById('branches').scrollIntoView(); }
-    else if (initial) { select(D.order[D.order.length - 1], { push: false }); clear(); }  // card open, tree fully lit
+    else if (initial) { const v = visible(); select(v[v.length - 1], { push: false }); clear(); }  // card open, tree fully lit
   }
   window.addEventListener('hashchange', () => fromHash(false));
   fromHash(true);
