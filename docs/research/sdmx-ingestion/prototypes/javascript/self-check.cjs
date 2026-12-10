@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { sdmx, config, queries, decode, retrieve, sha, jsonBytes } = require('./study.cjs');
 
 function fixture() {
@@ -73,6 +74,77 @@ async function main() {
     assert.throws(() => sdmx.getService('ABS'), /not in the list/);
   });
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'abs-sdmx-js-offline-'));
+  const original = path.join(temp, 'original');
+  const relocated = path.join(temp, 'relocated');
+  fs.mkdirSync(original);
+  const manifest = { run_id: 'synthetic-run', config, config_sha256: sha(jsonBytes(config)),
+    normalized_sha256: sha(jsonBytes(result.rows)),
+    counts: { expected: 3, actual: 3, populated: 2, explicit_missing: 1 }, requests: {} };
+  for (const [name, message] of Object.entries({ metadata, data: fixture().message })) {
+    const bytes = jsonBytes(message);
+    const rawPath = path.join(original, `${name}.bin`);
+    fs.writeFileSync(rawPath, bytes);
+    manifest.requests[name] = { raw_path: rawPath, url: sdmx.getUrl(queries(config)[name], config.service),
+      accept: config[`${name}_accept`], sha256: sha(bytes), bytes: bytes.length,
+      transport: 'completed', http_status: 200 };
+  }
+  fs.writeFileSync(path.join(original, 'manifest.json'), jsonBytes(manifest));
+  const manifestHash = sha(fs.readFileSync(path.join(original, 'manifest.json')));
+  fs.renameSync(original, relocated);
+  const replay = directory => spawnSync(process.execPath, [path.join(__dirname, 'study.cjs'), '--replay', directory],
+    { encoding: 'utf8', env: process.env });
+  const variant = name => {
+    const directory = path.join(temp, name); fs.cpSync(relocated, directory, { recursive: true }); return directory;
+  };
+  const editManifest = (directory, edit) => {
+    const file = path.join(directory, 'manifest.json');
+    const content = JSON.parse(fs.readFileSync(file)); edit(content); fs.writeFileSync(file, jsonBytes(content));
+  };
+  check('CLI replay succeeds after relocation with original paths absent and manifest unchanged', () => {
+    assert.ok(!fs.existsSync(original));
+    const replayed = replay(relocated);
+    assert.equal(replayed.status, 0, replayed.stderr);
+    assert.equal(JSON.parse(replayed.stdout).normalized_sha256, manifest.normalized_sha256);
+    assert.equal(sha(fs.readFileSync(path.join(relocated, 'manifest.json'))), manifestHash);
+  });
+  check('missing local snapshot never falls back to an accessible original path', () => {
+    const directory = variant('missing-local');
+    fs.mkdirSync(original); fs.copyFileSync(path.join(relocated, 'data.bin'), path.join(original, 'data.bin'));
+    fs.renameSync(path.join(directory, 'data.bin'), path.join(directory, 'held-data.bin'));
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /ENOENT/);
+  });
+  check('wrong local snapshot is rejected by its original recorded hash', () => {
+    const directory = variant('wrong-bytes'); fs.appendFileSync(path.join(directory, 'data.bin'), ' ');
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /Raw snapshot changed/);
+  });
+  check('swapped metadata and data snapshots are rejected', () => {
+    const directory = variant('swapped');
+    fs.copyFileSync(path.join(relocated, 'metadata.bin'), path.join(directory, 'data.bin'));
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /Raw snapshot changed/);
+  });
+  check('snapshot symlink cannot escape the selected directory', () => {
+    const directory = variant('snapshot-symlink');
+    fs.renameSync(path.join(directory, 'data.bin'), path.join(directory, 'held-data.bin'));
+    fs.symlinkSync(path.join(relocated, 'data.bin'), path.join(directory, 'data.bin'));
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /regular file|symbolic link/);
+  });
+  check('manifest symlink cannot select another directory snapshot', () => {
+    const directory = variant('manifest-symlink');
+    fs.renameSync(path.join(directory, 'manifest.json'), path.join(directory, 'held-manifest.json'));
+    fs.symlinkSync(path.join(relocated, 'manifest.json'), path.join(directory, 'manifest.json'));
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /regular file|symbolic link/);
+  });
+  check('untrusted raw_path cannot redirect a corrupt local snapshot to good outside bytes', () => {
+    const directory = variant('path-escape');
+    editManifest(directory, value => { value.requests.data.raw_path = '../relocated/data.bin'; });
+    fs.appendFileSync(path.join(directory, 'data.bin'), ' ');
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /Raw snapshot changed/);
+  });
+  check('manifest config must hash to its original recorded config hash', () => {
+    const directory = variant('wrong-config');
+    editManifest(directory, value => { value.config.version = 'other-snapshot'; });
+    const failed = replay(directory); assert.notEqual(failed.status, 0); assert.match(failed.stderr, /Manifest config hash differs/);
+  });
   const server = http.createServer((req, res) => {
     if (req.url.includes('/truncated/')) {
       res.writeHead(200, { 'content-type': config.data_accept, 'content-length': 9999 });
@@ -117,8 +189,8 @@ async function main() {
         path.join(temp, `${route}.bin`), config.timeout_ms);
       check(`adapter records and rejects ${route} response without automatic retries`, () => assert.ok(failure.error));
     }
-    assert.equal(passed, 12);
-    console.log(`12 passed; 0 failed; synthetic evidence retained at ${temp}`);
+    assert.equal(passed, 20);
+    console.log(`20 passed; 0 failed; synthetic evidence retained at ${temp}`);
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
 main().catch(error => { console.error(error.stack); process.exitCode = 1; });

@@ -145,9 +145,23 @@ async function retrieve(query, service, accept, file, timeoutMs) {
   return record;
 }
 
+function readEvidenceFile(directory, name) {
+  // Fixed local names are the archive contract. Legacy raw_path values remain
+  // untouched provenance, never instructions for resolving a replay input.
+  assert.ok(['manifest.json', 'metadata.bin', 'data.bin'].includes(name), 'Unknown evidence file');
+  const file = path.join(fs.realpathSync(directory), name);
+  assert.ok(fs.lstatSync(file).isFile(), 'Evidence must be a regular file, not a symbolic link');
+  const descriptor = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try {
+    assert.ok(fs.fstatSync(descriptor).isFile(), 'Evidence must be a regular file');
+    return fs.readFileSync(descriptor);
+  } finally { fs.closeSync(descriptor); }
+}
+
 async function run(mode, directory) {
   const q = queries(config);
   let manifest;
+  let replayManifestBytes;
   if (mode === '--live') {
     assert.ok(directory, 'Supply an external evidence directory');
     directory = path.resolve(directory);
@@ -171,18 +185,25 @@ async function run(mode, directory) {
     }
   } else {
     assert.equal(mode, '--replay', 'Use --live DIR, --replay DIR or node self-check.cjs');
-    manifest = load(path.join(directory, 'manifest.json'));
+    assert.ok(directory, 'Supply the directory containing the retained manifest and snapshots');
+    replayManifestBytes = readEvidenceFile(directory, 'manifest.json');
+    manifest = JSON.parse(replayManifestBytes);
     assert.equal(manifest.config_sha256, sha(jsonBytes(config)), 'Replay config changed');
+    assert.equal(sha(jsonBytes(manifest.config)), manifest.config_sha256, 'Manifest config hash differs');
   }
+  const snapshots = {};
   for (const name of ['metadata', 'data']) {
     const r = manifest.requests[name];
     assert.ok(!r.error, r.error);
     assert.equal(r.transport, 'completed');
     assert.equal(r.http_status, 200);
     assert.equal(r.url, sdmx.getUrl(q[name], config.service));
-    assert.equal(sha(fs.readFileSync(r.raw_path)), r.sha256, 'Raw snapshot changed');
+    assert.equal(r.accept, config[`${name}_accept`], 'Snapshot Accept differs');
+    snapshots[name] = readEvidenceFile(directory, `${name}.bin`);
+    assert.equal(sha(snapshots[name]), r.sha256, 'Raw snapshot changed');
+    assert.equal(snapshots[name].length, r.bytes, 'Raw snapshot byte count differs');
   }
-  const result = decode(load(manifest.requests.data.raw_path), load(manifest.requests.metadata.raw_path), config, manifest.run_id);
+  const result = decode(JSON.parse(snapshots.data), JSON.parse(snapshots.metadata), config, manifest.run_id);
   const bytes = jsonBytes(result.rows);
   const contentHash = sha(bytes);
   if (mode === '--live') {
@@ -194,7 +215,11 @@ async function run(mode, directory) {
     fs.writeFileSync(path.join(directory, 'manifest.json'), jsonBytes(manifest));
   } else assert.equal(contentHash, manifest.normalized_sha256, 'Offline reconstruction differs');
   console.log(JSON.stringify({ mode, run_id: manifest.run_id, counts: manifest.counts,
-    normalized_sha256: contentHash, sample: result.rows[0], requests: manifest.requests }, null, 2));
+    normalized_sha256: contentHash, manifest_sha256: sha(replayManifestBytes ?? readEvidenceFile(directory, 'manifest.json')),
+    evidence_directory: fs.realpathSync(directory),
+    resolved_snapshots: Object.fromEntries(['metadata', 'data'].map(name =>
+      [name, path.join(fs.realpathSync(directory), `${name}.bin`)])),
+    sample: result.rows[0], requests: manifest.requests }, null, 2));
 }
 
 module.exports = { sdmx, config, queries, metadataView, decode, retrieve, sha, jsonBytes };

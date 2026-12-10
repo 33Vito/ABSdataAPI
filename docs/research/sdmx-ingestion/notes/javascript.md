@@ -4,9 +4,9 @@ Authoring metadata: JavaScript research lane; checked 2026-12-11 Australia/Adela
 
 ## Scope and result
 
-**Verified, scoped local test:** npm `sdmx-rest@2.20.0`, the published package for **sdmx-rest4js**, built and executed a version-pinned ABS CPI metadata query and a three-month data query under Node `v22.23.1`. An offline replay reconstructed the same normalized rows and hash. Twelve synthetic checks passed. The library provides query construction and HTTP transport, while the study adapter supplies observation decoding, codelist resolution and evidence capture. This is not economic reconciliation or proof of flow-wide completeness.
+**Verified, scoped local test:** npm `sdmx-rest@2.20.0`, the published package for **sdmx-rest4js**, built and executed a version-pinned ABS CPI metadata query and a three-month data query under Node `v22.23.1`. An offline replay reconstructed the same normalized rows and hash. Twelve original synthetic checks passed; the relocation correction below adds eight regression checks, with all twenty passing. The library provides query construction and HTTP transport, while the study adapter supplies observation decoding, codelist resolution and evidence capture. This is not economic reconciliation or proof of flow-wide completeness.
 
-Branch: `research/SDMX-ingestion-js`. Initial HEAD: `9cf75cfd5a9960397a664d493c526f265d3dc522`, matching the dispatch's frozen base. Orca initially named the branch `33Vito/research/SDMX-ingestion-js`; `git branch -m research/SDMX-ingestion-js` corrected it before study edits. Processing commit for the final live evidence: `9f7054a1c8d5b1ab2991479a19027c515df539ca`. Later commits add this evidence note only. No main, branch-map, production or sibling-lane files were changed; no push or PR was made.
+Branch: `research/SDMX-ingestion-js`. Initial HEAD: `9cf75cfd5a9960397a664d493c526f265d3dc522`, matching the dispatch's frozen base. Orca initially named the branch `33Vito/research/SDMX-ingestion-js`; `git branch -m research/SDMX-ingestion-js` corrected it before study edits. Processing commit for the final live evidence: `9f7054a1c8d5b1ab2991479a19027c515df539ca`; the original lane delivery was `958d2867efc0b48a0c325cc8ecf006fa83d617f9`. The subsequent correction below changes replay and its checks without another live pull. No main, branch-map, production or sibling-lane files were changed; no push or PR was made.
 
 The selected flow/version/key follows the frozen [API evidence](../../abs-api-research.md) §§4–5 and [continuity evidence](../../abs-series-continuity.md) F1–F6. Existing specialist notes are unchanged. Research Bot owns synthesis and any subsequent evidence reconciliation.
 
@@ -76,7 +76,7 @@ The configured expected coverage is **inferred** from one selected monthly key a
 
 **Verified interoperability wrinkle:** final response Content-Type values included `; version=2.0.0; charset=utf-8`. The optional library checker reported `Not an SDMX format` because its exact known-format match does not tolerate charset. Earlier `live-01` also returned structure parameters in order `; charset=utf-8; version=2.0.0`, exposing an initial bug in the study's own parameter stripping; that failed run is retained. The corrected adapter removes only charset regardless of its position and requires the requested media type and version. This does not modify the installed library or weaken observation checks.
 
-All following paths are outside Git and remain accessible on this machine. Preserve the whole `/private/tmp/abs-sdmx-javascript-20261211/` directory before any OS temporary-file cleanup; it is retained now, not durable archive storage. The Fetch stack transparently decoded gzip; hashes identify retained **decompressed entity bytes**, not compressed wire bytes. Response headers remain in the manifest; compressed Content-Length therefore differs from the retained byte count.
+All following original paths are outside Git. A retained copy now exists at `/Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/`; its 470 regular files were independently hash-inventoried during the relocation correction below. The original `/private/tmp/abs-sdmx-javascript-20261211/` remains intact but is not required by corrected replay. The Fetch stack transparently decoded gzip; hashes identify retained **decompressed entity bytes**, not compressed wire bytes. Response headers remain in the manifest; compressed Content-Length therefore differs from the retained byte count.
 
 | File under `/private/tmp/abs-sdmx-javascript-20261211/live-03/` | SHA-256 |
 | :--- | :--- |
@@ -122,7 +122,7 @@ node docs/research/sdmx-ingestion/prototypes/javascript/self-check.cjs
 node docs/research/sdmx-ingestion/prototypes/javascript/study.cjs --live /private/tmp/abs-sdmx-javascript-new-run
 
 # No ABS or other network call occurs on this replay path.
-node docs/research/sdmx-ingestion/prototypes/javascript/study.cjs --replay /private/tmp/abs-sdmx-javascript-20261211/live-03
+node docs/research/sdmx-ingestion/prototypes/javascript/study.cjs --replay /Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/live-03
 ```
 
 **Verified commands actually run:** `npm ci --ignore-scripts` in `/private/tmp/abs-sdmx-javascript-20261211/runtime-reproduction` printed `added 8 packages, and audited 9 packages` and `found 0 vulnerabilities`. This is an install-time report, not a security review. `npm ls --depth=1` showed `sdmx-rest@2.20.0`, `es6-promise@4.2.8`, `isomorphic-fetch@3.0.0`; the lock also pins node-fetch `2.7.0`, whatwg-fetch `3.6.20`, whatwg-url `5.0.0`, tr46 `0.0.3` and webidl-conversions `3.0.1`, with registry integrities. `node --check` succeeded for both `.cjs` files. An initial npm `--prefix` install produced a nonportable lock on this machine; generating it from the isolated directory and testing a fresh `npm ci` corrected that artifact.
@@ -142,6 +142,32 @@ normalized_sha256: 9b1802f9d681fa3e65bd66558c55b8fa72954d856a605bc8a4cfde240f14b
 ```
 
 Replay retains the same run_id and checks raw hashes/config/request URLs before decoding, so the two normalized hashes match without exclusions. Synthetic checks exercise the **actual library transport/query path over a loopback HTTP server**, not live ABS: null versus zero, status/unit/multiplier preservation, multidimensional indexing, unexplained missing row rejection, exact codelist lookup, DSD arity/bound guards, exact generated URLs, two charset parameter orders, 429/Retry-After, 404 and truncated transport. Temporary synthetic evidence is identified in `self-check.log`. No offline test calls ABS. The final small coverage check does not replace reconciliation canaries; none were run because this study has no production pipeline or published-table comparator.
+
+## Relocatable replay correction
+
+**Verified regression and correction, checked 2026-12-11 local:** the original replay in `958d286` read absolute `requests.*.raw_path` strings from the manifest, so copying the complete evidence directory did not make it self-contained. Before changing the implementation, replay of the retained `live-03` snapshot with Node filesystem permissions excluding the old temporary directory failed at `fs.readFileSync(r.raw_path)` with `Access to this API has been restricted`. The new CLI regression also failed against the original implementation with `ENOENT` for a synthetic `original/metadata.bin` after its directory was renamed. These are replay failures, not new ABS observations.
+
+Corrected replay reads only `manifest.json`, `metadata.bin` and `data.bin` directly within the caller-supplied directory. Historical `raw_path` strings stay untouched as provenance and never select a replay input; there is no fallback to their old locations. The manifest and snapshots must be regular files, with symbolic links rejected using both a type check and `O_NOFOLLOW` on open. Snapshot bytes and lengths must match their original manifest records; request URL, Accept, recorded config hash, embedded config and reconstructed normalized hash are also checked. Replay reports the exact original manifest SHA-256 and actual local snapshot paths separately from the unchanged request records. It writes no evidence files. The checks establish integrity against the supplied manifest and study config, not authenticity of an independently rewritten manifest; retain the known manifest hash below as the external reference.
+
+The existing retained snapshot replays without changing its manifest or raw files. A permission-restricted run allowed reads only of the study directory, retained runtime and retained `live-03` directory, so the original temporary paths could not be read. Exact validation commands, from the lane repository root:
+
+```sh
+export STUDY_RUNTIME=/Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/runtime-reproduction
+node --experimental-permission \
+  --allow-fs-read="$PWD/docs/research/sdmx-ingestion/prototypes/javascript" \
+  --allow-fs-read="$STUDY_RUNTIME" \
+  --allow-fs-read=/Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/live-03 \
+  docs/research/sdmx-ingestion/prototypes/javascript/study.cjs \
+  --replay /Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/live-03
+node docs/research/sdmx-ingestion/prototypes/javascript/self-check.cjs
+node --check docs/research/sdmx-ingestion/prototypes/javascript/study.cjs
+node --check docs/research/sdmx-ingestion/prototypes/javascript/self-check.cjs
+git diff --check
+```
+
+Quoted results: `normalized_sha256: 9b1802f9d681fa3e65bd66558c55b8fa72954d856a605bc8a4cfde240f14b4da`; `manifest_sha256: c8d8395020d4b3f0789e0d6026e93ae88c9e4960c5b75a34ead12182ad583341`; `expected=3 actual=3 populated=3 explicit_missing=0`; `20 passed; 0 failed`. Both syntax checks and `git diff --check` exited zero. The eight added CLI checks cover relocation after the synthetic original directory becomes absent, unchanged manifest bytes, no fallback even when an old data path exists, wrong bytes, swapped files, snapshot/manifest symlinks, malicious path redirection and altered embedded config. The original twelve checks remain in place. No live ABS pull was issued for this correction.
+
+New validation logs are retained separately at `/Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-relocation-fix/`: `permission-replay.log`, `self-check.log`, `retained-before.json` and `retained-after.json`. The inventories cover the complete original retained directory, not the new log directory; `470 regular files hash-matched; changed=0 missing=0 added=0`. The original temporary and retained `live-03` files also still match the four hashes in the earlier evidence table. No original manifest, request, raw response or normalized output was edited, renamed or removed. Integration remains subject to Research Bot's review process.
 
 ## Alternatives and remaining work
 
