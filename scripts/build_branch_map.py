@@ -110,6 +110,17 @@ BRANCHES: list[Branch] = [
         ],
     ),
     Branch(
+        "docspec", "docs/spec", "main", "docs",
+        "The architecture document for the built Phase 1 pipeline (C1). "
+        "Merged into <code>feat/phase1-pipeline</code> on 2026-12-10 (merge <code>4da89e4</code>).",
+        [
+            "<code>docs/spec/phase1-pipeline.md</code>: how a run works, outcomes and exit codes, the output "
+            "contract, the eight invariants, what is not built, and where the notes and the code differ.",
+            "Revised after several rounds of review against the code at <code>53767aa</code> and the research notes.",
+        ],
+        ["Merged. The document now lives on <code>feat/phase1-pipeline</code>; the branch is kept."],
+    ),
+    Branch(
         "spec", "spec/multi-channel-ingestion", "phase1", "spec",
         "The Phase 2 design, built on top of the Phase 1 pipeline. Phase 1 is merged into this branch.",
         [
@@ -298,6 +309,7 @@ TIMELINE = [
     ("60cc193", "Branch-map rules tightened", "docs/agents-md-branch-map-wording merged; AGENTS.md now says where and how to update this page and what is routine on main."),
     ("3ae0167", "Branch map diff summaries and theme toggle merged", "docs/branch-map-guide merged into main with diff summaries, GitHub compare links, dark/light toggle, and its child branches folded in as sub-branches."),
     ("74fe9d4", "Newcomer review fixes merged", "fix/newcomer-docs merged: sub-branch attribution fixed, declared_only base status, dictionary checks report only."),
+    ("4da89e4", "Phase 1 architecture document merged", "docs/spec merged into feat/phase1-pipeline: docs/spec/phase1-pipeline.md describes the built C1 pipeline."),
 ]
 
 DECISIONS = [
@@ -351,7 +363,8 @@ MERGE_ORDER = [
     "<code>docs/agents-md-v0.1</code> (done, 2026-12-09)",
     "<code>docs/branch-map-guide</code> (done, 2026-12-09; includes <code>docs/branch-map-diff-summary</code> as a merged sub-branch)",
     "<code>fix/newcomer-docs</code> (done, 2026-12-10; review fixes outside the chain)",
-    "<code>feat/phase1-pipeline</code>. <code>research/readrba-review</code> is also eligible now.",
+    "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
+    "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
     "<code>research/data-dictionary-prototype</code>",
     "<code>feat/data-dictionary</code>",
