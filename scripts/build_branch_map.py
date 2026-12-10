@@ -313,6 +313,18 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged into <code>main</code> on 2026-12-11 (<code>9fc2287</code>)."],
     ),
+    Branch(
+        "groupmerged", "feat/branch-map-group-merged", "main", "feat",
+        "The branch map folds fully-merged leaf branches into one collapsed group on the page.",
+        [
+            "Merged leaves are computed from git: a branch merged into <code>main</code> with no unmerged "
+            "branch built on it.",
+            "They fold into one “Merged into main” row under <code>main</code>, collapsed by default and "
+            "kept in sync with a “Show merged branches” checkbox.",
+            "The group is sorted by prefix, then by the time each branch was merged into <code>main</code>.",
+        ],
+        ["Merged into <code>main</code> on 2026-12-11 (<code>b000677</code>)."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
