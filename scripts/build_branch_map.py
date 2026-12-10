@@ -666,9 +666,11 @@ def branch_facts() -> list[dict]:
         f = {"b": b, "tip": tip, "date": date, "local": exists(f"refs/heads/{b.name}")}
         st, f["status_kind"] = push_status(b.name)
         f["status"] = vol(st)  # push status describes this machine's local branches, not origin
-        f["merged"] = b.name != "main" and subprocess.run(
-            ["git", "merge-base", "--is-ancestor", r, main_ref], cwd=REPO).returncode == 0
-        f["merge_commit"], f["merge_date"] = merge_into(r, main_ref) if f["merged"] else (None, None)
+        # Merged means a merge commit on main's first-parent line brought the tip in. A tip that lies
+        # on main's first-parent line itself (a branch just cut from main, or a fast-forward) has no
+        # such merge: it is an open branch with nothing ahead, not a merged one.
+        f["merge_commit"], f["merge_date"] = (None, None) if b.name == "main" else merge_into(r, main_ref)
+        f["merged"] = f["merge_commit"] is not None
         if f["merged"]:
             f["status"] = "merged into main" + vol("" if f["status_kind"] == "ok" else f", {unvol(f['status'])}")
         # A missing parent is skipped: hang the branch on its nearest available ancestor.
@@ -682,10 +684,10 @@ def branch_facts() -> list[dict]:
             f["parent_name"] = parent
             f["parent_ok"] = subprocess.run(["git", "merge-base", "--is-ancestor", pref, r],
                                             cwd=REPO).returncode == 0
-            f["merged_into_parent"] = (not f["merged"] and pid != "main" and subprocess.run(
-                ["git", "merge-base", "--is-ancestor", r, pref], cwd=REPO).returncode == 0)
+            # Same rule against the parent: only a merge commit on the parent's first-parent line counts.
             f["parent_merge_commit"], f["parent_merge_date"] = (
-                merge_into(r, pref) if f["merged_into_parent"] else (None, None))
+                (None, None) if f["merged"] or pid == "main" else merge_into(r, pref))
+            f["merged_into_parent"] = f["parent_merge_commit"] is not None
             f["ahead_parent"] = count(f"{pref}..{r}")
             f["behind_parent"] = count(f"{r}..{pref}")
             f["ahead_main"] = count(f"{main_ref}..{r}")
@@ -695,41 +697,53 @@ def branch_facts() -> list[dict]:
                 f["status"] = f"merged into {parent}" + vol("" if f["status_kind"] == "ok" else f", {unvol(f['status'])}")
                 f["diff_main"] = diff_summary(main_ref, r)
                 f["gh_diff_main"] = github_compare_url(gh_url, "main", b.name)
-                if f["parent_merge_commit"]:
-                    pmc = f["parent_merge_commit"]
-                    own = f"{pmc}^1..{r}"
-                    f["brought_parent"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
-                    f["diff_parent"] = diff_summary(f"{pmc}^1", r)
-                    f["gh_diff_parent"] = github_commit_url(gh_url, pmc, parent)
-                else:
-                    f["diff_parent"] = f["gh_diff_parent"] = None
+                pmc = f["parent_merge_commit"]
+                own = f"{pmc}^1..{r}"
+                f["brought_parent"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
+                f["diff_parent"] = diff_summary(f"{pmc}^1", r)
+                f["gh_diff_parent"] = github_commit_url(gh_url, pmc, parent)
             elif not f["merged"]:
                 f["diff_main"] = diff_summary(main_ref, r)
                 f["diff_parent"] = diff_summary(pref, r) if parent != "main" else None
                 f["gh_diff_main"] = github_compare_url(gh_url, "main", b.name)
                 f["gh_diff_parent"] = (github_compare_url(gh_url, parent, b.name)
                                        if parent != "main" else f["gh_diff_main"])
-            elif f["merge_commit"]:
+            else:
                 f["diff_main"] = diff_summary(f"{f['merge_commit']}^1", r)
                 f["diff_parent"] = None
                 f["gh_diff_main"] = github_commit_url(gh_url, f["merge_commit"])
                 f["gh_diff_parent"] = None
-            else:
-                f["diff_main"] = f["diff_parent"] = None
-                f["gh_diff_main"] = f["gh_diff_parent"] = None
         else:
             f["merged_into_parent"] = False
             f["commits"] = commits(r)[:15]
             f["diff_main"] = f["diff_parent"] = None
             f["gh_diff_main"] = f["gh_diff_parent"] = None
-        if f["merged"] and f["merge_commit"] and f["pid"]:
+        if f["merged"] and f["pid"]:
             # Once merged, parent..branch is empty: count what the branch brought into main instead.
             own = f"{f['merge_commit']}^1..{r}"
             f["brought"], f["commits"], f["behind_parent"] = count(own), commits(own), 0
         facts.append(f)
     add_merged_into(facts, by_id)
     add_merged_leaf(facts)
+    check_merge_facts(facts)
     return facts
+
+
+def check_merge_facts(facts: list[dict]) -> None:
+    """Build-time self-check: a branch shown as merged into main (or into its parent) has the merge
+    commit that brought it in, and a tip on main's first-parent line (a branch just cut from main, or
+    a fast-forward) is never shown as merged into main. Raises AssertionError on a violation, so the
+    page is not written."""
+    main_line = set(git("rev-list", "--first-parent", required_ref("main")).splitlines())
+    for f in facts:
+        name = f["b"].name
+        if f["merged"]:
+            assert f["merge_commit"], f"{name}: shown as merged into main without a merge commit"
+        if f.get("merged_into_parent"):
+            assert f["parent_merge_commit"], f"{name}: shown as merged into its parent without a merge commit"
+        if name != "main" and git("rev-parse", ref(name)) in main_line:
+            assert not f["merged"] and not f.get("merged_leaf"), (
+                f"{name}: tip is on main's first-parent line but shown as merged into main")
 
 
 def add_merged_leaf(facts: list[dict]) -> None:
@@ -737,8 +751,7 @@ def add_merged_leaf(facts: list[dict]) -> None:
     merged into main hangs off it through parent links (f["pid"], the listed parent or its nearest
     available ancestor). Such a branch is finished work, folded into the tree's "Merged into main"
     group. main itself is never a merged leaf. For merged leaves, f["merge_time"] is the committer
-    time of the merge commit that brought the branch into main (its tip's time when no merge
-    commit is found, as after a fast-forward); it orders the group."""
+    time of the merge commit that brought the branch into main; it orders the group."""
     pid = {f["b"].id: f["pid"] for f in facts}
     held: set[str] = set()  # branches with an unmerged descendant
     for f in facts:
@@ -751,7 +764,7 @@ def add_merged_leaf(facts: list[dict]) -> None:
     for f in facts:
         f["merged_leaf"] = f["merged"] and f["b"].id not in held
         if f["merged_leaf"]:
-            f["merge_time"] = int(git("log", "-1", "--format=%ct", f["merge_commit"] or f["ref"]))
+            f["merge_time"] = int(git("log", "-1", "--format=%ct", f["merge_commit"]))
 
 
 def merged_group(facts: list[dict]) -> list[dict]:
@@ -813,21 +826,32 @@ def detect_merged_into(f: dict, facts: list[dict]) -> str | None:
             continue
         own = git("rev-list", "--first-parent", "--merges", "--parents", c["ref"], f"^{c['parent_ref']}")
         for line in own.splitlines():
-            _h, _p1, *others = line.split()
-            if any(subprocess.run(["git", "merge-base", "--is-ancestor", r, p], cwd=REPO).returncode == 0
-                   for p in others):
+            _h, p1, *others = line.split()
+            if brings(r, p1, others):
                 found.append(cid)
                 break
     return found[0] if len(found) == 1 else None
 
 
+def is_ancestor(a: str, b: str) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=REPO).returncode == 0
+
+
+def brings(r: str, p1: str, others: list[str]) -> bool:
+    """True when a merge with first parent p1 and other parents `others` brought r in: r is in one
+    of the other parents and was not already in p1. A tip on the target's own first-parent line is
+    already in p1 of every later merge, so no merge brings it."""
+    return any(is_ancestor(r, p) for p in others) and not is_ancestor(r, p1)
+
+
 def merge_into(r: str, target: str) -> tuple[str | None, str | None]:
-    """The first merge commit on target's first-parent line that brought r in, and its date."""
+    """The merge commit on target's first-parent line that brought r in, and its date. (None, None)
+    when there is none: r is not in target, or reached it only along target's own first-parent line
+    (a branch just cut from target, or a fast-forward)."""
     out = git("log", "--first-parent", "--merges", "--reverse", "--format=%h %ad %P", "--date=short", target)
     for line in out.splitlines():
-        h, d, _p1, *others = line.split()
-        if any(subprocess.run(["git", "merge-base", "--is-ancestor", r, p], cwd=REPO).returncode == 0
-               for p in others):
+        h, d, p1, *others = line.split()
+        if brings(r, p1, others):
             return h, d
     return None, None
 
