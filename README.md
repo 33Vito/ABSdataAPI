@@ -41,7 +41,8 @@ AGENTS.md                  Rules and pointers for all agents; no API values
 CLAUDE.md                  Claude Code–specific instructions
 docs/
   spec/
-    ingestion-pipeline.md  Phase 2 design draft: channels, mapping, reconciliation
+    phase1pipeline.md  Phase 1 design doc re-drafted after the phase1 pipeline is built (via the docs/spec branch)
+    phase2-pipeline.md  Phase 2 design draft: channels, mapping, reconciliation
   research/
     abs-api-research.md    ABS API implementation evidence
     abs-series-continuity.md
