@@ -373,7 +373,7 @@ The hashes are over canonical JSON with volatile fields dropped (`structure.py:1
 | replay | The raw sha256 equals the latest stored row's. | no | `revisions.py:225-229` |
 | `new` | No earlier row. | yes | `revisions.py:236-238` |
 | `revision` | The value or status changed. | yes | `revisions.py:250-254` |
-| `metadata` | Same value and status, but `UNIT_MEASURE`, `UNIT_MULT`, `DECIMALS`, `OBS_COMMENT` or `BASE_PERIOD` changed (`config/dataflows.yaml:653`). | yes | `:236-255` |
+| `metadata` | Same value and status, but `UNIT_MEASURE`, `UNIT_MULT`, `DECIMALS`, `OBS_COMMENT` or `BASE_PERIOD` changed (`config/dataflows.yaml:653`). | yes | `revisions.py:246-249` |
 | `metadata_baseline` | The latest stored row lacks a tracked attribute (a legacy-segment row) and the value and status are equal. Written once. | yes | `revisions.py:239-242` |
 | unchanged | Same value, status and tracked metadata as the latest stored row. | no | `revisions.py:243-245` |
 
