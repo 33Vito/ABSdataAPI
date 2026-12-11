@@ -429,6 +429,7 @@ TIMELINE = [
     ("ef1f91a", "Branch map rebuilt by CI", "feat/Github-CI merged into main: a workflow rebuilds the page after every push to main and commits it if it changed; AGENTS.md says to pull before committing on main."),
     ("9fc2287", "Masked rebuilds of the branch map", "fix/branch-map-mask merged into main: the CI rebuild commits only when something outside the volatile figures changed; a page built by hand fingerprints like the CI build."),
     ("b000677", "Merged branches folded on the branch map", "feat/branch-map-group-merged merged into main: branches already merged into main with nothing unmerged built on them fold into one collapsed \u201cMerged into main\u201d group, sorted by prefix then merge time."),
+    ("74a21b6", "Fresh branches no longer shown as merged", "fix/branch-map-fresh-branch merged into main: a branch counts as merged only when a merge commit brought it in, so a branch just cut from main shows as open with nothing ahead."),
 ]
 
 DECISIONS = [
@@ -487,6 +488,7 @@ MERGE_ORDER = [
     "<code>feat/Github-CI</code> (done, 2026-12-10, <code>ef1f91a</code>; branch-map CI workflow and the pull rule in <code>AGENTS.md</code>, outside the chain)",
     "<code>fix/branch-map-mask</code> (done, 2026-12-11, <code>9fc2287</code>; branch-map script and CI workflow, outside the chain)",
     "<code>feat/branch-map-group-merged</code> (done, 2026-12-11, <code>b000677</code>; branch-map script, outside the chain)",
+    "<code>fix/branch-map-fresh-branch</code> (done, 2026-12-11, <code>74a21b6</code>; branch-map script, outside the chain)",
     "<code>feat/phase1-pipeline</code>, which carries <code>docs/spec</code> (merged into it on 2026-12-10, "
     "<code>4da89e4</code>). <code>research/readrba-review</code> is also eligible now.",
     "<code>spec/multi-channel-ingestion</code>",
