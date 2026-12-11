@@ -325,6 +325,18 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged into <code>main</code> on 2026-12-11 (<code>b000677</code>)."],
     ),
+    Branch(
+        "freshbranch", "fix/branch-map-fresh-branch", "main", "fix",
+        "A branch just cut from <code>main</code> shows on the branch map as open with nothing ahead, not as merged.",
+        [
+            "A branch counts as merged only when a merge commit on the target's first-parent line brought "
+            "its tip in; before, any tip already inside <code>main</code> got a green tick.",
+            "The same rule applies to branches merged into a parent other than <code>main</code>.",
+            "A build-time check stops the build if a branch on <code>main</code>'s first-parent line is "
+            "shown as merged. A fast-forwarded branch cannot be told from a fresh one and shows as open.",
+        ],
+        ["Merged into <code>main</code> on 2026-12-11 (<code>74a21b6</code>)."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
