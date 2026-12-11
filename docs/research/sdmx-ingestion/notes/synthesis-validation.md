@@ -37,18 +37,21 @@ Key evidence identifiers and raw hashes are in the [Python live record](python.m
 
 ## Coordinator replay after integration and relocation
 
-The integrated workspace was `/Users/yanjunliu/orca/workspaces/ABSdataAPI/sdmx-ingestion-synthesis`. Python replay used a fresh copy of its retained `sdmx-validated` directory under `coordinator/python-replay/`, preserving original raw/manifest bytes. The original installed Python environment was used; future recreation uses the committed dependency pins and recorded Python version.
+The integrated workspace was `/Users/yanjunliu/orca/workspaces/ABSdataAPI/sdmx-ingestion-synthesis`. Python and Power Query HTTP replays ran on fresh copies of their retained run directories under `coordinator/python-replay/sdmx-validated` and `coordinator/powerquery-replay/run-20261210t2311z` so that in-place writes (`probe.py` and `http_replay.py --replay`, which rewrites `http-result.json`'s `normalized_path` in its target directory) leave the retained evidence trees unchanged. An earlier coordinator run of `http_replay.py --replay` against `powerquery-7203703/run-20261210t2311z` rewrote `http-result.json` (`normalized_path` only); that file was restored from the untouched original at `/private/tmp/absdataapi-powerquery-20261211/run-20261210t2311z/http-result.json` (`742d529fa7f42a914a3a1ebfee71755c0b5b4574488a5ac750f849dd003c1ab0`), all four retention inventories were re-verified with zero mismatches (392/392, 470/470, 506/506, 61/61), and the replay was re-run on the fresh `coordinator/powerquery-replay/run-20261210t2311z` copy. The original installed Python environment was used for Python replay; future recreation uses the committed dependency pins and recorded Python version.
 
 ```sh
 /tmp/abs-sdmx-python-study/venv/bin/python docs/research/sdmx-ingestion/prototypes/python/probe.py --library sdmx --evidence-dir /Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/coordinator/python-replay/sdmx-validated
 
 STUDY_RUNTIME=/Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/runtime-reproduction node docs/research/sdmx-ingestion/prototypes/javascript/study.cjs --replay /Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/javascript-958d286/live-03
+
+python3 docs/research/sdmx-ingestion/prototypes/powerquery/http_replay.py --replay /Users/yanjunliu/orca/research-evidence/ABSdataAPI/sdmx-ingestion/2026-12-11/coordinator/powerquery-replay/run-20261210t2311z
 ```
 
-Both exited **0**. Full argv/exit results are `coordinator/replay-results.json`; stdout/stderr are `coordinator/python-replay.log` and `coordinator/javascript-replay.log`.
+All three exited **0**. Full argv/exit results are `coordinator/replay-results.json`; stdout/stderr are `coordinator/python-replay.log`, `coordinator/javascript-replay.log` and `coordinator/powerquery-http-replay.log`.
 
 - Python: 3 selected populated observations; normalized SHA-256 `9995caece182122472b2f85daf068f862f94461976c1e33324d9f9b3de76501d`, equal to its captured live output.
 - JavaScript: 3 selected populated observations; normalized SHA-256 `9b1802f9d681fa3e65bd66558c55b8fa72954d856a605bc8a4cfde240f14b4da`, equal to its captured live output. The corrected runner resolved the supplied retained snapshots instead of the original absolute temporary paths.
+- Power Query HTTP baseline (Python-only, not M execution): 2 selected populated observations; normalized SHA-256 `a9e7cded0cf65db74c3a13f429e0b864d8fc0b5adf8715cad4b19321a792902b`, `replay_matches_previous: true`, run on the fresh `coordinator/powerquery-replay/run-20261210t2311z` copy with `powerquery-7203703/` intact at 506/506.
 
 The JavaScript lane separately reproduced the original relocation failure, then recorded restricted-filesystem replay permitting only the study, retained runtime and retained snapshots. Its twenty checks include absent original paths, immutable manifest bytes, no fallback, wrong/swapped content and symlink/path escapes. `javascript-relocation-fix/permission-replay.log`, `self-check.log`, `retained-before.json` and `retained-after.json` record the result and **470 unchanged regular files**. The original manifest hash remains `c8d8395020d4b3f0789e0d6026e93ae88c9e4960c5b75a34ead12182ad583341`.
 
