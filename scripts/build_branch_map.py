@@ -338,7 +338,7 @@ BRANCHES: list[Branch] = [
         ["Merged into <code>main</code> on 2026-12-11 (<code>74a21b6</code>)."],
     ),
     Branch(
-        "sdmx", "research/SDMX-ingestion", "main", "res",
+        "sdmx", "research/sdmx-ingestion-synthesis", "main", "res",
         "Synthesis of the SDMX ingestion study: compares Python, JavaScript and Power Query clients "
         "for the ABS SDMX API, with runnable research prototypes.",
         [
