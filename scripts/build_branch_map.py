@@ -337,6 +337,39 @@ BRANCHES: list[Branch] = [
         ],
         ["Merged into <code>main</code> on 2026-12-11 (<code>74a21b6</code>)."],
     ),
+    Branch(
+        "sdmx", "research/SDMX-ingestion", "main", "res",
+        "Synthesis of the SDMX ingestion study: compares Python, JavaScript and Power Query clients "
+        "for the ABS SDMX API, with runnable research prototypes.",
+        [
+            "<code>docs/research/sdmx-ingestion/report.md</code> and "
+            "<code>notes/synthesis-validation.md</code>, frozen at <code>1afd457</code>.",
+            "Merges the Python, JavaScript and Power Query lanes.",
+        ],
+        ["Coding Bot and Critic Bot both passed the frozen snapshot <code>1afd457</code>. Research only: "
+         "not for merging into <code>main</code> as code."],
+    ),
+    Branch(
+        "sdmxpy", "research/SDMX-ingestion-python", "main", "res",
+        "Python lane of the SDMX ingestion study: compatibility notes and an offline replay prototype.",
+        ["Pinned Python experiment with recorded compatibility and replay evidence (<code>316989f</code>)."],
+        ["Reviewed as part of the synthesis."],
+    ),
+    Branch(
+        "sdmxjs", "research/SDMX-ingestion-js", "main", "res",
+        "JavaScript lane: research on <code>sdmx-rest4js</code> and a minimal prototype.",
+        ["Isolated JavaScript prototype with a portable lockfile and retained-snapshot replay "
+         "(<code>388ecc8</code>)."],
+        ["Reviewed as part of the synthesis."],
+    ),
+    Branch(
+        "sdmxpq", "research/SDMX-ingestion-powerquery", "main", "res",
+        "Power Query lane: the SIS-CC Power Query SDMX connector and a minimal query prototype.",
+        ["Bounded query prototype, HTTP replay evidence and a record of free local M-runtime attempts "
+         "(<code>4b87849</code>)."],
+        ["The connector's M evaluation is still unverified: the local runtime failed with "
+         "\u201cCouldn't impersonate token.\u201d"],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
