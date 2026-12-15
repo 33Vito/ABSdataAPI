@@ -370,6 +370,20 @@ BRANCHES: list[Branch] = [
         ["The connector's M evaluation is still unverified: the local runtime failed with "
          "\u201cCouldn't impersonate token.\u201d"],
     ),
+    Branch(
+        "agentclaude", "fix/agent_claude_md", "main", "fix",
+        "Applies the converged cross-agent review fixes to <code>AGENTS.md</code>, <code>CLAUDE.md</code>, "
+        "<code>README.md</code> and two research notes.",
+        [
+            "<code>CLAUDE.md</code> now pins <code>claude-opus-5-5</code> for coding and points evidence at "
+            "README Start here.",
+            "<code>AGENTS.md</code> separates observation pulls from metadata requests, names the evidence "
+            "labels, the polling start, config items and the single editor for each instruction file.",
+            "<code>RT</code> and <code>CPI_M</code> move to a ceased-flows section; the base-period trigger "
+            "contradiction is recorded as contested.",
+        ],
+        ["Merge into <code>main</code> needs Tony's yes."],
+    ),
 ]
 
 # Names for merged-and-deleted research lines whose merge commit did not record a branch name,
