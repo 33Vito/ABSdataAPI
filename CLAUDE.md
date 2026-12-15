@@ -6,17 +6,17 @@ Read [README.md](README.md) for the project overview, repository layout, naming 
 
 ## Model
 
-Use `claude-sonnet-5-5` for all coding in this project (pinned, not alias).
+When coding in Claude Code, use the model ID `claude-opus-5-5`. If the session runs on another model, report the mismatch and get Tony's yes before coding; independent non-coding work may continue.
 
 ## Project context
 
 Goal: build a Python pipeline that polls the ABS Data API for RBA-core economic indicators, resolves codelist codes to readable labels, and writes structured CSV/Parquet with provenance metadata. Use README and the research notes for API properties and verified coverage.
 
-Operational constraints (API base URL, release timing, gateway limits, which claims are verified) are summarised in the [README "Evidence rules"](README.md#evidence-rules) section, which links the research notes that record them. Follow it, and don't copy those facts into this file.
+Operational constraints (API base URL, release timing, gateway limits, which claims are verified) are summarised in the [README "Evidence rules"](README.md#evidence-rules) section. Follow that summary and use [Start here](README.md#start-here) for the underlying notes. Keep operational values out of this file.
 
-## Files
+## Research references
 
-- `docs/research/abs-api-research.md`: ABS API implementation evidence (verified dataflows §5, Phase 1 architecture §9)
+- `docs/research/abs-api-research.md`: ABS API implementation evidence (dataflow evidence and candidates §5, Phase 1 architecture §9)
 - `docs/research/central-bank-ingestion/report.md`: design rationale from five central banks
 - `docs/research/central-bank-ingestion/notes/`: source notes for the report
 - `docs/research/abs-series-continuity.md`: dataflow version, codelist and lineage evidence

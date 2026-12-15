@@ -5,7 +5,7 @@
 > Date: 2026-11-23  
 > Corrections applied per Orca review (orchestration msg_55257aa55d90)  
 > All endpoint tests run live on 2026-11-23 UTC  
-> Model: claude-sonnet-5-5 (pinned via Claude Code, authenticated via Pro account)  
+> Authoring metadata — The original run recorded claude-sonnet-5-5 via Claude Code with Pro authentication and described the selection as pinned.  
 > Project: ABSdataAPI — PoC for RBA automated data ingestion
 
 > **Related:** this note is the implementation evidence for the pipeline. The design rationale is in the
@@ -142,7 +142,7 @@ Both `CPI` (2.0.0) and `CPI_Q` (1.0.0) are **active** — they serve different s
 
 **Recommendation, reconciled 2026-12-04:** Use `CPI(2.0.0)` `FREQ=Q`, `TSEST=10` for headline original quarterly CPI. Use `CPI_Q(1.0.0)` for the pre-October-2025-basis quarterly SA and underlying measures. A pipeline needing both must ingest both flows. See [continuity F3](abs-series-continuity.md#f3-the-same-series-key-in-a-successor-dataflow-is-a-different-statistic) and [published-table reconciliation §4](published-table-reconciliation.md#4-case-study-2--consumer-price-index-cpi-200--cpi_q-100-vs-64010-excel-vs-rba-tables-g1--g4).
 
-**Base qualification:** The continuity F6 probes recorded 18 monthly SA series anchored at April 2024 despite `BASE_PERIOD=25` labels. Do not infer the base from a label or one observation equal to 100. Apply base-type-aware checks. Supersedes the blanket September 2025 base claim in §4 and §5.
+**Base qualification:** The continuity F6 probes recorded 18 monthly SA series anchored at April 2024 despite `BASE_PERIOD=25` labels. Do not infer the base from a label or one observation equal to 100. Apply base-type-aware checks. Supersedes the blanket September 2025 base claim in §4 and §5. The [trigger for additional adjusted-series flags](reconciliation-status.md#unresolved-scope-and-required-probes) remains contested.
 
 **CPI_Q history:** The former blanket `1972+` entry is not a verified earliest period for each series. Unresolved: query each required `CPI_Q(1.0.0)` key with `firstNObservations=1` and record its earliest period before asserting coverage. See register C9.
 
@@ -150,9 +150,9 @@ Both `CPI` (2.0.0) and `CPI_Q` (1.0.0) are **active** — they serve different s
 
 ## 5. RBA-Core Data Coverage — Tested vs Candidate Dataflows
 
-**Note:** CPI(2.0.0), CPI_Q(1.0.0), CPI_M(1.2.0), LF(1.0.0), RT(1.0.0), BOP(1.0.0), QBIS(1.0.0), CAPEX(1.0.0), LABOUR_ACCT_Q(1.1), ANA_AGG(1.0.0), WPI(1.2.0) and ITGS(1.2.0) have been verified — the first nine via metadata endpoints (HTTP 200), the last three via independent bounded data queries (HTTP 200). All other entries below are **candidates** — their Data API IDs and versions must be verified with a metadata or data query before use. The Indicator API `_H` suffix does not carry over to the Data API.
+**Recorded checks.** Of the ten identities in the verified table, seven were checked via metadata. ANA_AGG, WPI and ITGS were checked via bounded data requests. The [historical request log](#test-request-log-executed-2026-11-23-utc) also covers the two ceased flows listed separately below. Historical checks do not establish current availability. The Indicator API `_H` suffix does not carry over to the Data API.
 
-### Verified (metadata endpoint returned 200)
+### Verified identities in recorded metadata or bounded data checks
 | Dataset | Dataflow ID | Ver | Cat No. | Freq | Notes |
 |---|---|---|---|---|---|
 | Consumer Price Index (monthly+quarterly combined) | `CPI` | 2.0.0 | 6401.0 | M+Q | Headline original base: September 2025 = 100. Monthly SA exceptions and the quarterly source-selection rule are in §4. |
@@ -166,13 +166,15 @@ Both `CPI` (2.0.0) and `CPI_Q` (1.0.0) are **active** — they serve different s
 | Private New Capital Expenditure | `CAPEX` | 1.0.0 | 5625.0 | Q | Actual + expected capex by asset type, industry. Check served periods for currentness, not the NonProductionDataflow flag. |
 | Labour Account Australia | `LABOUR_ACCT_Q` | 1.1 | 6150.0.55.003 | Q | Jobs, Persons, Hours, Payments by industry. Check served periods for currentness, not the NonProductionDataflow flag. |
 
+### Ceased flows with historical observations
+
+The [recorded requests](#test-request-log-executed-2026-11-23-utc) include historical data for Retail Trade (`RT`, `1.0.0`, catalogue 8501.0, monthly) and the Monthly CPI Indicator (`CPI_M`, `1.2.0`, catalogue 6484.0, monthly). Metadata marked both ceased on 2026-11-23. The former candidate grouping conflicted with those records. The former table reported historical reach for the Monthly CPI Indicator in 2017–2024. Before any historical use, [recheck the exact version and selected key](reconciliation-status.md#unresolved-scope-and-required-probes).
+
 ### Candidates (Data API IDs to verify before use)
 Entries below use IDs drawn from the Indicator API spec or community sources. **Provenance: unverified.** Query `/rest/dataflow/ABS/{ID}?format=json-structure-2.0.0` before relying on them.
 
 | Dataset | Candidate ID | Cat No. (candidate) | Freq | Notes |
 |---|---|---|---|---|
-| Retail Trade (ceased) | `RT` | 8501.0 | M | CEASED — metadata confirmed on 2026-11-23, historical data reachable. |
-| Monthly CPI Indicator (ceased) | `CPI_M` | 6484.0 | M | CEASED — metadata confirmed on 2026-11-23, 2017-2024 historical reachable. |
 | Household Spending Indicator | `HSI_M` | 5682.0 | M | Candidate — verify ID. |
 | Producer Price Index — Final Demand | `PPI_FD` | 6427.0 | Q | Candidate — verify ID. |
 | Building Approvals (GCCSA) | `BA_GCCSA` | 8731.0 | M | Candidate — verify ID. |
@@ -343,7 +345,7 @@ All relative to `https://data.api.abs.gov.au/rest/`:
 
 | Tool | Status | Notes |
 |---|---|---|
-| Claude Code CLI | ✅ Installed v2.1.330, authenticated via Pro account | `claude-sonnet-5-5` model pinned |
+| Claude Code CLI | ✅ Installed v2.1.330, authenticated via Pro account | Authoring metadata — see the recorded model selection above. |
 | Python | Available | Standard library + requests for API calls |
 | Git | Available | Track project under `./ABSdataAPI` |
 | Cron/journald | TBD | For scheduled polling |
